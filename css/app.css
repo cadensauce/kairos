@@ -504,3 +504,72 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 }
 .tside, .lside, .side, .botlist, .homegrid > * { min-width: 0; }
 html, body { overflow-x: clip; }
+
+/* ===== Minimal look (v0.4): flat surfaces, no glow, no gradients, quiet motion ===== */
+:root { --gold: #e9e7e2; --gold-2: #e9e7e2; --on-gold: #121214; --radius: 14px; --r-in: 10px; --shadow: 0 8px 24px rgba(0,0,0,.35); }
+body { background: var(--bg); }
+.screen { animation: fadein .2s ease-out; }
+@keyframes fadein { from { opacity: 0; } }
+.pop, .coach, .bubble.pop, .dres, .bd, .result .crown, .botpick[aria-pressed="true"] .av { animation: fadein .18s ease-out; }
+.btn, .seg .btn { border-radius: 10px; }
+.btn.primary { background: var(--gold); color: var(--on-gold); box-shadow: none; }
+.btn.primary:hover { filter: none; background: #ffffff; }
+.seg .btn[aria-pressed="true"] { background: var(--panel-2); border-color: var(--text); color: var(--text); }
+.mark, .cav { background: var(--panel-3); box-shadow: none; }
+.eyebrow { color: var(--muted); }
+.hero, .tile.hot, .cont, .coach.warn, .coach.good, .coach.info, .dres.ok { background: var(--panel); }
+.hero h1 { font-weight: 700; }
+.hero-board { transform: none; box-shadow: none; border: 1px solid var(--line); }
+.tile.hot { border-color: var(--line-hi); }
+.tile.hot .ti, .tile .ti { background: var(--panel-2); color: var(--text); }
+.cont { border-color: var(--line-hi); }
+.coach { border: 1px solid var(--line); border-left: 3px solid var(--line-hi); border-radius: var(--r-in); }
+.coach.warn { border-left-color: var(--c-blunder); }
+.coach.good { border-left-color: var(--c-best); }
+.coach.info { border-left-color: var(--muted); }
+.coach p { color: var(--text); opacity: .85; }
+.coach .why { background: none; padding: 0; margin: 6px 0 0 18px; }
+.better { display: block; margin-top: 6px; }
+.dres.ok { border-left: 3px solid var(--c-best); }
+.dres.no { border-left: 3px solid var(--c-mistake); }
+.av { background: hsl(var(--h) 26% 36%); box-shadow: none; text-shadow: none; }
+.av.me { background: var(--panel-3); color: var(--text); }
+.av.friend { background: hsl(220 26% 40%); }
+.av.sm { width: 24px; height: 24px; font-size: 11px; }
+.bubble { background: var(--panel-2); color: var(--text); box-shadow: none; border: 1px solid var(--line-hi); }
+.cb { box-shadow: none; border-radius: 6px; }
+.pw img { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.scrim { backdrop-filter: none; background: rgba(0,0,0,.55); }
+.sheet { box-shadow: var(--shadow); }
+.result .crown { background: none; }
+.chip.hot { background: var(--panel-2); color: var(--text); }
+.ring .rv { stroke: var(--text); }
+.ring.them .rv { stroke: var(--muted); }
+.rate { background: var(--text); color: var(--bg); }
+.spinner { border-top-color: var(--text); }
+.clock.on { background: var(--text); color: var(--bg); }
+.code { color: var(--text); }
+.nv.on { color: var(--text); background: var(--panel-2); }
+.linkbtn { color: var(--text); }
+.t-retry { --c: var(--text); }
+.steps li::before { background: var(--panel-2); color: var(--text); }
+.swb[aria-pressed="true"], .swp[aria-pressed="true"], .botpick[aria-pressed="true"] { border-color: var(--text); }
+.ttabs button.on { border-color: var(--text); }
+.range { accent-color: var(--text); }
+.field input:focus { border-color: var(--text); }
+.dcard:hover, .opcard:hover { border-color: var(--line-hi); }
+.dcard .di { font-size: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; }
+.dcard .di svg.i, .qd span svg.i { width: 20px; height: 20px; }
+.qd span { font-size: 0; }
+.graph .gcur { stroke: var(--text); }
+.mcard { border-left-width: 3px; }
+.whyb { padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-in); background: var(--panel); }
+.whyh { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.whyb ul { margin: 6px 0 0 18px; font-size: var(--fs-sm); line-height: 1.5; color: var(--text); opacity: .85; }
+.why { background: none; border: 1px solid var(--line); }
+.why > b { color: var(--text); }
+.why.bad { border-left: 3px solid var(--c-mistake); }
+.why.good { border-left: 3px solid var(--c-best); }
+.why.bad > b, .why.good > b { color: var(--text); }
+.hero-cta .chip.dark { background: rgba(0,0,0,.08); }
+@media (min-width: 1000px) { .hero h1 { font-size: 36px; } .side { background: var(--panel); } }

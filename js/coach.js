@@ -79,39 +79,113 @@ export function ideaOf(m, ply) {
   return '';
 }
 
-// Plain reasons why a (good) move is good.
-export function whyGood(fen, m, ev, ply) {
-  if (!m) return [];
-  const R = [], me = m.color, sign = me === 'w' ? 1 : -1;
-  const mateFor = ev && ev.mate != null && ev.cp * sign > 0 ? Math.abs(ev.mate) : null;
-  if (m.san.includes('#')) return ['It is checkmate.'];
-  if (mateFor) R.push(`It leads to checkmate in ${mateFor}.`);
-  const before = new Chess(fen), after = new Chess(fen); after.move(m.san);
-  // material over the expected line
-  if (ev?.pv?.length) {
-    const end = playLine(fen, ev.pv, 6).fen, gain = bal(end, me) - bal(fen, me);
-    if (gain >= 2 && !mateFor) R.push(`Over the next few moves it wins about ${gain} points of material.`);
-  } else if (m.captured && VAL[m.captured] >= 3) R.push(`It wins a ${NAME[m.captured]}.`);
-  if (m.promotion) R.push(`The pawn becomes a ${NAME[m.promotion]}.`);
-  if (m.san.includes('+') && !mateFor) R.push('It is a check, so your opponent has to deal with it first.');
-  // escapes or defends
-  const hb = hanging(before, me), ha = hanging(after, me);
-  if (hb.some(p => p.square === m.from)) R.push(`It moves your ${NAME[m.piece]} out of danger.`);
-  else { const saved = hb.find(p => !ha.some(q => q.square === p.square) && p.square !== m.from); if (saved) R.push(`It protects your ${NAME[saved.type]} on ${saved.square}.`); }
-  // new threats
-  if (typeof after.attackers === 'function') {
-    const them = me === 'w' ? 'b' : 'w', hits = [];
-    for (const row of after.board()) for (const p of row)
-      if (p && p.color === them && p.type !== 'p' && after.attackers(p.square, me).includes(m.to) && (VAL[p.type] > VAL[m.piece] || !after.attackers(p.square, them).length)) hits.push(p);
-    const fork = hits.filter(p => p.type === 'k' || VAL[p.type] >= 3);
-    if (fork.length >= 2) R.push(`It attacks two pieces at once (a fork): the ${NAME[fork[0].type]} and the ${NAME[fork[1].type]}.`);
-    else if (hits.length && hits[0].type !== 'k') R.push(`It attacks the ${NAME[hits[0].type]} on ${hits[0].square}.`);
+// ---------- Reasons behind a move ----------
+const FILES = 'abcdefgh';
+const sqAt = (f, r) => f >= 0 && f < 8 && r >= 1 && r <= 8 ? FILES[f] + r : null;
+const DIRS = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+DIRS.q = [...DIRS.b, ...DIRS.r];
+// How many squares the piece on `sq` could move to if it were its side's turn.
+function mobility(fen, sq, color) {
+  const f = fen.split(' '); f[1] = color; f[3] = '-';
+  try { return new Chess(f.join(' ')).moves({ square: sq }).length; } catch { return null; }
+}
+// A pin made by the slider on `sq`: it attacks an enemy piece that shields a more valuable one behind it.
+function pinBy(c, sq, me) {
+  const p = c.get(sq); if (!p || !DIRS[p.type]) return null;
+  for (const [df, dr] of DIRS[p.type]) {
+    let f = FILES.indexOf(sq[0]) + df, r = +sq[1] + dr, first = null;
+    for (let s = sqAt(f, r); s; f += df, r += dr, s = sqAt(f, r)) {
+      const q = c.get(s); if (!q) continue;
+      if (q.color === me) break;
+      if (!first) { first = q; continue; }
+      if (q.type === 'k' || VAL[q.type] > VAL[first.type]) return { pinned: first, behind: q };
+      break;
+    }
   }
-  if (m.flags.includes('k') || m.flags.includes('q')) R.push('Castling keeps your king safe and brings a rook into the game.');
-  else if (ply < 20 && (m.piece === 'n' || m.piece === 'b') && /[18]/.test(m.from[1])) R.push('It develops a piece: knights and bishops belong in the game early.');
-  else if (ply < 20 && m.piece === 'p' && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5'].includes(m.to)) R.push('It grabs space in the center.');
-  if (!R.length) R.push('It keeps your position solid without giving anything away.');
-  return R.slice(0, 3);
+  return null;
+}
+const isEndgame = fen => (fen.split(' ')[0].match(/[nbrqNBRQ]/g) || []).reduce((s, ch) => s + VAL[ch.toLowerCase()], 0) <= 26;
+
+// Plain reasons why a move was played (works for any move, either side). Up to `max` reasons, best first.
+export function whyGood(fen, m, ev, ply, max = 3) {
+  if (!m) return [];
+  if (m.san.includes('#')) return ['It is checkmate.'];
+  const R = [], me = m.color, them = me === 'w' ? 'b' : 'w', sign = me === 'w' ? 1 : -1;
+  const mateFor = ev && ev.mate != null && ev.cp * sign > 0 ? Math.abs(ev.mate) : null;
+  const before = new Chess(fen), after = new Chess(fen); after.move(m.san);
+  const fenA = after.fen(), canAtt = typeof after.attackers === 'function', P = NAME[m.piece];
+  if (mateFor) R.push(`It leads to checkmate in ${mateFor}.`);
+  // material
+  if (ev?.pv?.length) {
+    const gain = bal(playLine(fen, ev.pv, 6).fen, me) - bal(fen, me);
+    if (gain >= 2 && !mateFor) R.push(`Over the next few moves it wins about ${gain} points of material.`);
+    else if (m.captured && gain >= 1) R.push(`It wins a ${NAME[m.captured]}.`);
+    else if (m.captured && gain === 0) R.push(VAL[m.captured] >= VAL[m.piece] ? `It trades on ${m.to}, keeping material level.` : `It takes the ${NAME[m.captured]} on ${m.to}; the other side can win it back, so material stays level.`);
+  } else if (m.captured) {
+    const recapture = canAtt && after.attackers(m.to, them).length;
+    if (VAL[m.captured] > VAL[m.piece] || !recapture) R.push(`It wins a ${NAME[m.captured]}${recapture ? '' : ' for free'}.`);
+    else R.push(`It trades a ${P} for a ${NAME[m.captured]}.`);
+  }
+  if (m.promotion) R.push(`The pawn becomes a ${NAME[m.promotion]}.`);
+  // threats it stops
+  const threatB = mateThreat(fen, them);
+  if (threatB && !before.inCheck() && !mateThreat(fenA, them)) R.push(`It stops the threat of ${threatB.san}, which would be checkmate.`);
+  if (before.inCheck()) R.push(m.piece === 'k' ? 'It steps the king out of check.' : m.captured ? 'It gets out of check by taking the attacker.' : 'It blocks the check.');
+  // safety of its own pieces
+  const hb = hanging(before, me), ha = hanging(after, me);
+  if (hb.some(p => p.square === m.from)) R.push(`It moves the ${P} out of danger.`);
+  else { const saved = hb.find(p => !ha.some(q => q.square === p.square) && p.square !== m.from); if (saved) R.push(`It protects the ${NAME[saved.type]} on ${saved.square}.`); }
+  // threats it creates
+  if (m.san.includes('+') && !mateFor) R.push('It gives check, so the other side has to answer it first.');
+  const mt = mateThreat(fenA, me);
+  if (mt && !after.inCheck()) R.push(`It threatens checkmate with ${mt.san}.`);
+  if (canAtt) {
+    const hits = [];
+    for (const row of after.board()) for (const p of row)
+      if (p && p.color === them && p.type !== 'k' && (p.type !== 'p' || !after.attackers(p.square, them).length) && after.attackers(p.square, me).includes(m.to) && !before.attackers(p.square, me).includes(m.from) && (VAL[p.type] > VAL[m.piece] || !after.attackers(p.square, them).length)) hits.push(p);
+    const kingHit = m.san.includes('+');
+    if (hits.length + (kingHit ? 1 : 0) >= 2) R.push(`It attacks two things at once (a fork): ${[kingHit ? 'the king' : null, ...hits.map(p => `the ${NAME[p.type]}`)].filter(Boolean).slice(0, 2).join(' and ')}.`);
+    else if (hits.length) R.push(`It attacks the ${NAME[hits[0].type]} on ${hits[0].square}${!after.attackers(hits[0].square, them).length ? ', which has no defender' : ''}.`);
+    const pin = pinBy(after, m.to, me);
+    if (pin) R.push(`It pins the ${NAME[pin.pinned.type]} to the ${NAME[pin.behind.type]} behind it, so it can't move safely.`);
+  }
+  // plans and structure
+  const fullEnd = isEndgame(fen);
+  if (m.flags.includes('k') || m.flags.includes('q')) R.push('Castling puts the king somewhere safe and brings a rook into the game.');
+  else if (ply < 24 && (m.piece === 'n' || m.piece === 'b') && /[18]/.test(m.from[1])) R.push(`It develops the ${P}: knights and bishops belong in the game early.`);
+  if (m.piece === 'p' && ply < 24 && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5', 'f4', 'f5'].includes(m.to)) R.push('It grabs space in the center.');
+  if (m.piece === 'p') {
+    const f = FILES.indexOf(m.to[0]), r = +m.to[1], dir = me === 'w' ? 1 : -1;
+    let passed = true;
+    for (let rr = r + dir; rr >= 1 && rr <= 8; rr += dir) for (const ff of [f - 1, f, f + 1]) { const s = sqAt(ff, rr); const q = s && after.get(s); if (q && q.type === 'p' && q.color === them) passed = false; }
+    if (passed && (me === 'w' ? r >= 4 : r <= 5)) R.push('It pushes a passed pawn: no enemy pawn can stop it, so it is racing to become a queen.');
+    for (const df of [-1, 1]) { const s = sqAt(f + df, r + dir), q = s && after.get(s); if (q && q.color === them && q.type === 'p' && !m.captured) { R.push(`It challenges the pawn on ${s}.`); break; } }
+  }
+  if (m.piece === 'r' && !/[pP]/.test(fen.split(' ')[0].split('/').map(row => row.replace(/\d/g, d => '.'.repeat(+d))[FILES.indexOf(m.to[0])]).join(''))) R.push('It puts the rook on an open file, where it can reach deep into the position.');
+  if (m.piece === 'k' && fullEnd && !before.inCheck()) {
+    const d = s => Math.abs(FILES.indexOf(s[0]) - 3.5) + Math.abs(+s[1] - 4.5);
+    if (d(m.to) < d(m.from)) R.push('In the endgame the king is a strong piece; it walks toward the center to help.');
+  }
+  if (m.piece === 'n' && ['c3', 'f3', 'c6', 'f6', 'd4', 'e4', 'd5', 'e5'].includes(m.to) && !R.some(x => x.startsWith('It develops'))) R.push('The knight is strongest near the center, where it reaches the most squares.');
+  if (m.piece === 'b' && ['g2', 'b2', 'g7', 'b7'].includes(m.to)) R.push('The bishop sits on the long diagonal, aiming across the whole board.');
+  if (m.captured && !R.length) { const d = bal(fen, me); if (d >= 2) R.push('Trading pieces helps when you are ahead in material.'); }
+  // mobility as a last, still specific, reason
+  if (R.length < 2 && m.piece !== 'k' && m.piece !== 'p') {
+    const a = mobility(fen, m.from, me), b2 = mobility(fenA, m.to, me);
+    if (a != null && b2 != null && b2 > a) R.push(`It makes the ${P} more active: it now reaches ${b2} squares instead of ${a}.`);
+  }
+  // lines it opens for other pieces (e.g. a pawn move that frees a bishop)
+  if (R.length < 2) {
+    let gain = 1, best = null;
+    for (const row of after.board()) for (const p of row) {
+      if (!p || p.color !== me || !'bqr'.includes(p.type) || p.square === m.to) continue;
+      const a = mobility(fen, p.square, me), b2 = mobility(fenA, p.square, me);
+      if (a != null && b2 != null && b2 - a > gain) { gain = b2 - a; best = { p, a, b2 }; }
+    }
+    if (best) R.push(`It opens a line for the ${NAME[best.p.type]} on ${best.p.square}: it now reaches ${best.b2} squares instead of ${best.a}.`);
+  }
+  if (!R.length) R.push(m.piece === 'p' ? 'It makes room for the other pieces and gains a little space.' : m.piece === 'k' ? 'It tucks the king onto a safer square.' : `It moves the ${P} to a safer, more useful square.`);
+  return [...new Set(R)].slice(0, max);
 }
 
 // Why the played move was a problem (and a "kind" for the game tips).
@@ -159,12 +233,13 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0) {
     const bm = moveOf(fens[i], ev[i].best);
     const bestLine = playLine(fens[i], ev[i].pv?.length ? ev[i].pv : ev[i].best ? [ev[i].best] : [], 5);
     const replyLine = playLine(fens[i + 1], ev[i + 1].pv, 4);
+    const isBest = uci === ev[i].best;
+    // idea = why this move was played (every move); goodWhy = why the engine's choice is good (same as idea when it was played).
+    const idea = isBest ? whyGood(fens[i], m, ev[i], ply) : whyGood(fens[i], m, { cp: ev[i + 1].cp, mate: ev[i + 1].mate }, ply);
     return {
       mover: m.color, loss, cls, acc: accOf(loss, cls), kind: bad.kind, phase: phaseOf(fens[i], ply),
-      bad: bad.text, bestSan: bm?.san || '', bestUci: ev[i].best,
-      goodWhy: ['best', 'great'].includes(cls) ? whyGood(fens[i], m, ev[i], ply)
-        : ['excellent', 'forced'].includes(cls) ? whyGood(fens[i], m, { cp: ev[i + 1].cp, mate: ev[i + 1].mate }, ply)
-        : whyGood(fens[i], bm, ev[i], ply),
+      bad: bad.text, bestSan: bm?.san || '', bestUci: ev[i].best, isBest, idea,
+      goodWhy: isBest ? idea : whyGood(fens[i], bm, ev[i], ply),
       bestLine: bestLine.sans, replyLine: replyLine.sans,
     };
   });
