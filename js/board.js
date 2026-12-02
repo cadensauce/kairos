@@ -1,0 +1,220 @@
+// Kairos chess board: smooth piece moves, drag or tap to move, right-click arrows and circles.
+const FILES = 'abcdefgh';
+export const pieceSvg = (t, c, cls = 'pc') => `<svg class="${cls} ${c}" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-${t}"/></svg>`;
+const COLORS = {
+  mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',
+  best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)',
+};
+const BADGE = { best: '★', good: '✓', inaccuracy: '?!', mistake: '?', blunder: '??', forced: '□' };
+const dist = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) + Math.abs(+a[1] - +b[1]);
+
+function parse(fen) {
+  const m = new Map();
+  fen.split(' ')[0].split('/').forEach((row, ri) => {
+    let f = 0;
+    for (const ch of row) {
+      if (ch >= '1' && ch <= '8') f += +ch;
+      else { m.set(FILES[f] + (8 - ri), (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toLowerCase()); f++; }
+    }
+  });
+  return m;
+}
+function arrow([x1, y1], [x2, y2], col) {
+  const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+  if (!L) return '';
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = .08, hw = .23, hl = .42;
+  const sx = ax + ux * .22, sy = ay + uy * .22, hx = bx - ux * hl, hy = by - uy * hl;
+  const p = [[sx + nx * w, sy + ny * w], [hx + nx * w, hy + ny * w], [hx + nx * hw, hy + ny * hw], [bx, by], [hx - nx * hw, hy - ny * hw], [hx - nx * w, hy - ny * w], [sx - nx * w, sy - ny * w]];
+  return `<polygon points="${p.map(q => q.map(v => v.toFixed(3)).join(',')).join(' ')}" fill="${col}"/>`;
+}
+
+export class Board {
+  // o: { movable(): 'w'|'b'|'both'|null, dests(sq): [{to, promotion}], onMove(from, to, promotion), static }
+  constructor(el, o = {}) {
+    Object.assign(this, { el, o, flip: false, fen: null, pieces: new Map(), sel: null, dests: [], marks: [], arrows: [], last: null, check: null, badge: null, hover: null });
+    el.classList.add('cb');
+    el.innerHTML = '<div class="cb-sq"></div><div class="cb-pcs"></div><svg class="cb-svg" viewBox="0 0 8 8"></svg><div class="cb-badge"></div>';
+    [this.sqL, this.pcL, this.svg, this.bdg] = el.children;
+    this.sqL.innerHTML = '<div></div>'.repeat(64);
+    this.sqs = [...this.sqL.children];
+    if (!o.static) this.bind();
+  }
+  name(x, y) { return this.flip ? FILES[7 - x] + (y + 1) : FILES[x] + (8 - y); }
+  xy(sq) { const f = FILES.indexOf(sq[0]), r = +sq[1]; return this.flip ? [7 - f, r - 1] : [f, 8 - r]; }
+  at(cx, cy) {
+    const b = this.el.getBoundingClientRect(), x = Math.floor((cx - b.left) / b.width * 8), y = Math.floor((cy - b.top) / b.height * 8);
+    return x < 0 || x > 7 || y < 0 || y > 7 ? null : this.name(x, y);
+  }
+  place(el, sq, anim) {
+    const [x, y] = this.xy(sq);
+    if (!anim) el.style.transition = 'none';
+    el.style.transform = `translate(${x * 100}%,${y * 100}%)`;
+    if (!anim) { void el.offsetWidth; el.style.transition = ''; }
+  }
+  make(p) {
+    const d = document.createElement('div');
+    d.className = 'pw'; d.dataset.p = p; d.innerHTML = pieceSvg(p[1], p[0]);
+    return d;
+  }
+  setFlip(f) {
+    f = !!f; if (f === this.flip) return;
+    this.flip = f; this.pieces.forEach((el, sq) => this.place(el, sq, false)); this.paint();
+  }
+  set(fen, { last = null, check = null, animate = true } = {}) {
+    if (fen !== this.fen) { this.sel = null; this.dests = []; this.marks = []; }
+    this.fen = fen; this.last = last; this.check = check;
+    const want = parse(fen), next = new Map(), free = [];
+    for (const [sq, el] of this.pieces) { if (want.get(sq) === el.dataset.p) next.set(sq, el); else free.push([sq, el]); }
+    for (const [sq, p] of want) {
+      if (next.has(sq)) continue;
+      let bi = -1, bd = 99;
+      free.forEach(([osq, el], i) => { if (el && el.dataset.p === p) { const d = dist(osq, sq); if (d < bd) { bd = d; bi = i; } } });
+      let el;
+      if (bi >= 0) { el = free[bi][1]; free[bi][1] = null; this.place(el, sq, animate); }
+      else {
+        el = this.make(p); this.place(el, sq, false); this.pcL.append(el);
+        if (animate) { el.classList.add('in'); el.addEventListener('animationend', () => el.classList.remove('in'), { once: true }); }
+      }
+      next.set(sq, el);
+    }
+    for (const [, el] of free) if (el) { if (animate) { el.classList.add('out'); setTimeout(() => el.remove(), 260); } else el.remove(); }
+    this.pieces = next; this.paint();
+  }
+  paint() {
+    for (let i = 0; i < 64; i++) {
+      const x = i & 7, y = i >> 3, sq = this.name(x, y), f = FILES.indexOf(sq[0]), r = +sq[1];
+      let c = (f + r) % 2 ? 'l' : 'd';
+      if (this.last && (this.last.from === sq || this.last.to === sq)) c += ' lm';
+      if (this.sel === sq) c += ' sel';
+      if (this.check === sq) c += ' chk';
+      if (this.hover === sq) c += ' hov';
+      if (this.dests.some(d => d.to === sq)) c += this.pieces.has(sq) ? ' dst cap' : ' dst';
+      const s = this.sqs[i];
+      if (s.className !== c) s.className = c;
+      const lab = (x === 0 ? `<i class="rk">${r}</i>` : '') + (y === 7 ? `<i class="fl">${sq[0]}</i>` : '');
+      if (s._l !== lab) { s.innerHTML = lab; s._l = lab; }
+    }
+    this.drawSvg(); this.drawBadge();
+  }
+  setArrows(a) { this.arrows = a || []; this.drawSvg(); }
+  setBadge(b) { this.badge = b; this.drawBadge(); }
+  clearMarks() { if (this.marks.length) { this.marks = []; this.drawSvg(); } }
+  drawBadge() {
+    const b = this.badge;
+    if (!b) { this.bdg.innerHTML = ''; return; }
+    const [x, y] = this.xy(b.sq);
+    this.bdg.innerHTML = `<span class="bd t-${b.cls}" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${BADGE[b.cls]}</span>`;
+  }
+  drawSvg() {
+    let h = '';
+    const all = [...this.arrows, ...this.marks];
+    if (this.preview) all.push(this.preview);
+    for (const a of all) {
+      const col = COLORS[a.color] || a.color;
+      if (a.sq) { const [x, y] = this.xy(a.sq); h += `<circle cx="${x + .5}" cy="${y + .5}" r=".44" fill="none" stroke="${col}" stroke-width=".08"/>`; }
+      else h += arrow(this.xy(a.from), this.xy(a.to), col);
+    }
+    this.svg.innerHTML = h;
+  }
+  bind() {
+    const el = this.el;
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      const sq = this.at(e.clientX, e.clientY); if (!sq) return;
+      if (e.button === 2) {
+        e.preventDefault();
+        this.rd = { from: sq, color: e.shiftKey ? 'green' : e.ctrlKey ? 'red' : e.altKey ? 'blue' : 'mark' };
+        el.setPointerCapture(e.pointerId); return;
+      }
+      if (e.button !== 0) return;
+      this.clearMarks();
+      this.down(sq, e);
+    });
+    el.addEventListener('pointermove', e => this.mv(e));
+    el.addEventListener('pointerup', e => this.up(e));
+    el.addEventListener('pointercancel', () => this.cancel());
+  }
+  canPick(p) { const m = this.o.movable?.(); return !!p && !!m && (m === 'both' || p[0] === m); }
+  down(sq, e) {
+    const p = this.pieces.get(sq)?.dataset.p;
+    if (this.sel && this.dests.some(d => d.to === sq)) { this.tryMove(this.sel, sq, false); return; }
+    if (this.canPick(p)) {
+      const was = this.sel === sq;
+      if (!was) this.select(sq);
+      this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, moved: false, was };
+      this.el.setPointerCapture(e.pointerId);
+    } else this.select(null);
+  }
+  select(sq) { this.sel = sq; this.dests = sq ? (this.o.dests?.(sq) || []) : []; this.paint(); }
+  lift(e) { return e.pointerType === 'touch' ? this.el.getBoundingClientRect().width / 8 * .45 : 0; }
+  mv(e) {
+    if (this.rd) {
+      const sq = this.at(e.clientX, e.clientY);
+      const pv = sq && sq !== this.rd.from ? { from: this.rd.from, to: sq, color: this.rd.color } : null;
+      if (pv?.to !== this.preview?.to) { this.preview = pv; this.drawSvg(); }
+      return;
+    }
+    const d = this.drag; if (!d) return;
+    if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return; d.moved = true; d.el.classList.add('drag'); }
+    const b = this.el.getBoundingClientRect(), s = b.width / 8, lift = this.lift(e);
+    d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px,${e.clientY - b.top - s / 2 - lift}px)`;
+    const h = this.at(e.clientX, e.clientY - lift);
+    if (h !== this.hover) { this.hover = h; this.paint(); }
+  }
+  up(e) {
+    if (this.rd && e.button === 2) {
+      const sq = this.at(e.clientX, e.clientY), r = this.rd; this.rd = null; this.preview = null;
+      if (sq) {
+        const item = sq === r.from ? { sq, color: r.color } : { from: r.from, to: sq, color: r.color };
+        const i = this.marks.findIndex(m => sq === r.from ? m.sq === sq : m.from === r.from && m.to === sq);
+        if (i >= 0) { const same = this.marks[i].color === r.color; this.marks.splice(i, 1); if (!same) this.marks.push(item); }
+        else this.marks.push(item);
+      }
+      this.drawSvg(); return;
+    }
+    const d = this.drag; if (!d) return;
+    this.drag = null; this.hover = null;
+    if (d.moved) {
+      d.el.classList.remove('drag');
+      const to = this.at(e.clientX, e.clientY - this.lift(e));
+      if (to && to !== d.sq && this.dests.some(x => x.to === to)) this.tryMove(d.sq, to, true);
+      else { this.place(d.el, d.sq, true); this.paint(); }
+    } else if (d.was) this.select(null);
+  }
+  cancel() {
+    if (this.drag) { const d = this.drag; this.drag = null; d.el.classList.remove('drag'); this.place(d.el, d.sq, true); }
+    this.rd = null; this.preview = null; this.hover = null; this.paint();
+  }
+  tryMove(from, to, dropped) {
+    const ds = this.dests.filter(x => x.to === to), el = this.pieces.get(from);
+    if (!ds.length || !el) return;
+    if (dropped) {
+      const cap = this.pieces.get(to);
+      if (cap && cap !== el) { cap.classList.add('out'); setTimeout(() => cap.remove(), 260); }
+      this.pieces.delete(from); this.pieces.set(to, el); this.place(el, to, false);
+    }
+    this.sel = null; this.dests = []; this.paint();
+    if (ds.some(x => x.promotion)) {
+      this.promote(to, el.dataset.p[0]).then(pr => {
+        if (pr) this.o.onMove?.(from, to, pr);
+        else this.set(this.fen, { last: this.last, check: this.check });
+      });
+      return;
+    }
+    this.o.onMove?.(from, to);
+  }
+  promote(to, color) {
+    return new Promise(res => {
+      const [x, y] = this.xy(to), top = y === 0;
+      const box = document.createElement('div'), scrim = document.createElement('div');
+      box.className = 'cb-promo'; scrim.className = 'cb-pscrim';
+      box.style.left = x * 12.5 + '%'; box.style.top = top ? '0' : '50%';
+      box.innerHTML = (top ? ['q', 'n', 'r', 'b'] : ['b', 'r', 'n', 'q']).map(t => `<button data-t="${t}" aria-label="Promote to ${t}">${pieceSvg(t, color)}</button>`).join('');
+      const done = v => { box.remove(); scrim.remove(); res(v); };
+      scrim.addEventListener('pointerdown', e => { e.stopPropagation(); done(null); });
+      box.addEventListener('pointerdown', e => e.stopPropagation());
+      box.querySelectorAll('button').forEach(b => b.onclick = () => done(b.dataset.t));
+      this.el.append(scrim, box);
+    });
+  }
+}

@@ -1,19 +1,22 @@
 # Kairos · Chess practice
 
-Free chess practice app: play bots (about 250 to full strength) and review every game move by move
-(accuracy, best move arrows, inaccuracies, mistakes and blunders, an advantage graph). Same look as Scoreline.
+Free chess practice app: play bots (about 250 to full strength) or a friend, then review every game with a coach.
+Same design language as Scoreline. Live at https://cadensauce.github.io/kairos/
 
-- One static file: `index.html` (HTML + CSS + vanilla JS). No server, no accounts. Games are saved in localStorage (`kairos:` keys).
-- The engine runs on the device in a Web Worker.
+- Static site, no build step: `index.html`, `css/app.css`, `js/*.js` (ES modules). No server, no accounts.
+- Games are saved on the device (localStorage, `kairos:` keys).
+- `js/board.js` board (smooth moves, drag/tap, right-click arrows), `js/engine.js` Stockfish worker,
+  `js/coach.js` move grading + explanations + tips, `js/bots.js`, `js/sound.js` (Web Audio), `js/net.js` (online play), `js/main.js` screens.
 
 ## Open-source parts
 - Stockfish 10 (GPL-3.0), browser build from stockfish.js: https://github.com/nmrugg/stockfish.js. Source: https://github.com/official-stockfish/Stockfish
-  It is currently loaded from jsDelivr (`stockfish@10.0.2/src/stockfish.asm.js`).
-- chess.js 1.4.0 (BSD-2-Clause), https://github.com/jhlywa/chess.js, loaded from jsDelivr.
-- Inter font (SIL OFL). The chess pieces are original drawings made for Kairos.
+- chess.js 1.4.0 (BSD-2-Clause), https://github.com/jhlywa/chess.js
+- PeerJS 1.5.4 (MIT), https://github.com/peers/peerjs, for peer-to-peer online games
+- Inter font (SIL OFL). Pieces, sounds and art are original, made for Kairos.
+All three libraries are loaded from jsDelivr for now.
 
 Not affiliated with chess.com, Lichess, FIDE or the Stockfish team.
 
 ## Next
-- Copy the engine and chess.js into the repo so the app works offline, then add a service worker and a manifest.
-- GitHub Pages, then Tauri Android/Windows shells (same setup as Scoreline).
+- Copy the engine and libraries into the repo so it works offline, then add a service worker and a manifest.
+- Tauri Android/Windows shells (same setup as Scoreline).
