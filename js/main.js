@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=6';
-import { engine, evaluate } from './engine.js?v=6';
-import { sound } from './sound.js?v=6';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=6';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=6';
-import { Link, newCode } from './net.js?v=6';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=6';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=7';
+import { engine, evaluate } from './engine.js?v=7';
+import { sound } from './sound.js?v=7';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=7';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=7';
+import { Link, newCode } from './net.js?v=7';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=7';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,7 +27,7 @@ const P = {
   bulb: 'M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-4', redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 000 10h4',
   flag: 'M4 22V4M4 4h13l-2 4 2 4H4', share: 'M4 12v8h16v-8M16 6l-4-4-4 4M12 2v13', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   users: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
-  bot: 'M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01M9 16h6', chart: 'M3 3v18h18M7 14l4-4 3 3 5-6', retry: 'M1 4v6h6M3.5 15a9 9 0 102.1-9.4L1 10',
+  bot: 'M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01M9 16h6', chart: 'M3 3v18h18M7 14l4-4 3 3 5-6', trend: "M3 17l6-6 4 4 8-8M15 7h6v6", retry: 'M1 4v6h6M3.5 15a9 9 0 102.1-9.4L1 10',
   half: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 2v20', target: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z',
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', x: 'M18 6L6 18M6 6l12 12',
   scale: 'M12 3v18M7 21h10M4 7h16M7 7l-3 7a3 3 0 006 0zM17 7l-3 7a3 3 0 006 0z', crown: 'M3 19h18M4 8l4 4 4-7 4 7 4-4-2 11H6z', bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
@@ -131,8 +131,8 @@ const DEMO = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4',
 let view = 'home', G = null, C = null, board = null, R = null, link = null, timers = [], thinking = null, D = null, L = null;
 
 // ---------- Shell + screens ----------
-const NAV = [['home', 'Home', 'home'], ['bots', 'Play', 'play'], ['friend', 'Friends', 'users'], ['learn', 'Learn', 'book'], ['openings', 'Openings', 'open'], ['games', 'Games', 'chart'], ['theme', 'Theme', 'brush']];
-const TABS = ['home', 'bots', 'learn', 'openings', 'theme'];
+const NAV = [['home', 'Home', 'home'], ['bots', 'Play', 'play'], ['friend', 'Friends', 'users'], ['learn', 'Learn', 'book'], ['openings', 'Openings', 'open'], ["games", "Games", "chart"], ["progress", "Progress", "trend"], ["theme", "Theme", "brush"]];
+const TABS = ["home", "bots", "learn", "progress", "theme"];
 function shell() {
   $('#side').innerHTML = `<button class="brand" data-nav="home" aria-label="Home"><span class="mark">${KN()}</span><b>Kairos</b></button>` +
     NAV.map(([k, l, ic]) => `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`).join('') +
@@ -142,7 +142,7 @@ function shell() {
 }
 function go(k) {
   if (view === 'game' && G?.mode === 'online' && !G.result) return goBack(() => go(k));
-  ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, openings: showOpenings, games: showGames, theme: showTheme })[k]?.();
+  ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, openings: showOpenings, games: showGames, progress: showProgress, theme: showTheme })[k]?.();
 }
 function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   timers.forEach(clearInterval); timers = []; closeSheet(); board = null;
@@ -200,7 +200,7 @@ function gameRow(g) {
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
-  const games = store.get('games', []), cur = store.get('current', null), dr = store.get('drills', {});
+  const games = store.get('games', []); ensureSummaries(games), cur = store.get('current', null), dr = store.get('drills', {});
   const wins = games.filter(g => outcome(g) === 'win').length, accs = games.map(g => g.mode !== 'local' && g.acc?.[g.user]).filter(x => typeof x === 'number');
   const h = new Date().getHours(), hi = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const curName = cur ? (cur.mode === 'bot' ? 'vs ' + (BOTS[cur.bot]?.name || 'bot') : 'Two-player game') : '';
@@ -217,6 +217,7 @@ function showHome() {
       <div class="homeside">
         ${cur ? `<button class="card cont" id="cont"><span class="av me">${KN()}</span><span class="grow"><b>Continue your game</b><small>${curName} · move ${Math.floor(cur.sans.length / 2) + 1}</small></span><span class="btn primary sm">Resume</span></button>` : ''}
         ${games.length ? `<div class="stats"><div><b>${games.length}</b><span>Games</span></div><div><b>${wins}</b><span>Wins</span></div><div><b>${accs.length ? Math.round(Math.max(...accs)) + '%' : '–'}</b><span>Best accuracy</span></div></div>` : ''}
+        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${projectElo(games.slice(0, 15)) ?? "–"}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
         <div class="card"><div class="ch">Quick practice</div><div class="qgrid">${Object.entries(DRILLS).slice(0, 4).map(([k, d]) => `<button class="qd" data-drill="${k}"><span>${d.icon}</span><b>${d.title}</b><small>${dr[k]?.best ? 'Best streak ' + dr[k].best : d.short}</small></button>`).join('')}</div></div>
       </div>
       <div class="tiles">
@@ -238,6 +239,7 @@ function showHome() {
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
+  $("#toProg")?.addEventListener("click", showProgress);
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp')?.remove(); });
   $$('[data-drill]').forEach(el => el.onclick = () => startDrill(el.dataset.drill));
@@ -419,7 +421,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.mode === "bot" && S.gtype !== "real", coach: cfg.mode === "bot" && S.gtype !== "real" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {},
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {},
   };
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
@@ -779,9 +781,9 @@ async function runAnalysis(r) {
     }
     if (R === r) { const pt = $('#ptxt'), rg = $('#pring'), pct = Math.round((i + 1) / n * 100); if (pt) pt.textContent = `Looking at move ${Math.min(i + 1, n - 1)} of ${n - 1}…`; if (rg) { rg.style.setProperty('--v', pct); const lb = rg.closest('.ring')?.querySelector('b'); if (lb) lb.textContent = pct + '%'; } }
   }
-  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first); r.g.acc = sideAcc(r.det);
+  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
-  if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; store.set('games', games); }
+  if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
   if (R === r) { sound.play('good'); drawSummary(); drawPly(false); }
 }
 function ring(v, cls = '') { return `<div class="ring ${cls}"><svg viewBox="0 0 44 44"><circle class="rt" cx="22" cy="22" r="19" pathLength="100"/><circle class="rv" cx="22" cy="22" r="19" pathLength="100" style="--v:${v == null ? 0 : v.toFixed(1)}"/></svg><b>${v == null ? '–' : Math.round(v)}</b></div>`; }
@@ -1017,6 +1019,155 @@ async function retryMove(from, to, promotion) {
     setTimeout(() => { if (R?.retry === rt && rt.state === 'wrong') { rt.c = new Chess(R.fens[rt.i]); rt.last = lastAt(rt.i); rt.state = 'ask'; drawPly(); } }, 1200);
   }
   drawPly(false);
+}
+
+// ---------- Progress: projected Elo, graphs, weak areas with practice ----------
+// One summary per reviewed game (your moves only), saved so the page stays fast.
+function summarize(g, det) {
+  const my = mine(g), mv = det.filter(d => my.has(d.mover)); if (!mv.length) return null;
+  const avg = a => a.length ? a.reduce((x, d) => x + d.acc, 0) / a.length : null;
+  const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
+  const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
+  const acc = avg(mv);
+  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? ratingFromAcc(acc) : null };
+}
+function ensureSummaries(games) {
+  let changed = false;
+  for (const g of games) if (g.review?.v === 3 && !g.sum) {
+    try { const rp = replay(g.sans, g.start); g.sum = summarize(g, analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g))); changed = true; } catch {}
+  }
+  if (changed) store.set('games', games);
+}
+// Projected Elo from recent games: results against bots of known strength, blended with how accurately you played.
+function projectElo(list) {
+  const rated = list.filter(g => g.mode !== 'local'), bot = rated.filter(g => g.mode === 'bot' && BOTS[g.bot]);
+  let perf = null;
+  if (bot.length >= 3) {
+    let opp = 0, s = 0;
+    for (const g of bot) { opp += BOTS[g.bot].elo || 3200; const o = outcome(g); s += o === 'win' ? 1 : o === 'draw' ? 0 : -1; }
+    perf = opp / bot.length + 400 * s / bot.length;
+  }
+  const ar = rated.map(g => g.sum?.rating).filter(x => x != null), accR = ar.length ? ar.reduce((a, b) => a + b, 0) / ar.length : null;
+  const v = perf != null && accR != null ? .6 * perf + .4 * accR : perf ?? accR;
+  return v == null ? null : Math.round(clamp(v, 100, 3200) / 25) * 25;
+}
+function eloTrend(games) {
+  const chron = [...games].reverse(), pts = [];
+  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1)); if (e != null) pts.push({ v: e, date: g.date }); });
+  return pts;
+}
+const nearBot = elo => elo == null ? S.bot : BOTS.reduce((b, x, i) => x.elo && Math.abs(x.elo - elo) < Math.abs((BOTS[b].elo || 9999) - elo) ? i : b, S.bot);
+function practiceFen(fen, label, user) {
+  const est = projectElo(store.get('games', []).slice(0, 10)), bot = nearBot(est);
+  startGame({ mode: "bot", bot, user: user || fen.split(" ")[1], fen, help: true });
+  if (label) toast(`${label} vs ${BOTS[bot].name}`);
+}
+function practiceOpening() {
+  const games = store.get('games', []).filter(g => g.mode === 'bot').slice(0, 10);
+  const side = games.filter(g => g.user === 'b').length > games.length / 2 ? 'b' : 'w', done = store.get('openingsDone', {});
+  const pool = OPENINGS.filter(o => o.side === side), o = pool.find(x => !done[x.id]) || pool[Math.floor(Math.random() * pool.length)];
+  const c = new Chess(); for (const m of o.moves) c.move(m);
+  practiceFen(c.fen(), `Practice the ${o.name}`, o.side);
+}
+const ENDGAMES = ['8/8/4k3/8/8/4K3/4P3/8 w - - 0 1', '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', '8/5pk1/8/3K4/8/8/5P2/8 w - - 0 1', '8/8/3k4/8/3P4/8/8/4K3 b - - 0 1', '8/p4kpp/8/8/8/8/PP3KPP/8 w - - 0 1'];
+const LABEL_PH = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' };
+const AREAS = {
+  opening: { title: 'Openings', why: 'You lose the most ground in the first moves of the game.', tip: 'Learn one opening as White and one as Black, then play them until the first moves feel automatic.',
+    acts: [['Play an opening position', () => practiceOpening()], ['Learn openings', () => showOpenings()]] },
+  middlegame: { title: 'Middlegame decisions', why: 'Your accuracy drops once the pieces are out.', tip: 'Before each move, check every check, capture and threat for both sides.',
+    acts: [['Play a middlegame position', () => practiceFen(SITUATIONS.find(s => s.id === 'quiet').fen, 'Middlegame practice')], ['Before every move', () => showSituation('cct')]] },
+  endgame: { title: 'Endgames', why: 'Games slip away when only a few pieces are left.', tip: 'Bring your king to the middle and push passed pawns.',
+    acts: [['Play an endgame position', () => practiceFen(ENDGAMES[Math.floor(Math.random() * ENDGAMES.length)], 'Endgame practice')], ['Endgame tips', () => showSituation('endgame')]] },
+  hang: { title: 'Leaving pieces unprotected', why: 'Pieces get taken for free.', tip: 'Before every move ask: what can my opponent take after this?',
+    acts: [['Replay your own mistakes', () => startDrill('mine')], ['Counting points drill', () => startDrill('count')]] },
+  missedWin: { title: 'Spotting free pieces', why: 'You miss chances to win material.', tip: 'Every turn, look at every capture you can make.',
+    acts: [['Free pieces drill', () => startDrill('free')], ['Replay your own mistakes', () => startDrill('mine')]] },
+  missedMate: { title: 'Finishing with checkmate', why: 'You had checkmate and did not see it.', tip: 'Look at every check before anything else.',
+    acts: [['Mate in one drill', () => startDrill('mate')], ['Count the checks drill', () => startDrill('checks')]] },
+  missedFork: { title: 'Forks and double attacks', why: 'You miss moves that attack two pieces at once.', tip: 'Knights and queens are great at forks. Look for squares that hit two targets.',
+    acts: [['Replay your own mistakes', () => startDrill('mine')], ['Free pieces drill', () => startDrill('free')]] },
+  allowedMate: { title: 'King safety', why: 'Your king gets trapped and mated.', tip: 'Castle early and keep a few pawns in front of your king.',
+    acts: [['Play a king-safety position', () => practiceFen(SITUATIONS.find(s => s.id === 'king').fen, 'King safety practice')], ['King safety tips', () => showSituation('king')]] },
+};
+function weakAreas(list) {
+  const ss = list.map(g => g.sum).filter(Boolean); if (!ss.length) return [];
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, overall = avg(ss.map(s => s.acc)), out = [];
+  for (const p of ['opening', 'middlegame', 'endgame']) {
+    const v = ss.map(s => s.ph?.[p]).filter(x => x != null);
+    if (v.length >= 2) { const a = avg(v); out.push({ k: p, score: (overall - a) + (a < 70 ? (70 - a) / 2 : 0), stat: `${LABEL_PH[p]} accuracy ${Math.round(a)}% (overall ${Math.round(overall)}%)` }); }
+  }
+  for (const k of ['hang', 'missedWin', 'missedMate', 'missedFork', 'allowedMate']) {
+    const n = ss.reduce((x, s) => x + (s.kinds?.[k] || 0), 0); if (!n) continue;
+    out.push({ k, score: n / ss.length * 12 * (k === 'missedMate' || k === 'allowedMate' ? 1.5 : 1), stat: `${n} time${n > 1 ? 's' : ''} in your last ${ss.length} checked game${ss.length > 1 ? 's' : ''}` });
+  }
+  return out.filter(a => a.score > 2).sort((a, b) => b.score - a.score).slice(0, 3);
+}
+function lineChart(pts) {
+  if (pts.length < 2) return '<p class="sub" style="margin-top:12px">Play a few more games to see a graph.</p>';
+  const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max(50, (hi - lo) * .15), a = lo - pad, b = hi + pad, n = pts.length - 1;
+  const xy = pts.map((p, i) => `${(i / n * 100).toFixed(2)},${(100 - (p.v - a) / (b - a) * 100).toFixed(2)}`).join(' ');
+  return `<div class="chart"><span class="ya top">${Math.round(b / 25) * 25}</span><span class="ya bot">${Math.round(a / 25) * 25}</span>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="0,100 ${xy} 100,100" class="shade"/><polyline points="${xy}" class="ln" vector-effect="non-scaling-stroke"/></svg></div>`;
+}
+function barChart(games) {
+  const gs = games.filter(g => g.sum).slice(0, 20).reverse();
+  if (!gs.length) return '<p class="sub">Checked games show up here.</p>';
+  return `<div class="bars">${gs.map(g => `<button class="bar ${outcome(g)}" data-game="${g.id}" title="${Math.round(g.sum.acc)}% accuracy"><i style="height:${Math.max(4, g.sum.acc)}%"></i></button>`).join('')}</div>
+    <div class="legend"><span><i class="win"></i>Win</span><span><i class="draw"></i>Draw</span><span><i class="loss"></i>Loss</span><span class="sub">Tap a bar to open that game</span></div>`;
+}
+function showProgress() {
+  const games = store.get('games', []); ensureSummaries(games);
+  if (!games.length) {
+    screen('progress', `${pageHead('Progress')}<div class="card center narrow"><h2>No games yet</h2><p class="sub">Play a few games and your projected Elo, graphs and what to work on show up here.</p><div style="width:100%;margin-top:12px"><button class="btn primary big" id="pp">${I('play')} Play a bot</button></div></div>`, { wide: true });
+    $('#pp').onclick = showBots; return;
+  }
+  const recent = games.slice(0, 15), est = projectElo(recent), trend = eloTrend(games.slice(0, 40));
+  const prev = trend.length > 5 ? trend[trend.length - 6].v : null, delta = est != null && prev != null ? est - prev : null;
+  const sums = games.map(g => g.sum).filter(Boolean), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const accAvg = avg(sums.slice(0, 15).map(s => s.acc)), wins = games.filter(g => outcome(g) === 'win').length;
+  const unchecked = games.filter(g => g.review?.v !== 3 && g.sans.length >= 2).slice(0, 30);
+  const areas = weakAreas(recent);
+  const ph = p => { const v = sums.slice(0, 15).map(s => s.ph?.[p]).filter(x => x != null); return v.length ? avg(v) : null; };
+  screen('progress', `${pageHead('Progress', 'How you are doing and what to work on next.')}
+    <div class="pgrid">
+      <div class="card elo"><div class="sub">Projected Elo</div><div class="elo-n">${est ?? '–'}</div>
+        <div class="sub">${est == null ? 'Play and check a few games to get a number.' : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
+        ${lineChart(trend)}</div>
+      <div class="pside">
+        <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
+        ${unchecked.length ? `<div class="card chk"><b>${unchecked.length} game${unchecked.length > 1 ? 's are' : ' is'} not checked yet</b><p class="sub">Checking them makes your projected Elo and tips more accurate.</p><div class="cact"><button class="btn sm primary" id="chkAll">Check them now</button></div><p class="sub" id="chkStat"></p></div>` : ''}
+        <div class="card"><div class="ch">By part of the game</div>${['opening', 'middlegame', 'endgame'].map(p => { const v = ph(p); return `<div class="phrow"><span>${LABEL_PH[p]}</span><div class="phbar"><i style="width:${v ?? 0}%"></i></div><b>${v != null ? Math.round(v) + '%' : '–'}</b></div>`; }).join('')}</div>
+      </div>
+      <div class="card wide2"><div class="ch">Accuracy per game</div>${barChart(games)}</div>
+    </div>
+    <div class="h">Where you can improve</div>
+    ${areas.length ? `<div class="areas">${areas.map(a => { const A = AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
+      : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}`, { wide: true });
+  $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
+  $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
+  $('#chkAll')?.addEventListener('click', () => checkAll(unchecked.map(g => g.id)));
+}
+async function checkAll(ids) {
+  const btn = $('#chkAll'); if (btn) btn.disabled = true;
+  for (let k = 0; k < ids.length; k++) {
+    if (view !== 'progress') return;
+    const g = store.get('games', []).find(x => x.id === ids[k]); if (!g) continue;
+    const rp = replay(g.sans, g.start), ev = [];
+    try {
+      for (let i = 0; i < rp.fens.length; i++) {
+        const c = new Chess(rp.fens[i]);
+        if (c.isCheckmate()) ev.push({ cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
+        else if (c.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
+        else ev.push(await evaluate(rp.fens[i], 'depth 12 movetime 500', null, 2));
+        const st = $('#chkStat'); if (st) st.textContent = `Game ${k + 1} of ${ids.length}: move ${Math.min(i + 1, rp.fens.length - 1)} of ${rp.fens.length - 1}…`;
+        if (view !== 'progress') return;
+      }
+    } catch { const st = $('#chkStat'); if (st) st.textContent = "The chess engine didn't load. Check your connection and try again."; if (btn) btn.disabled = false; return; }
+    const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g));
+    const all = store.get('games', []), j = all.findIndex(x => x.id === g.id);
+    if (j >= 0) { all[j].review = { v: 3, ev }; all[j].acc = sideAcc(det); all[j].sum = summarize(all[j], det); store.set('games', all); }
+  }
+  if (view === 'progress') { sound.play('good'); showProgress(); }
 }
 
 // ---------- Learn hub, situations ----------
