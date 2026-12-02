@@ -11,6 +11,10 @@ learn openings, drill skills, and review every game with a coach. Live at https:
 
 Licences for all third-party parts: see [NOTICE.md](NOTICE.md). Not affiliated with chess.com, Lichess, FIDE or the Stockfish team.
 
+## Apps
+- Installable web app: `manifest.webmanifest`, `sw.js` (offline cache), `icon-192.png`, `icon-512.png`. Phones and tablets get a "Get the app" offer (never computers).
+- Android app: Tauri shell in `src-tauri/` that loads the live site; built by `.github/workflows/apps.yml` ("Run workflow") and published as a GitHub Release (`Kairos-Android.apk`). `get.html` is the download page.
+- Signing: add repo secrets `ANDROID_KEYSTORE` (base64 PKCS12) and `ANDROID_KEYSTORE_PASSWORD` so updates install over older versions.
+
 ## Next
-- Copy chess.js and PeerJS into the repo, add a service worker so it works offline.
-- Tauri Android and Windows (.exe) apps, same setup as Scoreline.
+- Windows app (.exe) with the same Tauri shell.

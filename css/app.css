@@ -573,3 +573,7 @@ body { background: var(--bg); }
 .why.bad > b, .why.good > b { color: var(--text); }
 .hero-cta .chip.dark { background: rgba(0,0,0,.08); }
 @media (min-width: 1000px) { .hero h1 { font-size: 36px; } .side { background: var(--panel); } }
+.getapp { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); padding: var(--s3) var(--s4); }
+.getapp small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.getapp .mark { width: 40px; height: 40px; border-radius: 10px; }
+a.btn { text-decoration: none; }

@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=4';
-import { engine, evaluate } from './engine.js?v=4';
-import { sound } from './sound.js?v=4';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=4';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=4';
-import { Link, newCode } from './net.js?v=4';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=4';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=5';
+import { engine, evaluate } from './engine.js?v=5';
+import { sound } from './sound.js?v=5';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=5';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=5';
+import { Link, newCode } from './net.js?v=5';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=5';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -96,6 +96,35 @@ function apply() {
   sound.config(S.snd, S.vol / 100, S.soundOn);
   refreshBoards(); chrome();
 }
+// ---------- Device: the "Get the app" offer only appears on phones and tablets, never on computers ----------
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/i.test(UA);
+const IS_APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || !!window.__TAURI__ || !!window.__TAURI_INTERNALS__;
+const IS_MOBILE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && Math.min(screen.width, screen.height) < 820);
+const showGetApp = () => IS_MOBILE && !IS_APP;
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; store.set('appDismissed', 1); toast('Kairos is installed'); });
+function appSheet() {
+  const body = IOS
+    ? `<p>Put Kairos on your home screen. It opens full screen like any other app and works offline.</p>
+      <ol class="steps"><li><b>Tap Share</b><span>The square with an arrow, in Safari's toolbar.</span></li><li><b>Tap Add to Home Screen</b><span>Scroll down the list if you don't see it.</span></li><li><b>Tap Add</b><span>Kairos shows up on your home screen.</span></li></ol>
+      <p class="tiny">Use Safari. Other iPhone browsers may not offer Add to Home Screen.</p>`
+    : `<p>Two ways to get Kairos on your phone:</p>
+      <div class="stack" style="margin-top:0">${installEvt ? `<button class="btn primary big" id="inst">Install from the browser</button>` : `<div class="card"><b>From the browser</b><p class="sub" style="margin:4px 0 0">Open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p></div>`}
+      ${ANDROID ? `<a class="btn big" href="get.html">Download the Android app (APK)</a>` : ''}</div>
+      <p class="tiny" style="margin-top:12px">The browser install is quickest and updates itself.${ANDROID ? ' The APK is a full Android app.' : ''}</p>`;
+  const sh = openSheet(`<h2>Get the Kairos app</h2>${body}<div class="stack"><button class="btn big" id="cl">Close</button></div>`);
+  sh.querySelector('#cl').onclick = closeSheet;
+  sh.querySelector('#inst')?.addEventListener('click', async () => {
+    const e = installEvt; if (!e) return; e.prompt();
+    const r = await e.userChoice.catch(() => null); installEvt = null; closeSheet();
+    if (r?.outcome === 'accepted') toast('Installing Kairos…');
+  });
+}
+
+
 const TIMES = { none: null, '1+0': { base: 60000, inc: 0 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
 const TIME_LABEL = { none: 'No clock', '1+0': '1 min', '3+2': '3 | 2', '5+0': '5 min', '10+0': '10 min' };
 const DEMO = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+', 'Nc3', 'Nxe4', 'O-O'];
@@ -178,6 +207,7 @@ function showHome() {
   const b = BOTS[S.bot];
   screen('home', `
     <header class="top phone-only"><div class="logo grow"><span class="mark">${KN()}</span>Kairos</div><button class="ib" data-sound></button></header>
+    ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, on your home screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
     <div class="homegrid">
       <section class="hero card">
         <div class="hero-copy"><p class="eyebrow">${hi}${S.name ? ', ' + esc(S.name) : ''}</p><h1>Ready for a game?</h1><p class="sub">Play, look back, get better. Every game teaches you something.</p>
@@ -208,6 +238,8 @@ function showHome() {
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
+  $('#getApp')?.addEventListener('click', appSheet);
+  $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp')?.remove(); });
   $$('[data-drill]').forEach(el => el.onclick = () => startDrill(el.dataset.drill));
   bindGames();
 }
@@ -1205,7 +1237,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], S.anim)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Warnings before blunders and situation tips', S.coach)}
-    <div class="stack"><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div></div>
       <div class="tside"><div class="ttabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tbody">${body}</div></div></div>`, { wide: true });
@@ -1225,6 +1257,7 @@ function showTheme(tab = S.ttab || 'board') {
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => upd(k, e.target.checked)));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
+  $('#getApp2')?.addEventListener('click', appSheet);
   $('#wipe')?.addEventListener('click', () => { if (confirm('Delete all saved games? This cannot be undone.')) { store.set('games', []); store.set('current', null); toast('Saved games deleted'); } });
 }
 function about() {
@@ -1252,3 +1285,5 @@ const app = $('#app');
 shell(); apply();
 const jc = new URLSearchParams(location.search).get('join');
 if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else showHome();
+// Offline support and home-screen install (service worker). Not on plain http other than localhost.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

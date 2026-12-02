@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Permissions for the Kairos window. The app shows the live Kairos website so updates appear straight away. No extra native powers are needed.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://cadensauce.github.io/kairos/*", "https://cadensauce.github.io/kairos"]
+  },
+  "permissions": ["core:default"]
+}
