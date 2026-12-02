@@ -257,7 +257,7 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        ${sw('coach', 'Coach', 'Warns you before a blunder and tips you off about the position', S.coach)}
+        ${sw('coach', 'Coach', 'Points out mistakes as you play and tips you off about the position', S.coach)}
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
@@ -533,12 +533,12 @@ function drawControls() {
   }
   const busy = thinking === G.id || G.hold;
   if (G.mode === 'bot') {
-    const my = C.turn() === G.user && !busy, canUndo = !busy && G.sans.length >= (C.turn() === G.user ? 2 : 1);
-    el.innerHTML = `<button class="btn" id="hint" ${my ? '' : 'disabled'}>${I('bulb')} Hint</button><button class="btn" id="undo" ${canUndo ? '' : 'disabled'}>${I('undo')} Undo</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
-    $('#hint').onclick = hint; $('#undo').onclick = () => takeBack(C.turn() === G.user ? 2 : 1);
+    // No takebacks during a game (like over-the-board chess). Trying other moves happens in the review.
+    const my = C.turn() === G.user && !busy;
+    el.innerHTML = `<button class="btn" id="hint" ${my ? '' : 'disabled'}>${I('bulb')} Hint</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
+    $('#hint').onclick = hint;
   } else if (G.mode === 'local') {
-    el.innerHTML = `<button class="btn" id="undo" ${G.sans.length ? '' : 'disabled'}>${I('undo')} Undo</button><button class="btn" id="draw">${I('half')} Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
-    $('#undo').onclick = () => takeBack(1);
+    el.innerHTML = `<button class="btn" id="draw">${I('half')} Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
     $('#draw').onclick = () => confirmSheet('Call it a draw?', 'Both players agree to a draw.', 'Draw', () => finish('1/2-1/2', 'Draw agreed'));
   } else {
     el.innerHTML = `<button class="btn" id="draw" ${G.netDown ? 'disabled' : ''}>${I('half')} Offer draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
@@ -570,7 +570,7 @@ function afterMove(mv, byUser, fenBefore) {
     G.turnStart = now;
   }
   G.sans.push(mv.san); G.fens.push(C.fen()); G.hintArrow = null;
-  moveSound(mv, C); hideCoach();
+  moveSound(mv, C); if (byUser) hideCoach();
   syncBoard(true);
   if (G.mode === 'online' && byUser) link?.send({ t: 'move', san: mv.san, clock: G.clock });
   if (C.isGameOver()) return endByRules();
@@ -664,7 +664,7 @@ function prepCoach() {
 }
 // Situational tips during a bot game (coach on): mate threats, pieces under attack, material, endgame.
 function situationTip() {
-  if (!G?.coach || G.result || C.turn() !== G.user) return;
+  if (!G?.coach || G.result || C.turn() !== G.user || $('#coachBox .coach.warn')) return;
   const me = G.user, them = me === 'w' ? 'b' : 'w', bot = BOTS[G.bot].name, once = (k, f) => { if (G.tipped[k]) return false; G.tipped[k] = 1; f(); return true; };
   if (!C.inCheck()) { const t = mateThreat(C.fen(), them); if (t) { showCoach({ tone: 'warn', title: 'Danger: mate threat', text: `${bot} threatens checkmate with ${t.san}. Find a move that stops it.`, auto: 9000 }); return; } }
   const hg = hanging(C, me)[0];
@@ -688,11 +688,10 @@ async function coachCheck(mv, fenBefore) {
     if (['blunder', 'mistake', 'miss'].includes(cls)) {
       const bm = moveOf(fenBefore, evB.best), better = bm ? `<span class="better">Better: <b>${esc(bm.san)}</b>. ${whyGood(fenBefore, bm, evB, G.sans.length - 1, 2).map(esc).join(' ')}</span>` : '';
       if (cls === 'blunder' || (cls === 'miss' && loss >= 15)) {
-        G.hold = true; drawStrips(); drawControls(); sound.play('warn');
-        showCoach({ tone: 'warn', title: cls === 'miss' ? 'Wait. You missed something' : 'Wait. That could be a blunder', text: esc(bad.text) + better, actions: [
-          { label: 'Take it back', primary: true, fn: () => takeBack(1) },
-          { label: 'Play on', fn: () => { G.hold = false; hideCoach(); drawControls(); maybeBot(); } },
-        ] });
+        // The move stands (no takebacks); the coach just says what happened and what was better.
+        sound.play('warn');
+        showCoach({ tone: 'warn', title: cls === 'miss' ? 'You missed something' : 'That was a blunder', text: esc(bad.text) + better + '<span class="better sub">You can try this position again in the review after the game.</span>', auto: 12000 });
+        drawStrips(); drawControls(); maybeBot();
         return;
       }
       showCoach({ tone: 'info', title: 'Not the best move', text: esc(bad.text) + better, auto: 9000 });
@@ -1236,7 +1235,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="100" value="${S.size}">
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], S.anim)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
-    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Warnings before blunders and situation tips', S.coach)}
+    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Points out mistakes and gives situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div></div>
