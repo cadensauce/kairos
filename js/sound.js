@@ -1,11 +1,16 @@
-// Move sounds made on the fly with Web Audio (no sound files).
-let ctx = null, nbuf = null, on = localStorage.getItem('kairos:sound') !== 'false';
+// Move sounds made on the fly with Web Audio (no sound files). Themes: classic, wood, soft.
+let ctx = null, nbuf = null, on = true, vol = .8, theme = 'classic';
+const TH = {
+  classic: { nf: 2200, nv: .55, tf: 190, tt: 'triangle' },
+  wood: { nf: 950, nv: .8, tf: 125, tt: 'triangle' },
+  soft: { nf: 3200, nv: .12, tf: 520, tt: 'sine' },
+};
 function ac() {
   if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-function env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+function env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, v * vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function tone(f, { type = 'sine', t = 0, a = .005, d = .12, v = .1, to } = {}) {
   const c = ac(); if (!c) return;
   const now = c.currentTime + t, o = c.createOscillator(), g = c.createGain();
@@ -21,9 +26,9 @@ function noise({ t = 0, d = .05, v = .3, f = 1800, q = 1 } = {}) {
   env(g, now, .002, d, v); s.connect(bp).connect(g).connect(c.destination); s.start(now); s.stop(now + d + .05);
 }
 const K = {
-  move: () => { noise({ d: .045, v: .55, f: 2200, q: .8 }); tone(190, { type: 'triangle', d: .05, v: .08, to: 120 }); },
-  move2: () => { noise({ d: .045, v: .5, f: 1600, q: .8 }); tone(150, { type: 'triangle', d: .05, v: .08, to: 100 }); },
-  capture: () => { noise({ d: .08, v: .75, f: 1100, q: .7 }); tone(110, { type: 'triangle', d: .1, v: .16, to: 70 }); noise({ t: .03, d: .05, v: .3, f: 2600 }); },
+  move: () => { const p = TH[theme]; noise({ d: .045, v: p.nv, f: p.nf, q: .8 }); tone(p.tf, { type: p.tt, d: .06, v: .09, to: p.tf * .65 }); },
+  move2: () => { const p = TH[theme]; noise({ d: .045, v: p.nv * .9, f: p.nf * .75, q: .8 }); tone(p.tf * .8, { type: p.tt, d: .06, v: .09, to: p.tf * .5 }); },
+  capture: () => { const p = TH[theme]; noise({ d: .09, v: p.nv * 1.35, f: p.nf * .5, q: .7 }); tone(p.tf * .58, { type: p.tt, d: .11, v: .17, to: p.tf * .36 }); noise({ t: .03, d: .05, v: p.nv * .5, f: p.nf * 1.2 }); },
   castle: () => { K.move(); setTimeout(K.move2, 110); },
   check: () => { tone(660, { d: .09, v: .08, type: 'triangle' }); tone(880, { t: .08, d: .14, v: .08, type: 'triangle' }); },
   promote: () => { tone(523, { d: .08, v: .07 }); tone(784, { t: .07, d: .15, v: .07 }); },
@@ -36,6 +41,6 @@ const K = {
 };
 export const sound = {
   get on() { return on; },
-  set(v) { on = !!v; localStorage.setItem('kairos:sound', on); if (on) K.pop(); },
-  play(k) { if (!on) return; try { K[k]?.(); } catch {} },
+  config(t, v, enabled) { theme = TH[t] ? t : 'classic'; vol = v; on = enabled; },
+  play(k) { if (!on || !vol) return; try { K[k]?.(); } catch {} },
 };

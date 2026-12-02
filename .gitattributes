@@ -1,0 +1,2 @@
+*.wasm binary
+*.svg text eol=lf

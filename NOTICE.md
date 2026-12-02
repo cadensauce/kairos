@@ -1,0 +1,19 @@
+# Third-party parts and licences
+
+| Part | Author | Licence |
+| --- | --- | --- |
+| `engine/` Stockfish 17.1 lite (WebAssembly) | The Stockfish developers; browser build by nmrugg/stockfish.js | GPL-3.0 (`engine/Copying.txt`). Source: https://github.com/official-stockfish/Stockfish and https://github.com/nmrugg/stockfish.js |
+| Stockfish 10 (backup, loaded from jsDelivr) | The Stockfish developers | GPL-3.0 |
+| chess.js 1.4.0 (loaded from jsDelivr) | Jeff Hlywa | BSD-2-Clause |
+| PeerJS 1.5.4 (loaded from jsDelivr) | PeerJS contributors | MIT |
+| `pieces/cburnett` (Classic) | Colin M.L. Burnett | GPLv2+ |
+| `pieces/merida` | Armando Hernandez Marroquin | GPLv2+ |
+| `pieces/mpchess` (Bold) | Maxime Chupin | GPLv3+ |
+| `pieces/chessnut` (Rounded) | Alexis Luengas | Apache 2.0 |
+| `pieces/spatial` (Glass), `pieces/fantasy`, `pieces/celtic` | Maurizio Monge | MIT |
+| `pieces/rhosgfx` (Toy) | RhosGFX | CC0 1.0 |
+| `pieces/shapes` | flugsio | CC BY-SA 4.0 |
+| Inter font (Google Fonts) | Rasmus Andersson | SIL OFL 1.1 |
+
+Piece files were taken unmodified from the open-source Lichess project (lila, `public/piece/`), whose COPYING.md lists the authors and licences above.
+Everything else (code, sounds, bots, lessons, situations) was made for Kairos.

@@ -1,12 +1,20 @@
-// Kairos chess board: smooth piece moves, drag or tap to move, right-click arrows and circles.
+// Kairos chess board: smooth piece moves with landing/capture/check animations, drag or tap to move,
+// right-click arrows and circles, swappable piece sets.
 const FILES = 'abcdefgh';
-export const pieceSvg = (t, c, cls = 'pc') => `<svg class="${cls} ${c}" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-${t}"/></svg>`;
+export const PIECE_SETS = {
+  mpchess: 'Bold', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
+  fantasy: 'Fantasy', celtic: 'Celtic', rhosgfx: 'Toy', shapes: 'Shapes',
+};
+export const PREFS = { set: 'mpchess', coords: true, dots: true, last: true, autoQueen: false, ms: 220 };
+export const pieceSvg = (t, c, cls = 'pc', set = PREFS.set) => `<img class="${cls} ${c}" src="pieces/${set}/${c}${t.toUpperCase()}.svg" alt="" draggable="false">`;
 const COLORS = {
   mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',
-  best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)',
+  best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)', bad: 'rgba(240,120,110,.85)',
 };
-const BADGE = { best: '★', good: '✓', inaccuracy: '?!', mistake: '?', blunder: '??', forced: '□' };
+const BADGE = { great: '!', best: '★', excellent: '👍', good: '✓', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
 const dist = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) + Math.abs(+a[1] - +b[1]);
+const boards = new Set();
+export function refreshBoards() { boards.forEach(b => b.el.isConnected ? b.refresh() : boards.delete(b)); }
 
 function parse(fen) {
   const m = new Map();
@@ -22,7 +30,7 @@ function parse(fen) {
 function arrow([x1, y1], [x2, y2], col) {
   const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
   if (!L) return '';
-  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = .08, hw = .23, hl = .42;
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = .09, hw = .25, hl = .44;
   const sx = ax + ux * .22, sy = ay + uy * .22, hx = bx - ux * hl, hy = by - uy * hl;
   const p = [[sx + nx * w, sy + ny * w], [hx + nx * w, hy + ny * w], [hx + nx * hw, hy + ny * hw], [bx, by], [hx - nx * hw, hy - ny * hw], [hx - nx * w, hy - ny * w], [sx - nx * w, sy - ny * w]];
   return `<polygon points="${p.map(q => q.map(v => v.toFixed(3)).join(',')).join(' ')}" fill="${col}"/>`;
@@ -38,6 +46,7 @@ export class Board {
     this.sqL.innerHTML = '<div></div>'.repeat(64);
     this.sqs = [...this.sqL.children];
     if (!o.static) this.bind();
+    boards.add(this);
   }
   name(x, y) { return this.flip ? FILES[7 - x] + (y + 1) : FILES[x] + (8 - y); }
   xy(sq) { const f = FILES.indexOf(sq[0]), r = +sq[1]; return this.flip ? [7 - f, r - 1] : [f, 8 - r]; }
@@ -56,44 +65,50 @@ export class Board {
     d.className = 'pw'; d.dataset.p = p; d.innerHTML = pieceSvg(p[1], p[0]);
     return d;
   }
+  fx(el, cls, ms = 420) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
   setFlip(f) {
     f = !!f; if (f === this.flip) return;
     this.flip = f; this.pieces.forEach((el, sq) => this.place(el, sq, false)); this.paint();
   }
+  refresh() { const f = this.fen; this.pieces.forEach(el => el.remove()); this.pieces = new Map(); this.fen = null; if (f) this.set(f, { last: this.last, check: this.check, animate: false }); }
+  deal() { let i = 0; this.pieces.forEach(el => { el.style.animationDelay = (i++ * 14) + 'ms'; this.fx(el, 'deal', 900); }); }
   set(fen, { last = null, check = null, animate = true } = {}) {
     if (fen !== this.fen) { this.sel = null; this.dests = []; this.marks = []; }
+    const oldCheck = this.check;
     this.fen = fen; this.last = last; this.check = check;
-    const want = parse(fen), next = new Map(), free = [];
+    const want = parse(fen), next = new Map(), free = [], moved = [];
     for (const [sq, el] of this.pieces) { if (want.get(sq) === el.dataset.p) next.set(sq, el); else free.push([sq, el]); }
     for (const [sq, p] of want) {
       if (next.has(sq)) continue;
       let bi = -1, bd = 99;
       free.forEach(([osq, el], i) => { if (el && el.dataset.p === p) { const d = dist(osq, sq); if (d < bd) { bd = d; bi = i; } } });
       let el;
-      if (bi >= 0) { el = free[bi][1]; free[bi][1] = null; this.place(el, sq, animate); }
-      else {
-        el = this.make(p); this.place(el, sq, false); this.pcL.append(el);
-        if (animate) { el.classList.add('in'); el.addEventListener('animationend', () => el.classList.remove('in'), { once: true }); }
-      }
+      if (bi >= 0) { el = free[bi][1]; free[bi][1] = null; this.place(el, sq, animate); if (animate) moved.push(el); }
+      else { el = this.make(p); this.place(el, sq, false); this.pcL.append(el); if (animate) this.fx(el, 'in', 400); }
       next.set(sq, el);
     }
-    for (const [, el] of free) if (el) { if (animate) { el.classList.add('out'); setTimeout(() => el.remove(), 260); } else el.remove(); }
+    for (const [, el] of free) if (el) { if (animate) { el.classList.add('cap'); setTimeout(() => el.remove(), 380); } else el.remove(); }
     this.pieces = next; this.paint();
+    if (animate && PREFS.ms) {
+      moved.forEach(el => { el.classList.add('moving'); setTimeout(() => { el.classList.remove('moving'); this.fx(el, 'land', 300); }, PREFS.ms); });
+      if (check && check !== oldCheck) setTimeout(() => { const k = this.pieces.get(check); if (k) this.fx(k, 'shake', 520); }, PREFS.ms);
+    }
   }
   paint() {
     for (let i = 0; i < 64; i++) {
       const x = i & 7, y = i >> 3, sq = this.name(x, y), f = FILES.indexOf(sq[0]), r = +sq[1];
-      let c = (f + r) % 2 ? 'l' : 'd';
-      if (this.last && (this.last.from === sq || this.last.to === sq)) c += ' lm';
+      let c = (f + r) % 2 ? 'd' : 'l'; // a1 (f0 + r1 = odd) is a dark square
+      if (PREFS.last && this.last && (this.last.from === sq || this.last.to === sq)) c += ' lm';
       if (this.sel === sq) c += ' sel';
       if (this.check === sq) c += ' chk';
       if (this.hover === sq) c += ' hov';
-      if (this.dests.some(d => d.to === sq)) c += this.pieces.has(sq) ? ' dst cap' : ' dst';
+      if (PREFS.dots && this.dests.some(d => d.to === sq)) c += this.pieces.has(sq) ? ' dst cap' : ' dst';
       const s = this.sqs[i];
       if (s.className !== c) s.className = c;
-      const lab = (x === 0 ? `<i class="rk">${r}</i>` : '') + (y === 7 ? `<i class="fl">${sq[0]}</i>` : '');
+      const lab = PREFS.coords ? (x === 0 ? `<i class="rk">${r}</i>` : '') + (y === 7 ? `<i class="fl">${sq[0]}</i>` : '') : '';
       if (s._l !== lab) { s.innerHTML = lab; s._l = lab; }
     }
+    this.pieces.forEach((el, sq) => el.classList.toggle('lift', sq === this.sel && !this.drag?.moved));
     this.drawSvg(); this.drawBadge();
   }
   setArrows(a) { this.arrows = a || []; this.drawSvg(); }
@@ -103,7 +118,7 @@ export class Board {
     const b = this.badge;
     if (!b) { this.bdg.innerHTML = ''; return; }
     const [x, y] = this.xy(b.sq);
-    this.bdg.innerHTML = `<span class="bd t-${b.cls}" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${BADGE[b.cls]}</span>`;
+    this.bdg.innerHTML = `<span class="bd t-${b.cls}" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${BADGE[b.cls] || ''}</span>`;
   }
   drawSvg() {
     let h = '';
@@ -155,7 +170,7 @@ export class Board {
       return;
     }
     const d = this.drag; if (!d) return;
-    if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return; d.moved = true; d.el.classList.add('drag'); }
+    if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return; d.moved = true; d.el.classList.remove('lift'); d.el.classList.add('drag'); }
     const b = this.el.getBoundingClientRect(), s = b.width / 8, lift = this.lift(e);
     d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px,${e.clientY - b.top - s / 2 - lift}px)`;
     const h = this.at(e.clientX, e.clientY - lift);
@@ -190,11 +205,12 @@ export class Board {
     if (!ds.length || !el) return;
     if (dropped) {
       const cap = this.pieces.get(to);
-      if (cap && cap !== el) { cap.classList.add('out'); setTimeout(() => cap.remove(), 260); }
-      this.pieces.delete(from); this.pieces.set(to, el); this.place(el, to, false);
+      if (cap && cap !== el) { cap.classList.add('cap'); setTimeout(() => cap.remove(), 380); }
+      this.pieces.delete(from); this.pieces.set(to, el); this.place(el, to, false); this.fx(el, 'land', 300);
     }
     this.sel = null; this.dests = []; this.paint();
     if (ds.some(x => x.promotion)) {
+      if (PREFS.autoQueen) { this.o.onMove?.(from, to, 'q'); return; }
       this.promote(to, el.dataset.p[0]).then(pr => {
         if (pr) this.o.onMove?.(from, to, pr);
         else this.set(this.fen, { last: this.last, check: this.check });

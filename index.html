@@ -1,33 +1,23 @@
 <!doctype html>
-<html lang="en" data-theme="walnut">
+<html lang="en" data-theme="walnut" data-bg="charcoal">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#101012" />
-  <meta name="version" content="0.2" />
+  <meta name="version" content="0.3" />
   <title>Kairos · Chess practice</title>
-  <meta name="description" content="Free chess practice: play bots of every strength or a friend, then review every game with a coach." />
+  <meta name="description" content="Free chess practice: play bots up to beyond grandmaster level, play friends, learn openings, drill skills and review every game with a coach." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" />
-  <link rel="stylesheet" href="css/app.css?v=2" />
+  <link rel="stylesheet" href="css/app.css?v=3" />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js" />
 </head>
 <body>
-  <!-- Pieces drawn for Kairos (original artwork). -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="base" viewBox="0 0 100 100"><path d="M24 88h52v-6c0-4-3-7-7-7H31c-4 0-7 3-7 7z"/></symbol>
-      <symbol id="p-p" viewBox="0 0 100 100"><path d="M42 47h16l7 28H35z"/><use href="#base"/><path d="M37 48h26v-2c0-3-2-5-5-5H42c-3 0-5 2-5 5z"/><circle cx="50" cy="29" r="13"/></symbol>
-      <symbol id="p-r" viewBox="0 0 100 100"><path d="M36 40h28l3 30H33z"/><use href="#base"/><rect x="30" y="67" width="40" height="8" rx="3"/><path d="M28 16h10v7h7v-7h10v7h7v-7h10v18c0 3-3 6-6 6H34c-3 0-6-3-6-6z"/></symbol>
-      <symbol id="p-b" viewBox="0 0 100 100"><path d="M42 58h16l7 17H35z"/><use href="#base"/><circle cx="50" cy="13" r="5"/><path d="M50 18c12 9 17 19 15 29-1 5-4 8-7 10H42c-3-2-6-5-7-10-2-10 3-20 15-29z"/><rect x="37" y="55" width="26" height="7" rx="3"/><path d="M54 30l-8 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/></symbol>
-      <symbol id="p-n" viewBox="0 0 100 100"><path d="M31 75c0-14 8-20 13-28-6 3-12 5-17 2-4-3-3-9 2-13 6-5 9-11 15-15l2-8 5 7c15 3 25 16 25 32 0 9-2 17-4 23z"/><use href="#base"/><circle cx="49" cy="31" r="3.2" fill="currentColor" stroke="none"/></symbol>
-      <symbol id="p-q" viewBox="0 0 100 100"><path d="M24 32l10 30h32l10-30-13 15-1-23-7 20-5-24-5 24-7-20-1 23z"/><use href="#base"/><path d="M33 62h34l3 13H30z"/><circle cx="24" cy="30" r="4.5"/><circle cx="38" cy="22" r="4.5"/><circle cx="50" cy="17" r="4.5"/><circle cx="62" cy="22" r="4.5"/><circle cx="76" cy="30" r="4.5"/></symbol>
-      <symbol id="p-k" viewBox="0 0 100 100"><path d="M47 7h6v7h7v6h-7v9h-6v-9h-7v-6h7z"/><path d="M28 41c0-8 10-12 22-12s22 4 22 12c0 8-4 15-8 21H36c-4-6-8-13-8-21z"/><use href="#base"/><path d="M36 62h28l4 13H32z"/><rect x="33" y="60" width="34" height="7" rx="3"/></symbol>
-    </defs>
-  </svg>
+  <nav class="sidenav" id="side" aria-label="Main"></nav>
   <main class="app" id="app"></main>
+  <nav class="tabbar" id="tabs" aria-label="Main"></nav>
   <noscript><p style="padding:24px">Kairos needs JavaScript to run.</p></noscript>
-  <script type="module" src="js/main.js?v=2"></script>
+  <script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>
