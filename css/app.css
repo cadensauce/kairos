@@ -433,8 +433,8 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .two { grid-template-columns: 1fr 1fr; }
 }
 
-/* Computers: side rail, big board, spread-out layout */
-@media (min-width: 1000px) {
+/* Side rail from 760 px: computers (also small or zoomed laptop windows) and tablets in landscape */
+@media (min-width: 760px) {
   .phone-only { display: none !important; }
   .pc-only { display: flex !important; }
   p.pc-only { display: block !important; }
@@ -443,6 +443,21 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .sidenav { display: flex; flex-direction: column; align-items: center; gap: 4px; position: fixed; left: 0; top: 0; bottom: 0; width: var(--side); padding: 14px 6px; background: color-mix(in srgb, var(--panel) 70%, var(--bg)); border-right: 1px solid var(--line); z-index: 30; overflow-y: auto; }
   .sidenav .brand { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 14px; font-size: 12px; }
   .sidenav .nv { width: 76px; padding: 10px 4px; }
+  .sticky { bottom: 24px; }
+  .toast { bottom: 28px; }
+}
+/* Mid-size windows (760-999 px): rail on the left, board and panel stacked and centred */
+@media (min-width: 760px) and (max-width: 999px) {
+  .app, .app.wide { max-width: 760px; padding: 20px 24px 40px; }
+  .stage, .side, .lesson { max-width: min(100%, calc(100dvh - 190px)); margin-left: auto; margin-right: auto; }
+  .side { margin-top: var(--s3); padding: var(--s4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .boardbox.edge { margin: 0; }
+  .boardbox.edge .cb { border-radius: 6px; }
+  .botwrap { grid-template-columns: 1fr; }
+  .drillgrid { grid-template-columns: repeat(3, 1fr); }
+}
+/* Computers: big board, spread-out layout */
+@media (min-width: 1000px) {
   .app { max-width: 760px; padding: 24px 32px 48px; }
   .app.wide { max-width: 1400px; }
   .sticky { bottom: 24px; }
