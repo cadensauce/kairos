@@ -98,7 +98,7 @@ function pinBy(c, sq, me) {
       const q = c.get(s); if (!q) continue;
       if (q.color === me) break;
       if (!first) { first = q; continue; }
-      if (q.type === 'k' || VAL[q.type] > VAL[first.type]) return { pinned: first, behind: q };
+      if ((q.type === 'k' || VAL[q.type] > VAL[first.type]) && (first.type !== 'p' || q.type === 'k' || q.type === 'q')) return { pinned: first, behind: q };
       break;
     }
   }

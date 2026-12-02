@@ -593,3 +593,4 @@ body { background: var(--bg); }
 .getapp .mark { width: 40px; height: 40px; border-radius: 10px; }
 a.btn { text-decoration: none; }
 .coach b .tag { margin-right: 6px; vertical-align: 1px; }
+.gtnote { margin-top: 8px; line-height: 1.45; }

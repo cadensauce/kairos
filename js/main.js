@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=5';
-import { engine, evaluate } from './engine.js?v=5';
-import { sound } from './sound.js?v=5';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=5';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=5';
-import { Link, newCode } from './net.js?v=5';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=5';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=6';
+import { engine, evaluate } from './engine.js?v=6';
+import { sound } from './sound.js?v=6';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=6';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=6';
+import { Link, newCode } from './net.js?v=6';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=6';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -75,7 +75,7 @@ const BOARDS = {
 };
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
 const ANIM = { off: 0, fast: 120, normal: 220, slow: 380 };
-const DEF = { bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'mpchess', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', autoQueen: false, explain: true, size: 100, snd: 'classic', vol: 80, soundOn: true };
+const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'mpchess', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', autoQueen: false, explain: true, size: 100, snd: 'classic', vol: 80, soundOn: true };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -257,7 +257,8 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        ${sw('coach', 'Coach', 'Tells you after each move whether it was good or not, and why', S.coach)}
+        <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
+        <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
@@ -269,7 +270,9 @@ function showBots() {
   };
   stage();
   $$('[data-bot]').forEach(el => el.onclick = () => { S.bot = +el.dataset.bot; save(); $$('[data-bot]').forEach(x => x.setAttribute('aria-pressed', x === el)); sound.play('pop'); stage(); if (innerWidth < 1000) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
-  bindSeg('color', v => { S.color = v; save(); });
+  bindSeg("color", v => { S.color = v; save(); });
+  const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
+  gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
   $('#play').onclick = () => {
     const cur = store.get('current', null);
@@ -416,7 +419,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    coach: cfg.mode === 'bot' && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {},
+    help: cfg.mode === "bot" && S.gtype !== "real", coach: cfg.mode === "bot" && S.gtype !== "real" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {},
   };
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
@@ -431,7 +434,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -447,7 +450,7 @@ function showGame() {
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
-        <div class="sidehead pc-only"><b>${title}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}</span></div>
+        <div class="sidehead pc-only"><b>${title}${G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}</span></div>
         <div id="coachBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. ← → to look back through moves. F for full screen.</p>
       </aside>
@@ -535,8 +538,8 @@ function drawControls() {
   if (G.mode === 'bot') {
     // No takebacks during a game (like over-the-board chess). Trying other moves happens in the review.
     const my = C.turn() === G.user && !busy;
-    el.innerHTML = `<button class="btn" id="hint" ${my ? '' : 'disabled'}>${I('bulb')} Hint</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
-    $('#hint').onclick = hint;
+    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
+    $("#hint")?.addEventListener("click", hint);
   } else if (G.mode === 'local') {
     el.innerHTML = `<button class="btn" id="draw">${I('half')} Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
     $('#draw').onclick = () => confirmSheet('Call it a draw?', 'Both players agree to a draw.', 'Draw', () => finish('1/2-1/2', 'Draw agreed'));
@@ -723,7 +726,7 @@ async function hint() {
 // Why the bot played its move (no engine needed: read from the position).
 function explainBot(mv) {
   const el = $('#whyBox'); if (!el || !G || G.mode !== 'bot') return;
-  if (!S.explain) { el.innerHTML = ''; return; }
+  if (!S.explain || G.help === false) { el.innerHTML = ""; return; }
   const fen = G.fens[G.fens.length - 2], reasons = whyGood(fen, mv, null, G.sans.length - 1, 3), b = BOTS[G.bot];
   el.innerHTML = `<div class="whyb"><div class="whyh">${avatar(b, 'sm')}<span>Why ${b.name} played <b>${esc(mv.san)}</b></span></div><ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
