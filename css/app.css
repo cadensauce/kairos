@@ -577,3 +577,4 @@ body { background: var(--bg); }
 .getapp small { display: block; color: var(--muted); font-size: var(--fs-sm); }
 .getapp .mark { width: 40px; height: 40px; border-radius: 10px; }
 a.btn { text-decoration: none; }
+.coach b .tag { margin-right: 6px; vertical-align: 1px; }

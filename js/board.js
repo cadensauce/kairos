@@ -160,7 +160,16 @@ export class Board {
       this.el.setPointerCapture(e.pointerId);
     } else this.select(null);
   }
-  select(sq) { this.sel = sq; this.dests = sq ? (this.o.dests?.(sq) || []) : []; this.paint(); }
+  select(sq) {
+    this.sel = sq; this.dests = sq ? [...(this.o.dests?.(sq) || [])] : [];
+    // A king that can castle may also be dropped on its own rook (a1/h1/a8/h8), like on most chess sites.
+    const p = sq && this.pieces.get(sq)?.dataset.p;
+    if (p && p[1] === 'k') for (const d of [...this.dests]) {
+      const df = FILES.indexOf(d.to[0]) - FILES.indexOf(sq[0]);
+      if (Math.abs(df) === 2 && d.to[1] === sq[1]) { const rook = (df > 0 ? 'h' : 'a') + sq[1]; if (this.pieces.get(rook)?.dataset.p === p[0] + 'r') this.dests.push({ to: rook, alias: d.to }); }
+    }
+    this.paint();
+  }
   lift(e) { return e.pointerType === 'touch' ? this.el.getBoundingClientRect().width / 8 * .45 : 0; }
   mv(e) {
     if (this.rd) {
@@ -201,8 +210,10 @@ export class Board {
     this.rd = null; this.preview = null; this.hover = null; this.paint();
   }
   tryMove(from, to, dropped) {
-    const ds = this.dests.filter(x => x.to === to), el = this.pieces.get(from);
+    let ds = this.dests.filter(x => x.to === to); const el = this.pieces.get(from);
     if (!ds.length || !el) return;
+    // Castling by moving the king onto its own rook: play it as the normal two-square king move.
+    if (ds[0].alias) { to = ds[0].alias; ds = this.dests.filter(x => x.to === to && !x.alias); }
     if (dropped) {
       const cap = this.pieces.get(to);
       if (cap && cap !== el) { cap.classList.add('cap'); setTimeout(() => cap.remove(), 380); }

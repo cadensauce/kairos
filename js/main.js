@@ -257,7 +257,7 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        ${sw('coach', 'Coach', 'Points out mistakes as you play and tips you off about the position', S.coach)}
+        ${sw('coach', 'Coach', 'Tells you after each move whether it was good or not, and why', S.coach)}
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
@@ -684,18 +684,20 @@ async function coachCheck(mv, fenBefore) {
   if (!G || G.id !== id || C.fen() !== fenAfter) return;
   if (evB && evA) {
     const loss = lossFor(evB, evA, mv.color), bad = whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply: G.sans.length - 1, opp: BOTS[G.bot].name });
-    const cls = classify(loss, uciOf(mv), evB.best, 2, 0, bad.kind);
-    if (['blunder', 'mistake', 'miss'].includes(cls)) {
-      const bm = moveOf(fenBefore, evB.best), better = bm ? `<span class="better">Better: <b>${esc(bm.san)}</b>. ${whyGood(fenBefore, bm, evB, G.sans.length - 1, 2).map(esc).join(' ')}</span>` : '';
-      if (cls === 'blunder' || (cls === 'miss' && loss >= 15)) {
-        // The move stands (no takebacks); the coach just says what happened and what was better.
-        sound.play('warn');
-        showCoach({ tone: 'warn', title: cls === 'miss' ? 'You missed something' : 'That was a blunder', text: esc(bad.text) + better + '<span class="better sub">You can try this position again in the review after the game.</span>', auto: 12000 });
-        drawStrips(); drawControls(); maybeBot();
-        return;
-      }
-      showCoach({ tone: 'info', title: 'Not the best move', text: esc(bad.text) + better, auto: 9000 });
-    } else if (uciOf(mv) === evB.best && Math.random() < .3) showCoach({ tone: 'good', title: pick(['Good move', 'Strong move', 'Well found']), text: 'That is the engine\'s first choice. ' + esc(whyGood(fenBefore, mv, evB, G.sans.length - 1, 1)[0] || ''), auto: 4500 });
+    // Feedback on every move (the move always stands: no takebacks). Good moves say why they work;
+    // weaker ones say what went wrong and why the better move is better.
+    const cls = classify(loss, uciOf(mv), evB.best, new Chess(fenBefore).moves().length, 0, bad.kind), ply = G.sans.length - 1;
+    const bm = moveOf(fenBefore, evB.best), isBest = uciOf(mv) === evB.best;
+    const li = a => `<ul class="why">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>.</span>${li(whyGood(fenBefore, bm, evB, ply, 2))}` : '';
+    const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
+    if (['blunder', 'mistake', 'miss', 'inaccuracy'].includes(cls)) {
+      const big = cls === 'blunder' || (cls === 'miss' && loss >= 15);
+      if (big) sound.play('warn');
+      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${better}${big ? '<span class="better sub">You can replay this position in the review after the game.</span>' : ''}`, auto: big ? 14000 : 11000 });
+    } else {
+      showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${isBest ? 'The engine\'s first choice. ' : ''}Why it works:${li(whyGood(fenBefore, mv, isBest ? evB : { cp: evA.cp, mate: evA.mate }, ply, 2))}${better}`, auto: 9000 });
+    }
   }
   drawStrips(); drawControls(); maybeBot();
 }
@@ -1235,7 +1237,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="100" value="${S.size}">
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], S.anim)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
-    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Points out mistakes and gives situation tips', S.coach)}
+    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div></div>
