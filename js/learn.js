@@ -1,6 +1,6 @@
 // Learning content: openings, situation guides, and practice drill generators.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { VAL, material } from './coach.js?v=17';
+import { VAL, material } from './coach.js?v=18';
 
 // ---------- Openings ----------
 // side = the side you learn to play. notes[i] explains move i.

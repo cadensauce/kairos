@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=17';
-import { engine, evaluate } from './engine.js?v=17';
-import { sound } from './sound.js?v=17';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=17';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=17';
-import { Link, newCode } from './net.js?v=17';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=17';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=18';
+import { engine, evaluate } from './engine.js?v=18';
+import { sound } from './sound.js?v=18';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=18';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=18';
+import { Link, newCode } from './net.js?v=18';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=18';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -74,8 +74,9 @@ const BOARDS = {
   coral: ['Coral', '#f3ddd2', '#c97f6b'], rose: ['Rose', '#f4dede', '#c48b95'], stone: ['Stone', '#d8d4cc', '#8c857a'], night: ['Night', '#6b7080', '#454956'],
 };
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
-const ANIM = { off: 0, fast: 120, normal: 220, slow: 380 };
-const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'mpchess', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', autoQueen: false, explain: true, size: 100, snd: 'classic', vol: 80, soundOn: true };
+const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
+const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
+const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'mpchess', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'classic', vol: 80, soundOn: true };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -456,13 +457,14 @@ function showGame() {
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}</span></div>
-        <div id="coachBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="controls" id="ctl"></div>
+        <div id="coachBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
   board = new Board($('#board'), { movable: gameMovable, dests: sq => C.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: userMove });
   board.setFlip(orient()); syncBoard(false);
   $('#flipb').onclick = () => { if (G.mode === 'local') { S.flip = !board.flip; G.autoFlip = false; } else S.flip = !S.flip; board.setFlip(G.mode === 'local' ? S.flip : orient()); drawStrips(); };
+  $$('[data-gv]').forEach(b => b.onclick = () => { const p = G.viewPly ?? G.sans.length, k = b.dataset.gv; viewPly(k === 'first' ? 0 : k === 'prev' ? p - 1 : k === 'next' ? p + 1 : G.sans.length); });
   if (G.clock) timers.push(setInterval(tick, 200));
 }
 function syncBoard(animate = true) {
@@ -654,7 +656,7 @@ async function maybeBot() {
     if (G && G.id === id) { G.engineError = true; drawStrips(); drawControls(); toast("The chess engine didn't load. Check your connection, then tap Try again."); }
     return;
   }
-  await sleep(Math.max(0, 350 + Math.random() * 450 - (Date.now() - t0)));
+  { const [w0, w1] = BOTWAIT[S.botSpeed] || BOTWAIT.normal; await sleep(Math.max(0, w0 + Math.random() * w1 - (Date.now() - t0))); }
   if (thinking === id) thinking = null;
   if (!G || G.id !== id || C.fen() !== fen0) { if (G && G.mode === 'bot' && !G.result) maybeBot(); return; }
   let mv; try { mv = C.move(m); } catch { drawStrips(); return; }
@@ -1550,7 +1552,8 @@ function showTheme(tab = S.ttab || 'board') {
   if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', [['classic', 'Classic'], ['wood', 'Wood'], ['soft', 'Soft']], S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>`;
   if (tab === 'more') body = `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>
     <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="100" value="${S.size}">
-    <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], S.anim)}
+    <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
+    <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
@@ -1570,6 +1573,7 @@ function showTheme(tab = S.ttab || 'board') {
   $('#test')?.addEventListener('click', () => { sound.play('move'); setTimeout(() => sound.play('capture'), 350); setTimeout(() => sound.play('check'), 700); });
   $('#size')?.addEventListener('input', e => upd('size', +e.target.value));
   bindSeg('anim', v => { upd('anim', v); const c = new Chess(board.fen); const m = c.moves({ verbose: true })[0]; if (m) { c.move(m); board.set(c.fen(), { last: { from: m.from, to: m.to } }); } });
+  bindSeg('bsp', v => upd('botSpeed', v));
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => upd(k, e.target.checked)));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
