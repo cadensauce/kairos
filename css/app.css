@@ -686,3 +686,25 @@ a.btn { text-decoration: none; }
 .opbar .seg .btn[aria-pressed="true"] { background: var(--panel-3); }
 .gnav { margin: 0 0 var(--s2); }
 .gnav .btn { flex: 1; padding: 0; }
+/* Chess words */
+.wordtop { display: grid; gap: var(--s3); margin-bottom: var(--s2); }
+.wordbar { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.wsearch { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r-in); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+.wsearch:focus { outline: 2px solid var(--line-hi); outline-offset: 0; }
+.wgrid { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.wcard { display: grid; gap: 4px; text-align: left; padding: var(--s3) var(--s4); border-radius: var(--r-in); background: var(--panel); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.wcard:hover { background: var(--panel-2); }
+.wcard small { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
+.wseen { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.wtitle { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+.wsec { display: grid; gap: 4px; padding: var(--s3); border-radius: var(--r-in); background: var(--panel); border: 1px solid var(--line); }
+.wsec p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.wsec .wsay { color: var(--text); font-style: italic; }
+.wsec.wok { border-left: 3px solid var(--c-best); } .wsec.wno { border-left: 3px solid var(--c-blunder, #e06c6c); }
+.wonly { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--s3); }
+.wonly .nav .btn, .lside .nav .btn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wq { font-size: 20px; font-weight: 600; margin: 4px 0 var(--s3); }
+.wopts { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: var(--s3); }
+.wopts .btn.good { background: var(--panel-3); border-color: var(--c-best); }
+.wopts .btn.bad { border-color: var(--c-blunder, #e06c6c); }
+.wopts .btn:disabled { opacity: 1; cursor: default; }

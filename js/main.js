@@ -1,11 +1,12 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=18';
-import { engine, evaluate } from './engine.js?v=18';
-import { sound } from './sound.js?v=18';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=18';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=18';
-import { Link, newCode } from './net.js?v=18';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=18';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=19';
+import { engine, evaluate } from './engine.js?v=19';
+import { sound } from './sound.js?v=19';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=19';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=19';
+import { Link, newCode } from './net.js?v=19';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=19';
+import { WORDS, WORD_GROUPS } from './words.js?v=19';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -183,7 +184,8 @@ function goBack(after) {
   }
   if (view === 'invite') closeLink();
   if (view === 'lesson') return showOpenings();
-  if (view === 'situation' || view === 'drill') return showLearn();
+  if (view === 'situation' || view === 'drill' || view === 'words') return showLearn();
+  if (view === 'word' || view === 'wquiz') return showWords();
   showHome();
 }
 function closeLink() { link?.close(); link = null; }
@@ -1224,11 +1226,81 @@ function showLearn() {
     <div class="drillgrid">${Object.entries(DRILLS).map(([k, d]) => `<button class="dcard" data-drill="${k}"><span class="di">${d.icon}</span><b>${d.title}</b><small>${d.desc}</small><span class="chip">${dr[k] ? `Best streak ${dr[k].best} · ${dr[k].right}/${dr[k].total}` : 'Not tried yet'}</span></button>`).join('')}</div>
     <div class="h">What to do when…</div>
     <div class="sitgrid">${SITUATIONS.map(s => `<button class="scard" data-sit="${s.id}"><b>${s.title}</b><small>${s.when}</small>${I('next')}</button>`).join('')}</div>
+    <div class="h">Chess words</div>
+    <button class="tile" id="toWords"><span class="ti">${I('book')}</span><span class="grow"><b>Chess words</b><small>${WORDS.length} words strong players use, like fork, pin and zugzwang. Each one explained, with a board and a quiz.</small></span>${I('next')}</button>
     <div class="h">Openings</div>
     <button class="tile" id="toOpen"><span class="ti">${I('open')}</span><span class="grow"><b>Learn openings</b><small>${Object.keys(done).length} of ${OPENINGS.length} learned. Step through the moves, then quiz yourself.</small></span>${I('next')}</button>`, { wide: true });
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
   $('#toOpen').onclick = showOpenings;
+  $('#toWords').onclick = () => showWords();
+}
+
+// ---------- Chess words ----------
+function showWords(q = '') {
+  const seen = store.get('wordsSeen', {}), qb = store.get('wordQuiz', { best: 0 });
+  screen('words', `${topbar('Chess words')}
+    <div class="wordtop"><p class="sub">The words strong players and commentators use, in plain language. ${Object.keys(seen).length} of ${WORDS.length} read.</p>
+      <div class="wordbar"><input class="wsearch" id="wq" type="search" placeholder="Search, like fork or pin" value="${esc(q)}" aria-label="Search chess words"><button class="btn primary" id="wquiz">Quiz me${qb.best ? ` · best ${qb.best}` : ''}</button></div></div>
+    <div id="wlist"></div>`, { wide: true, nav: 'learn' });
+  const draw = () => {
+    const t = $('#wq').value.trim().toLowerCase();
+    const hit = w => !t || (w.word + ' ' + (w.aka || '') + ' ' + w.short).toLowerCase().includes(t);
+    const h = WORD_GROUPS.map(g => { const ws = WORDS.filter(w => w.group === g && hit(w)); return ws.length ? `<div class="h">${g}</div><div class="wgrid">${ws.map(w => `<button class="wcard" data-w="${w.id}"><b>${w.word}${seen[w.id] ? ' <span class="wseen">Read</span>' : ''}</b><small>${w.short}</small></button>`).join('')}</div>` : ''; }).join('');
+    $('#wlist').innerHTML = h || `<p class="hintline">No word matches "${esc(t)}". Try a shorter search.</p>`;
+    $$('[data-w]').forEach(b => b.onclick = () => showWord(b.dataset.w));
+  };
+  $('#wq').addEventListener('input', draw);
+  $('#wquiz').onclick = wordQuiz;
+  draw();
+}
+function showWord(id) {
+  const i = WORDS.findIndex(w => w.id === id); if (i < 0) return;
+  const w = WORDS[i], seen = store.get('wordsSeen', {}); seen[id] = 1; store.set('wordsSeen', seen);
+  const prev = WORDS[(i - 1 + WORDS.length) % WORDS.length], next = WORDS[(i + 1) % WORDS.length];
+  const text = `<p class="opl">${w.group}</p><h2 class="wtitle">${w.word}</h2>${w.aka ? `<p class="tiny">Also called: ${w.aka}</p>` : ''}
+    <p class="lead">${w.short}</p>
+    <div class="wsec"><b>What it means</b><p>${w.what}</p></div>
+    ${w.look ? `<div class="wsec"><b>On the board</b><p>${w.look}</p></div>` : ''}
+    <div class="wsec"><b>Why it matters</b><p>${w.why}</p></div>
+    <div class="wsec"><b>How you'll hear it</b><p class="wsay">${w.say}</p></div>
+    <div class="nav"><button class="btn" id="wprev" aria-label="Previous word">${I('back')} ${prev.word}</button><button class="btn" id="wnext" aria-label="Next word">${next.word} ${I('next')}</button></div>`;
+  screen('word', `${topbar(w.word)}
+    ${w.fen ? `<div class="lesson"><div class="lboard"><div id="board"></div></div><div class="lside">${text}</div></div>` : `<div class="wonly">${text}</div>`}`, { wide: true, nav: 'learn' });
+  if (w.fen) {
+    board = new Board($('#board'), { static: true });
+    board.setFlip(false); board.set(w.fen, { animate: false }); board.deal();
+    board.setArrows((w.arrows || []).map(([f, t, c]) => ({ from: f, to: t, color: c === 'red' ? 'bad' : c })));
+  }
+  $('#wprev').onclick = () => showWord(prev.id);
+  $('#wnext').onclick = () => showWord(next.id);
+}
+function wordQuiz() {
+  let streak = 0, right = 0, total = 0, last = null;
+  const qb = store.get('wordQuiz', { best: 0 });
+  screen('wquiz', `${topbar('Chess words quiz')}
+    <div class="wonly"><div class="dstats"><span class="chip" id="wqs">Streak 0</span><span class="chip">Best ${qb.best}</span><span class="chip" id="wqr">0/0</span></div>
+      <div id="wqbox"></div></div>`, { wide: true, nav: 'learn' });
+  const ask = () => {
+    let w; do w = WORDS[Math.floor(Math.random() * WORDS.length)]; while (w === last); last = w;
+    const others = WORDS.filter(x => x !== w && x.group === w.group).sort(() => Math.random() - .5);
+    const pool = [...others, ...WORDS.filter(x => x !== w && x.group !== w.group).sort(() => Math.random() - .5)].slice(0, 3);
+    const opts = [w, ...pool].sort(() => Math.random() - .5);
+    $('#wqbox').innerHTML = `<p class="opl">Which word means…</p><p class="lead wq">${w.short.replace(new RegExp(String.raw`\b${w.word.replace(/^The /, '').split(/[ ,(]/)[0]}\b`, 'ig'), "___")}</p>
+      <div class="wopts">${opts.map(o => `<button class="btn big" data-o="${o.id}">${o.word}</button>`).join('')}</div><div id="wqa"></div>`;
+    $$('[data-o]').forEach(b => b.onclick = () => {
+      const ok = b.dataset.o === w.id, pickd = WORDS.find(x => x.id === b.dataset.o);
+      total++; if (ok) { right++; streak++; } else streak = 0;
+      if (streak > qb.best) { qb.best = streak; store.set('wordQuiz', qb); }
+      sound.play(ok ? 'good' : 'bad');
+      $$('[data-o]').forEach(x => { x.disabled = true; x.classList.toggle('good', x.dataset.o === w.id); x.classList.toggle('bad', x === b && !ok); });
+      $('#wqs').textContent = `Streak ${streak}`; $('#wqr').textContent = `${right}/${total}`;
+      $('#wqa').innerHTML = `<div class="wsec ${ok ? 'wok' : 'wno'}"><b>${ok ? 'Right!' : `Not quite. It's ${w.word}.`}</b><p>${w.what}</p>${ok ? '' : `<p class="tiny">${pickd.word} means: ${pickd.short}</p>`}</div>
+        <div class="stack"><button class="btn primary big" id="wqn">Next question</button><button class="btn" id="wqread">Read about ${w.word}</button></div>`;
+      $('#wqn').onclick = ask; $('#wqread').onclick = () => showWord(w.id);
+    });
+  };
+  ask();
 }
 function sitBody(s) { return `<p class="lead">${s.when}</p><ol class="steps">${s.steps.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('')}</ol>`; }
 function sitSheet(s) { const sh = openSheet(`<h2>${s.title}</h2>${sitBody(s)}<div class="stack"><button class="btn big" id="cl">Got it</button></div>`); sh.querySelector('#cl').onclick = closeSheet; }
