@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=9';
-import { engine, evaluate } from './engine.js?v=9';
-import { sound } from './sound.js?v=9';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=9';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=9';
-import { Link, newCode } from './net.js?v=9';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=9';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=10';
+import { engine, evaluate } from './engine.js?v=10';
+import { sound } from './sound.js?v=10';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=10';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=10';
+import { Link, newCode } from './net.js?v=10';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=10';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1322,18 +1322,19 @@ function showLesson(id) {
         <div class="nav" id="lnav"><button class="btn" data-l="first" aria-label="Start">${I('first')}</button><button class="btn" data-l="prev" aria-label="Back">${I('back')}</button><button class="btn" data-l="next" aria-label="Next">${I('next')}</button><button class="btn" data-l="last" aria-label="End">${I('last')}</button></div>
         <div class="lmoves" id="lmoves"></div>
         <div class="stack"><button class="btn" id="lplay">${I('play')} Play from here vs ${BOTS[S.bot].name}</button></div></div></div>`, { wide: true, focus: true, nav: 'openings' });
-  board = new Board($('#board'), { movable: () => L?.mode === 'quiz' && !L.busy && L.ply < L.moves.length && new Chess(L.fens[L.ply]).turn() === L.o.side ? L.o.side : null, dests: sq => new Chess(L.fens[L.ply]).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: lessonMove });
+  board = new Board($('#board'), { movable: () => L && !L.busy && L.ply < L.moves.length && new Chess(L.fens[L.ply]).turn() === L.o.side ? L.o.side : null, dests: sq => new Chess(L.fens[L.ply]).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: lessonMove });
   board.setFlip(o.side === 'b'); board.set(fens[0], { animate: false }); board.deal();
   $$('[data-l]').forEach(b => b.onclick = () => lessonGo(b.dataset.l));
-  bindSeg('lmode', v => { L.mode = v; L.ply = 0; L.wrong = 0; lessonDraw(false); if (v === 'quiz') lessonAuto(); });
+  bindSeg('lmode', v => { L.mode = v; L.ply = 0; L.wrong = 0; L.msg = ''; L.showHint = false; lessonDraw(false); lessonAuto(900); });
   $('#lplay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: o.side, fen: L.fens[L.ply] });
-  lessonDraw(false);
+  lessonDraw(false); lessonAuto(1200);
 }
 function lessonGo(k) {
   if (!L) return;
   if (L.mode === 'quiz') { if (k === 'first' || k === 'prev') { L.ply = 0; L.wrong = 0; lessonDraw(); lessonAuto(); } return; }
   const n = L.moves.length, b = L.ply;
   L.ply = k === 'first' ? 0 : k === 'last' ? n : clamp(L.ply + (k === 'next' ? 1 : -1), 0, n);
+  L.msg = '';
   if (L.ply !== b) { if (L.ply > b) moveSound(L.moves[L.ply - 1], new Chess(L.fens[L.ply])); else sound.play('move'); }
   lessonDraw();
 }
@@ -1345,8 +1346,11 @@ function lessonDraw(animate = true) {
   board.setArrows(L.mode === 'learn' && nextM ? [{ from: nextM.from, to: nextM.to, color: 'green' }] : L.mode === 'quiz' && L.showHint && nextM ? [{ from: nextM.from, to: nextM.to, color: 'hint' }] : []);
   const note = $('#lnote');
   if (L.mode === 'learn') {
-    note.innerHTML = ply === 0 ? `<div class="clh"><span class="tag t-explore">${o.side === 'w' ? 'You play White' : 'You play Black'}</span></div><p><b>${o.name}.</b> ${o.blurb}</p><p class="sub">The green arrow shows the next move. Tap next to step through.</p>`
-      : `<div class="clh"><span class="tag ${m.color === o.side ? 't-best' : 't-good'}">${m.color === o.side ? 'Your move' : 'Their move'}</span><b>${plyNo(fens[0], ply - 1)} ${esc(m.san)}</b></div><p>${esc(o.notes[ply - 1] || '')}</p>${ply === moves.length ? '<p class="sub">That is the main line. Now try <b>Quiz me</b>.</p>' : ''}`;
+    const item = i => { const mm = moves[i]; return `<div class="lnote-i"><div class="clh"><span class="tag ${mm.color === o.side ? 't-best' : 't-good'}">${mm.color === o.side ? 'Your move' : 'Their move'}</span><b>${plyNo(fens[0], i)} ${esc(mm.san)}</b></div><p>${esc(o.notes[i] || '')}</p></div>`; };
+    const yourTurn = ply < moves.length && moves[ply].color === o.side;
+    note.innerHTML = (ply === 0 ? `<div class="clh"><span class="tag t-explore">${o.side === 'w' ? 'You play White' : 'You play Black'}</span></div><p><b>${o.name}.</b> ${o.blurb}</p>` : (ply >= 2 && moves[ply - 2].color === o.side ? item(ply - 2) : '') + item(ply - 1))
+      + (L.msg ? `<p class="lmsg">${L.msg}</p>` : '')
+      + (ply >= moves.length ? '<p class="sub">That is the main line. Now try <b>Quiz me</b>.</p>' : yourTurn ? '<p class="sub">Your move: play the green arrow on the board.</p>' : '');
   } else {
     note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p><div class="cact"><button class="btn sm primary" id="again">Again</button></div>`
       : `<div class="clh"><span class="tag t-retry">Quiz</span><b>Move ${plyNo(fens[0], ply)}</b></div><p>${L.msg || `Play the next move for ${o.side === 'w' ? 'White' : 'Black'}.`}</p>${L.wrong ? `<div class="cact"><button class="btn sm" id="qhint">${I('bulb')} Show me</button></div>` : ''}`;
@@ -1356,18 +1360,24 @@ function lessonDraw(animate = true) {
   $('#lnav').style.display = L.mode === 'learn' ? '' : 'none';
   $('#lmoves').innerHTML = moves.map((mm, i) => `<span class="${i < ply ? 'done' : ''} ${mm.color === o.side ? 'mine' : ''}">${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${esc(mm.san)}</span>`).join(' ');
 }
-async function lessonAuto() {
-  if (!L || L.mode !== 'quiz') return;
-  while (L && L.mode === 'quiz' && L.ply < L.moves.length && L.moves[L.ply].color !== L.o.side) {
-    L.busy = true; await sleep(500); if (!L || L.mode !== 'quiz') return;
+async function lessonAuto(wait = 600) {
+  if (!L) return;
+  const mode = L.mode;
+  while (L && L.mode === mode && L.ply < L.moves.length && L.moves[L.ply].color !== L.o.side) {
+    L.busy = true; await sleep(wait); wait = 600; if (!L || L.mode !== mode) { if (L) L.busy = false; return; }
     L.ply++; moveSound(L.moves[L.ply - 1], new Chess(L.fens[L.ply])); lessonDraw();
   }
   if (L) L.busy = false;
-  if (L && L.ply >= L.moves.length) lessonDone();
+  if (L && L.mode === 'quiz' && L.ply >= L.moves.length) lessonDone();
 }
 function lessonMove(from, to) {
-  if (!L || L.mode !== 'quiz') return;
+  if (!L) return;
   const want = L.moves[L.ply];
+  if (L.mode === 'learn') {
+    if (want && want.from === from && want.to === to) { L.ply++; L.msg = ''; moveSound(want, new Chess(L.fens[L.ply])); lessonDraw(); lessonAuto(); }
+    else { L.msg = 'Not this one here. Follow the green arrow.'; sound.play('bad'); lessonDraw(false); }
+    return;
+  }
   if (want.from === from && want.to === to) {
     L.ply++; L.msg = pick(['Correct!', 'Right!', 'Yes!']) + ' ' + (L.o.notes[L.ply - 1] || ''); L.showHint = false;
     moveSound(want, new Chess(L.fens[L.ply])); lessonDraw(); lessonAuto();
