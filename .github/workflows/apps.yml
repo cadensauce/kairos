@@ -100,8 +100,7 @@ jobs:
           APK=$(find src-tauri/gen/android -name "*universal-release-unsigned.apk" | head -1)
           echo "Unsigned APK: $APK"
           if [ -n "${{ secrets.ANDROID_KEYSTORE }}" ]; then
-            printf %s "${{ secrets.ANDROID_KEYSTORE }}" | tr -d '
- ' | base64 -d > release.p12
+            printf %s "${{ secrets.ANDROID_KEYSTORE }}" | tr -d '\r\n ' | base64 -d > release.p12
             STOREPASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
           else
             echo "::warning::No ANDROID_KEYSTORE secret: signing with a throwaway key, so this build won't install over older ones."
