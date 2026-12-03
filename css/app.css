@@ -671,3 +671,16 @@ a.btn { text-decoration: none; }
 @media (max-width: 380px) { .oprow .opb { width: 76px; } .oprow { gap: var(--s3); } }
 .oplist { grid-template-columns: minmax(0, 1fr); } .oplist > * { min-width: 0; }
 @media (min-width: 1000px) { .oplist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Openings filters: labelled groups with a divider */
+.opf { display: grid; gap: 6px; min-width: 0; }
+.opl { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.opbar { gap: var(--s3); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+@media (min-width: 760px) { .opbar .opf + .opf { padding-left: var(--s4); border-left: 1px solid var(--line-hi); } }
+@media (max-width: 759px) { .opbar .opf + .opf { padding-top: var(--s3); border-top: 1px solid var(--line); } }
+/* Two separate filter boxes */
+.opbar { border-bottom: 0; padding-bottom: 0; }
+.opbar .opf { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-in); padding: var(--s3); }
+@media (min-width: 760px) { .opbar .opf + .opf { padding-left: var(--s3); border-left: 1px solid var(--line); } }
+@media (max-width: 759px) { .opbar .opf + .opf { padding-top: var(--s3); border-top: 1px solid var(--line); } }
+.opbar .seg .btn { background: var(--bg); }
+.opbar .seg .btn[aria-pressed="true"] { background: var(--panel-3); }

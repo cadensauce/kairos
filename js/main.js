@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=16';
-import { engine, evaluate } from './engine.js?v=16';
-import { sound } from './sound.js?v=16';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=16';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=16';
-import { Link, newCode } from './net.js?v=16';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=16';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=17';
+import { engine, evaluate } from './engine.js?v=17';
+import { sound } from './sound.js?v=17';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=17';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=17';
+import { Link, newCode } from './net.js?v=17';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=17';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1343,11 +1343,50 @@ function checkWhy(fen, u) {
   if (others.length) bits.push(`moving it uncovers an attack by the ${name(others[0])} on ${others[0]} (a discovered check)`);
   return `${m.san}: ${bits.join(', and ') || 'the king is attacked'}.`;
 }
+// A full, specific explanation of a checkmate: who gives check, why the check can't be blocked or taken,
+// and why every escape square is closed (grouped by the piece that covers it).
+function mateDetail(c, m) {
+  const me = m.color, them = me === 'w' ? 'b' : 'w', k = kingSq(c, them), at = (s, col, b = c) => b.attackers(s, col);
+  const P = (s, b = c) => { const p = b.get(s); return p ? `${NAME[p.type]} on ${s}` : s; };
+  const checkers = at(k, me), out = [];
+  if (checkers.length > 1) out.push(`It's a double check (the ${P(checkers[0])} and the ${P(checkers[1])}), so the only way out would be a king move.`);
+  else {
+    const cs = checkers[0], cp = c.get(cs);
+    out.push(`The ${P(cs)} gives check to the king on ${k}${cs !== m.to ? ' (a discovered check: moving another piece opened the line)' : ''}.`);
+    // block?
+    const kf = k.charCodeAt(0), kr = +k[1], sf = cs.charCodeAt(0), sr = +cs[1], adj = Math.max(Math.abs(kf - sf), Math.abs(kr - sr)) === 1;
+    out.push(cp.type === 'n' ? 'A knight check can never be blocked.' : cp.type === 'p' ? 'A pawn check can never be blocked.' : adj ? 'The checking piece is right next to the king, so there is nothing to block with.' : 'No piece can step in between to block it.');
+    // capture?
+    const takers = at(cs, them).filter(s => s !== k), defended = at(cs, me);
+    if (at(cs, them).includes(k) && defended.length) out.push(`The king can't take it, because the ${P(defended[0])} protects it.`);
+    else if (!takers.length) out.push('Nothing can take the checking piece.');
+    else out.push(`The ${P(takers[0])} can't take it without leaving its own king in check.`);
+  }
+  // escape squares
+  const b2 = new Chess(c.fen()); b2.remove(k);
+  const byCover = new Map(), own = [], takeNo = [];
+  for (let df = -1; df <= 1; df++) for (let dr = -1; dr <= 1; dr++) {
+    if (!df && !dr) continue;
+    const f = String.fromCharCode(k.charCodeAt(0) + df), r = +k[1] + dr; if (f < 'a' || f > 'h' || r < 1 || r > 8) continue;
+    const s = f + r, p = c.get(s);
+    if (p && p.color === them) { own.push(s); continue; }
+    const cov = at(s, me, b2)[0]; if (!cov) continue;
+    if (p && checkers.includes(s)) continue; // already explained above
+    if (p) { takeNo.push(`taking the ${NAME[p.type]} on ${s} isn't allowed because the ${P(cov, b2)} protects it`); continue; }
+    const key = P(cov, b2); byCover.set(key, [...(byCover.get(key) || []), s]);
+  }
+  const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+  const parts = [...byCover].map(([who, sq]) => `${list(sq)} ${sq.length > 1 ? 'are' : 'is'} covered by the ${who}`);
+  if (own.length) parts.push(`${list(own)} ${own.length > 1 ? 'are' : 'is'} blocked by its own ${own.length > 1 ? 'pieces' : NAME[c.get(own[0]).type]}`);
+  parts.push(...takeNo);
+  if (parts.length) out.push(`The king can't escape: ${parts.join('; ')}.`);
+  return `${m.san} is checkmate. ${out.join(' ')}`;
+}
 // Why a move is or isn't checkmate.
 function mateWhy(fen, u) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch { return ''; }
-  if (c.isCheckmate()) return `${m.san} is checkmate: the king is in check, every square it could go to is covered or blocked, and nothing can block or take the checking piece.`;
+  if (c.isCheckmate()) return mateDetail(c, m);
   if (c.inCheck()) {
     const rep = c.moves({ verbose: true }), kingMove = rep.find(x => x.piece === 'k'), cap = rep.find(x => x.to === m.to), block = rep.find(x => x.piece !== 'k' && x.to !== m.to);
     const way = kingMove ? `the king can step to ${kingMove.to} (${kingMove.san})` : cap ? `the checking piece can be taken (${cap.san})` : block ? `the check can be blocked (${block.san})` : 'there is a way out';
@@ -1397,7 +1436,7 @@ function showOpenings() {
   const done = store.get('openingsDone', {});
   const nDone = OPENINGS.filter(o => done[o.id]).length;
   screen('openings', `${pageHead('Openings', `Learn the first moves and the idea behind each one, then quiz yourself. ${nDone} of ${OPENINGS.length} learned.`)}
-    <div class="opbar">${seg('oside', [['all', 'All'], ['w', 'For White'], ['b', 'For Black']], S.oside || 'all')}${seg('olvl', [['all', 'Any level'], ['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']], S.olvl || 'all')}</div>
+    <div class="opbar"><div class="opf"><span class="opl">Side</span>${seg('oside', [['all', 'Both'], ['w', 'White'], ['b', 'Black']], S.oside || 'all')}</div><div class="opf"><span class="opl">Level</span>${seg('olvl', [['all', 'All'], ['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']], S.olvl || 'all')}</div></div>
     <div id="opgrid"></div>
     <div class="card" style="margin-top:16px"><div class="tips-h"><span class="cav">${KN()}</span>Opening basics</div><p class="sub">Whatever you play: take the center, bring out knights and bishops, castle early, and don't move the same piece twice without a reason.</p><div style="margin-top:10px"><button class="btn sm" data-sit="opening">Read more</button></div></div>`, { wide: true });
   const order = { Beginner: 0, Intermediate: 1, Advanced: 2 };
