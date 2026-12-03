@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=22';
-import { engine, evaluate } from './engine.js?v=22';
-import { sound } from './sound.js?v=22';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=22';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=22';
-import { Link, newCode } from './net.js?v=22';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=22';
-import { WORDS, WORD_GROUPS } from './words.js?v=22';
-import { PUZZLES } from './puzzles.js?v=22';
-import { ENDGAMES } from './endgames.js?v=22';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=23';
+import { engine, evaluate } from './engine.js?v=23';
+import { sound } from './sound.js?v=23';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=23';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=23';
+import { Link, newCode } from './net.js?v=23';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=23';
+import { WORDS, WORD_GROUPS } from './words.js?v=23';
+import { PUZZLES } from './puzzles.js?v=23';
+import { ENDGAMES } from './endgames.js?v=23';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2031,3 +2031,30 @@ const jc = new URLSearchParams(location.search).get('join');
 if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else showHome();
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+// ---------- Update notice: every open copy (website or app) checks for a newer version and offers to update ----------
+const MY_VER = document.querySelector('meta[name="version"]')?.content || '0';
+let newVer = null;
+const isNewer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function checkUpdate() {
+  if (newVer || document.hidden || !navigator.onLine) return;
+  try {
+    const t = await (await fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store' })).text();
+    const v = t.match(/name="version" content="([\d.]+)"/)?.[1];
+    if (v && isNewer(v, MY_VER)) { newVer = v; showUpdateBar(); }
+  } catch {}
+}
+function showUpdateBar() {
+  if ($('#upd')) return;
+  const d = document.createElement('div'); d.id = 'upd'; d.className = 'updbar'; d.setAttribute('role', 'status');
+  d.innerHTML = `<span>A new version of Kairos is available.</span><button class="btn sm primary" id="updGo">Update</button><button class="ib" id="updX" aria-label="Later">${I('x')}</button>`;
+  document.body.append(d); sound.play('pop');
+  d.querySelector('#updGo').onclick = () => {
+    if (view === 'game' && G?.mode === 'online' && !G.result) return toast('Finish your online game first, then update.');
+    if (view === 'game' && G && !G.result) saveCurrent();
+    location.reload();
+  };
+  d.querySelector('#updX').onclick = () => { d.remove(); setTimeout(showUpdateBar, 10 * 60000); };
+}
+setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
