@@ -1,6 +1,6 @@
 // Learning content: openings, situation guides, and practice drill generators.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { VAL, material } from './coach.js?v=15';
+import { VAL, material } from './coach.js?v=16';
 
 // ---------- Openings ----------
 // side = the side you learn to play. notes[i] explains move i.
@@ -41,7 +41,42 @@ export const OPENINGS = [
   { id: 'slav', name: 'Slav Defense', side: 'b', level: 'Intermediate', blurb: 'Hold d5 with a pawn and keep your bishop free.',
     moves: ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'dxc4', 'a4', 'Bf5'],
     notes: ['White takes the center.', 'Match in the center.', 'White offers a pawn.', 'Support d5 with a pawn and keep the c8 bishop free.', 'White develops.', 'Develop.', 'White adds pressure on d5.', 'Grab the pawn now that White can\'t easily win it back with b4.', 'White stops ...b5.', 'Develop the bishop to its best square.'] },
+  // ---- more openings for White ----
+  { id: 'vienna', name: 'Vienna Game', side: 'w', level: 'Intermediate', blurb: 'A knight first, then an early f4 to attack the center.',
+    moves: ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5', 'fxe5', 'Nxe4', 'Nf3', 'Be7'],
+    notes: ['Take the center.', 'Black matches.', 'Develop and keep f4 open for a pawn push.', 'Black develops and hits e4.', 'Strike at e5 and open the f-file for your rook.', 'Black hits back in the center, the best answer.', 'Take, gaining space.', 'The knight jumps to a strong central square.', 'Develop and guard e5.', 'Black gets ready to castle.'] },
+  { id: 'kga', name: "King's Gambit", side: 'w', level: 'Advanced', blurb: 'Give a pawn on move two for fast development and attack.',
+    moves: ['e4', 'e5', 'f4', 'exf4', 'Nf3', 'd5', 'exd5', 'Nf6', 'Bc4', 'Nxd5', 'O-O', 'Be7'],
+    notes: ['Take the center.', 'Black matches.', 'Offer a pawn to pull Black\'s e-pawn away and open the f-file.', 'Black accepts.', 'Develop and stop ...Qh4+.', 'Black gives the pawn back right away to free the pieces.', 'Take.', 'Black develops and attacks d5.', 'Develop with pressure toward f7.', 'Black wins the pawn back.', 'Castle: the king is safe and the rook joins on the open f-file.', 'Black gets ready to castle too.'] },
+  { id: 'catalan', name: 'Catalan Opening', side: 'w', level: 'Advanced', blurb: "A Queen's Gambit with a long-range bishop on g2.",
+    moves: ['d4', 'Nf6', 'c4', 'e6', 'g3', 'd5', 'Bg2', 'Be7', 'Nf3', 'O-O', 'O-O', 'dxc4', 'Qc2'],
+    notes: ['Take the center.', 'Black develops and watches e4.', 'Grab more space.', 'Black opens a path for the dark bishop.', 'Prepare the bishop for the long diagonal.', 'Black claims the center.', 'The bishop aims straight at Black\'s queenside.', 'Black gets ready to castle.', 'Develop.', 'Black castles.', 'King safe first.', 'Black takes the c4 pawn.', 'Win the pawn back with the queen.'] },
+  { id: 'reti', name: 'Réti Opening', side: 'w', level: 'Advanced', blurb: 'Flexible: control the center from a distance.',
+    moves: ['Nf3', 'd5', 'c4', 'e6', 'g3', 'Nf6', 'Bg2', 'Be7', 'O-O', 'O-O', 'b3'],
+    notes: ['Develop and keep your options open.', 'Black takes the center.', 'Attack d5 from the side.', 'Black supports d5.', 'Prepare a bishop on g2.', 'Black develops.', 'The bishop rakes the long diagonal.', 'Black gets ready to castle.', 'King safe first.', 'Black castles.', 'Prepare a second bishop on b2: both bishops aim at the center.'] },
+  // ---- more openings for Black ----
+  { id: 'qga', name: "Queen's Gambit Accepted", side: 'b', level: 'Intermediate', blurb: 'Take the pawn, then hit the center while White wins it back.',
+    moves: ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'e6', 'Bxc4', 'c5', 'O-O', 'a6'],
+    notes: ['White takes the center.', 'Match in the center.', 'White offers a pawn.', 'Take it. You won\'t keep it, but White spends time winning it back.', 'White develops.', 'Develop and control e4.', 'White prepares to take back on c4.', 'Open a path for your bishop.', 'White wins the pawn back.', 'Strike at d4 right away.', 'White castles.', 'Make room for ...b5 to chase the bishop.'] },
+  { id: 'nimzo', name: 'Nimzo-Indian Defense', side: 'b', level: 'Advanced', blurb: 'Pin the c3 knight and fight for e4.',
+    moves: ['d4', 'Nf6', 'c4', 'e6', 'Nc3', 'Bb4', 'Qc2', 'O-O', 'a3', 'Bxc3+', 'Qxc3', 'b6'],
+    notes: ['White takes the center.', 'Develop and stop e4.', 'White grabs space.', 'Open the dark bishop.', 'White prepares e4.', 'Pin the knight so it can\'t support e4.', 'White plans to take back with the queen.', 'King safe first.', 'White asks the bishop to decide.', 'Give the bishop for the knight.', 'White keeps a good pawn structure.', 'Prepare ...Bb7 to fight for e4.'] },
+  { id: 'grunfeld', name: 'Grünfeld Defense', side: 'b', level: 'Advanced', blurb: "Let White build a big center, then attack it with pieces.",
+    moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'd5', 'cxd5', 'Nxd5', 'e4', 'Nxc3', 'bxc3', 'Bg7'],
+    notes: ['White takes the center.', 'Develop.', 'White grabs space.', 'Prepare a bishop on g7.', 'White develops.', 'Strike in the center right away.', 'White takes.', 'Take back with the knight.', 'White builds a big center and hits the knight.', 'Trade knights.', 'White takes back toward the center.', 'The bishop hits c3 and d4 from far away.'] },
+  { id: 'petrov', name: 'Petrov Defense', side: 'b', level: 'Intermediate', blurb: 'Answer Nf3 by attacking e4: solid and safe.',
+    moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3', 'Nxe4', 'd4', 'd5'],
+    notes: ['White takes the center.', 'Match in the center.', 'White attacks e5.', 'Counterattack e4 instead of defending.', 'White takes the pawn.', 'Kick the knight first. Taking on e4 right away is a known trap.', 'The knight retreats.', 'Now win the pawn back.', 'White takes the center.', 'Support the strong knight on e4.'] },
+  { id: 'pirc', name: 'Pirc Defense', side: 'b', level: 'Intermediate', blurb: 'Let White take the center, then hit back later.',
+    moves: ['e4', 'd6', 'd4', 'Nf6', 'Nc3', 'g6', 'Nf3', 'Bg7', 'Be2', 'O-O'],
+    notes: ['White takes the center.', 'A quiet move that controls e5.', 'White builds a big center.', 'Develop and hit e4.', 'White defends e4.', 'Prepare a bishop on g7.', 'White develops.', 'The bishop eyes the center from far away.', 'White gets ready to castle.', 'King safe first. Later, strike with ...c5 or ...e5.'] },
+  { id: 'dutch', name: 'Dutch Defense', side: 'b', level: 'Intermediate', blurb: 'Grab e4 with the f-pawn and play for the kingside.',
+    moves: ['d4', 'f5', 'g3', 'Nf6', 'Bg2', 'e6', 'Nf3', 'Be7', 'O-O', 'O-O'],
+    notes: ['White takes the center.', 'Control e4 with a pawn.', 'White prepares a bishop on g2 aimed at your kingside.', 'Develop and add control of e4.', 'The bishop eyes e4 and the long diagonal.', 'Open your dark bishop and support f5.', 'White develops.', 'Get ready to castle.', 'White castles.', 'King safe first.'] },
 ];
+// Standard opening codes (ECO), shown as a small tag.
+const ECO = { italian: 'C54', ruy: 'C88', scotch: 'C45', qgd: 'D55', english: 'A29', sicilian: 'B90', french: 'C14', caro: 'B19', scandi: 'B01', kid: 'E92', slav: 'D17', vienna: 'C29', kga: 'C36', catalan: 'E05', qga: 'D27', nimzo: 'E32', grunfeld: 'D85', petrov: 'C42', pirc: 'B08' };
+for (const o of OPENINGS) o.eco = ECO[o.id] || '';
 
 // ---------- Situations ----------
 export const SITUATIONS = [

@@ -649,3 +649,25 @@ a.btn { text-decoration: none; }
 .rp-key summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 6px 0; }
 .rp-key p { margin: 4px 0; line-height: 1.45; color: var(--muted); }
 .rp-key b { color: var(--c); }
+/* Openings list (v0.10): compact rows, grouped by side */
+.opbar { display: grid; gap: var(--s2); }
+.opbar .seg .btn { min-height: 36px; font-size: var(--fs-xs); }
+.oplist { display: grid; gap: var(--s2); }
+.oprow { display: flex; align-items: center; gap: var(--s4); width: 100%; padding: var(--s3); text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); transition: background var(--t-fast), border-color var(--t-fast); }
+.oprow:hover { background: var(--panel-2); border-color: var(--line-hi); }
+.oprow > svg.i { color: var(--faint); }
+.oprow .opb { width: 96px; flex: none; }
+.oprow .opb .cb { border-radius: 6px; box-shadow: none; }
+.oprow .opb .rk, .oprow .opb .fl, .oprow .opb .cb-badge { display: none; }
+.oprow .opt { flex: 1; min-width: 0; }
+.opn { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.opn b { font-size: var(--fs-body); }
+.eco { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-hi); border-radius: 6px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.opm { font-size: var(--fs-xs); color: var(--text); opacity: .75; margin: 4px 0 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oprow small { display: block; color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
+.oprow .chips { margin-top: 6px; }
+@media (min-width: 760px) { .opbar { grid-template-columns: 1fr 1.6fr; } }
+@media (min-width: 1000px) { .oplist { grid-template-columns: 1fr 1fr; } .oprow .opb { width: 112px; } }
+@media (max-width: 380px) { .oprow .opb { width: 76px; } .oprow { gap: var(--s3); } }
+.oplist { grid-template-columns: minmax(0, 1fr); } .oplist > * { min-width: 0; }
+@media (min-width: 1000px) { .oplist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

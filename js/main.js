@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=15';
-import { engine, evaluate } from './engine.js?v=15';
-import { sound } from './sound.js?v=15';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=15';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=15';
-import { Link, newCode } from './net.js?v=15';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=15';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=16';
+import { engine, evaluate } from './engine.js?v=16';
+import { sound } from './sound.js?v=16';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=16';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=16';
+import { Link, newCode } from './net.js?v=16';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=16';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1395,16 +1395,26 @@ async function drillMove(from, to, promotion) {
 // ---------- Openings ----------
 function showOpenings() {
   const done = store.get('openingsDone', {});
-  screen('openings', `${pageHead('Openings', 'Learn the first moves and the idea behind each one. Then quiz yourself.')}
-    ${seg('oside', [['all', 'All'], ['w', 'As White'], ['b', 'As Black']], S.oside || 'all')}
-    <div class="opgrid" id="opgrid"></div>
+  const nDone = OPENINGS.filter(o => done[o.id]).length;
+  screen('openings', `${pageHead('Openings', `Learn the first moves and the idea behind each one, then quiz yourself. ${nDone} of ${OPENINGS.length} learned.`)}
+    <div class="opbar">${seg('oside', [['all', 'All'], ['w', 'For White'], ['b', 'For Black']], S.oside || 'all')}${seg('olvl', [['all', 'Any level'], ['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']], S.olvl || 'all')}</div>
+    <div id="opgrid"></div>
     <div class="card" style="margin-top:16px"><div class="tips-h"><span class="cav">${KN()}</span>Opening basics</div><p class="sub">Whatever you play: take the center, bring out knights and bishops, castle early, and don't move the same piece twice without a reason.</p><div style="margin-top:10px"><button class="btn sm" data-sit="opening">Read more</button></div></div>`, { wide: true });
+  const order = { Beginner: 0, Intermediate: 1, Advanced: 2 };
+  const firstMoves = o => o.moves.slice(0, 6).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}.`) + m).join(' ') + (o.moves.length > 6 ? ' …' : '');
+  const row = o => `<button class="oprow" data-op="${o.id}"><div class="opb" data-fen="${o.id}"></div>
+    <div class="opt"><div class="opn"><b>${o.name}</b>${o.eco ? `<span class="eco">${o.eco}</span>` : ''}</div>
+      <p class="opm">${esc(firstMoves(o))}</p><small>${o.blurb}</small>
+      <span class="chips"><span class="chip">${o.level}</span><span class="chip">${o.moves.length} moves</span>${done[o.id] ? '<span class="chip ok">Learned ✓</span>' : ''}</span></div>${I('next')}</button>`;
   const draw = () => {
-    const side = S.oside || 'all';
-    $('#opgrid').innerHTML = OPENINGS.filter(o => side === 'all' || o.side === side).map(o => `<button class="opcard" data-op="${o.id}"><div class="opb" data-fen="${o.id}"></div><div class="opt"><b>${o.name}</b><small>${o.blurb}</small><span class="chips"><span class="chip">${o.side === 'w' ? 'White' : 'Black'}</span><span class="chip">${o.level}</span>${done[o.id] ? '<span class="chip ok">Learned ✓</span>' : ''}</span></div></button>`).join('');
+    const side = S.oside || 'all', lvl = S.olvl || 'all';
+    const list = OPENINGS.filter(o => (side === 'all' || o.side === side) && (lvl === 'all' || o.level === lvl)).sort((a, b) => order[a.level] - order[b.level]);
+    const group = (s, title) => { const g = list.filter(o => o.side === s); return g.length ? `<div class="h">${title} <span class="faint">${g.length}</span></div><div class="oplist">${g.map(row).join('')}</div>` : ''; };
+    $('#opgrid').innerHTML = (group('w', 'Openings for White') + group('b', 'Openings for Black')) || '<p class="sub" style="padding:16px 0">No openings match these filters.</p>';
     $$('[data-op]').forEach(b => b.onclick = () => showLesson(b.dataset.op));
     $$('.opb').forEach(el => { const o = OPENINGS.find(x => x.id === el.dataset.fen), c = new Chess(); for (const m of o.moves) c.move(m); const bb = new Board(el, { static: true }); bb.setFlip(o.side === 'b'); bb.set(c.fen(), { animate: false, last: lastOf(c) }); });
   };
+  bindSeg('olvl', v => { S.olvl = v; draw(); });
   draw();
   bindSeg('oside', v => { S.oside = v; draw(); });
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
