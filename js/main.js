@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=13';
-import { engine, evaluate } from './engine.js?v=13';
-import { sound } from './sound.js?v=13';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=13';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=13';
-import { Link, newCode } from './net.js?v=13';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=13';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=14';
+import { engine, evaluate } from './engine.js?v=14';
+import { sound } from './sound.js?v=14';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=14';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=14';
+import { Link, newCode } from './net.js?v=14';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=14';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1260,7 +1260,7 @@ function drillStats(ok) {
 }
 async function nextDrill() {
   if (!D) return;
-  D.done = false; D.tries = 0; D.played = null;
+  D.done = false; D.tries = 0; D.played = null; D.picked = null;
   $('#dans').innerHTML = '<p class="sub">Setting up…</p>'; $('#dctl').innerHTML = '';
   await sleep(30);
   let p;
@@ -1289,7 +1289,7 @@ async function nextDrill() {
 }
 function drillChoice(b) {
   if (D.done) return;
-  const ok = b.dataset.o === D.p.answer;
+  const ok = b.dataset.o === D.p.answer; D.picked = b.dataset.o;
   $$('[data-o]').forEach(x => { x.disabled = true; if (x.dataset.o === D.p.answer) x.classList.add('right'); });
   if (!ok) b.classList.add('wrong');
   sound.play(ok ? 'good' : 'bad'); drillStats(ok); drillReveal(ok, true);
@@ -1299,8 +1299,16 @@ function drillReveal(ok, answered) {
   if (!answered && !D.done) drillStats(false);
   D.done = true; const p = D.p;
   let html = '';
-  if (D.id === 'count') html = `White has <b>${p.w}</b> points, Black has <b>${p.b}</b>. ${p.answer === 'Equal' ? 'Material is level.' : `So it's <b>${p.answer}</b>.`} <span class="faint">Pawn 1 · Knight 3 · Bishop 3 · Rook 5 · Queen 9</span>`;
-  else if (D.id === 'checks') { html = p.checks.length ? `There ${p.checks.length === 1 ? 'is' : 'are'} <b>${p.checks.length}</b>: ${p.checks.map(c => esc(c.san)).join(', ')}.` : 'There are <b>no</b> checks in this position.'; board.setArrows(p.checks.map(c => ({ from: c.from, to: c.to, color: 'green' }))); }
+  const lines = a => a.map(t => `<span class="why1">${t}</span>`).join('');
+  const picked = !ok && D.picked ? [`You picked <b>${esc(D.picked)}</b>.`] : [];
+  if (D.id === 'count') html = lines([...picked, esc(materialLine(p.fen, 'w')), esc(materialLine(p.fen, 'b')),
+    p.answer === 'Equal' ? 'Both sides have the same, so material is <b>equal</b>.' : `${p.w > p.b ? 'White' : 'Black'} has ${Math.abs(p.w - p.b)} more, so it's <b>${esc(p.answer)}</b>.`]);
+  else if (D.id === 'checks') {
+    html = lines([...picked, p.checks.length ? `There ${p.checks.length === 1 ? 'is' : 'are'} <b>${p.checks.length}</b>:` : 'There are <b>no</b> checks: no move puts the enemy king under attack.',
+      ...p.checks.map(c => esc(checkWhy(p.fen, c.from + c.to + (c.san.includes('=') ? c.san.split('=')[1][0].toLowerCase() : ''))))]);
+    board.setArrows(p.checks.map(c => ({ from: c.from, to: c.to, color: 'green' })));
+  }
+  else if (D.id === 'mate') { html = lines(p.answers.map(u => esc(mateWhy(p.fen, u)))); board.setArrows(p.answers.map(u => ({ from: u.slice(0, 2), to: u.slice(2, 4), color: 'best' }))); }
   else if (D.id === 'mine') { html = `Better was <b>${esc(p.best)}</b>. <ul class="why">${p.why.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`; const u = p.ev0.best; if (u) board.setArrows([{ from: u.slice(0, 2), to: u.slice(2, 4), color: 'best' }]); }
   else if (D.id === 'free') {
     const list = ok && D.played ? [D.played] : p.answers;
@@ -1311,6 +1319,39 @@ function drillReveal(ok, answered) {
   $('#dans').innerHTML = `<div class="dres ${ok ? 'ok' : 'no'}"><b>${ok ? pick(['Correct!', 'Nice!', 'Exactly!']) : answered ? 'Not quite.' : 'Here it is.'}</b><p>${html}</p></div>` + ($('#dans .choices')?.outerHTML || '');
   $('#dctl').innerHTML = `<button class="btn primary big" id="dnext">Next ${I('next')}</button>`;
   $('#dnext').onclick = nextDrill;
+}
+// Counting points: every piece listed with its value, so the total is easy to follow.
+function materialLine(fen, color) {
+  const n = { q: 0, r: 0, b: 0, n: 0, p: 0 };
+  for (const ch of fen.split(' ')[0]) { const t = ch.toLowerCase(); if (n[t] != null && (ch === t) === (color === 'b')) n[t]++; }
+  const parts = ['q', 'r', 'b', 'n', 'p'].filter(t => n[t]).map(t => `${n[t]} ${NAME[t]}${n[t] > 1 ? 's' : ''} (${n[t]} × ${VAL[t]} = ${n[t] * VAL[t]})`);
+  const total = ['q', 'r', 'b', 'n', 'p'].reduce((s, t) => s + n[t] * VAL[t], 0);
+  return `${color === 'w' ? 'White' : 'Black'}: ${parts.join(' + ') || 'only the king'} = ${total} points.`;
+}
+// Why a move gives check: which piece attacks the king, and from where (including discovered checks).
+function checkWhy(fen, u) {
+  const c = new Chess(fen); let m;
+  try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }); } catch { return ''; }
+  const them = m.color === 'w' ? 'b' : 'w', k = kingSq(c, them), att = typeof c.attackers === 'function' ? c.attackers(k, m.color) : [];
+  const mover = m.flags.includes('k') ? m.to.replace(/^g/, 'f').replace(/^c/, 'd') : m.to;
+  const direct = att.includes(m.to) || att.includes(mover), others = att.filter(s => s !== m.to && s !== mover);
+  const name = s => NAME[c.get(s)?.type] || 'piece';
+  const bits = [];
+  if (direct) bits.push(`the ${m.flags.includes('k') || m.flags.includes('q') ? 'rook' : NAME[m.promotion || m.piece]} attacks the king on ${k}`);
+  if (others.length) bits.push(`moving it uncovers an attack by the ${name(others[0])} on ${others[0]} (a discovered check)`);
+  return `${m.san}: ${bits.join(', and ') || 'the king is attacked'}.`;
+}
+// Why a move is or isn't checkmate.
+function mateWhy(fen, u) {
+  const c = new Chess(fen); let m;
+  try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch { return ''; }
+  if (c.isCheckmate()) return `${m.san} is checkmate: the king is in check, every square it could go to is covered or blocked, and nothing can block or take the checking piece.`;
+  if (c.inCheck()) {
+    const rep = c.moves({ verbose: true }), kingMove = rep.find(x => x.piece === 'k'), cap = rep.find(x => x.to === m.to), block = rep.find(x => x.piece !== 'k' && x.to !== m.to);
+    const way = kingMove ? `the king can step to ${kingMove.to} (${kingMove.san})` : cap ? `the checking piece can be taken (${cap.san})` : block ? `the check can be blocked (${block.san})` : 'there is a way out';
+    return `${m.san} is check, but not mate: ${way}.`;
+  }
+  return `${m.san} isn't even check, so it can't be checkmate. Checkmate always starts with a check.`;
 }
 // Why a capture is (or isn't) a free piece: what it takes, what can take back, and the net result in points.
 function captureWhy(fen, u) {
@@ -1335,13 +1376,16 @@ async function drillMove(from, to, promotion) {
   if (D.id === 'mine') {
     $('#dans').innerHTML = '<p class="sub">Checking…</p>';
     ok = uciOf(mv) === D.p.ev0.best;
-    if (!ok) { try { const ev = await evaluate(D.c.fen(), 'depth 12 movetime 600'); ok = !!ev && lossFor(D.p.ev0, ev, mv.color) < 4; } catch {} }
+    D.lastEv = null;
+    if (!ok) { try { const ev = await evaluate(D.c.fen(), 'depth 12 movetime 600'); D.lastEv = ev; ok = !!ev && lossFor(D.p.ev0, ev, mv.color) < 4; } catch {} }
     if (!D) return;
   } else ok = D.p.answers.includes(from + to);
   D.played = from + to + (promotion || '');
   if (ok) { sound.play('good'); drillStats(D.tries === 0); drillReveal(true, true); return; }
   D.tries++; sound.play('bad');
-  const why = D.id === 'free' ? captureWhy(fen, D.played) : `${mv.san} doesn't do it.`;
+  const why = D.id === 'free' ? captureWhy(fen, D.played) : D.id === 'mate' ? mateWhy(fen, D.played)
+    : D.id === 'mine' ? `${mv.san} isn't it: after it, ${D.lastEv ? standing(D.lastEv) : 'you still lose ground'}. Look for a move that keeps more.`
+    : `${mv.san} doesn't do it.`;
   $('#dans').innerHTML = `<div class="dres no"><b>Not that one.</b><p>${esc(why)} Try again${D.tries >= 2 ? ', or tap Show answer' : ''}.</p></div>`;
   setTimeout(() => { if (D && !D.done) { D.c = new Chess(D.p.fen); board.set(D.p.fen, { check: checkOf(D.c) }); } }, 800);
 }
