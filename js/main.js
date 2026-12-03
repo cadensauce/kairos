@@ -25,7 +25,7 @@ const P = {
   sound: 'M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14', mute: 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
   expand: 'M8 3H3v5M21 8V3h-5M3 16v5h5M16 21h5v-5', shrink: 'M3 8h5V3M16 3v5h5M8 21v-5H3M21 16h-5v5',
   flip: 'M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4', info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01',
-  home: 'M3 11l9-8 9 8M5 9v12h14V9', play: 'M6 4l14 8-14 8z', book: 'M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z',
+  home: 'M3 11l9-8 9 8M5 9v12h14V9', play: 'M6 4l14 8-14 8z', pause: 'M8 5v14M16 5v14', book: 'M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z',
   open: 'M12 2l3 6 6 1-4.5 4 1 6.5L12 16l-5.5 3.5 1-6.5L3 9l6-1z', brush: 'M9 15l-4 4a2 2 0 01-3-3l4-4M14 4l6 6-8 8-6-6z',
   bulb: 'M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-4', redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 000 10h4',
   flag: 'M4 22V4M4 4h13l-2 4 2 4H4', share: 'M4 12v8h16v-8M16 6l-4-4-4 4M12 2v13', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
@@ -105,6 +105,7 @@ const UA = navigator.userAgent;
 const IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA);
 const IS_APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || !!window.__TAURI__ || !!window.__TAURI_INTERNALS__;
+if (IS_APP && /android/i.test(navigator.userAgent)) document.documentElement.classList.add('droid');
 const IS_MOBILE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && Math.min(screen.width, screen.height) < 820);
 const showGetApp = () => IS_MOBILE && !IS_APP;
 // The Windows app is offered quietly (a button in Theme > More), only in a Windows browser, never as a pop-up.
@@ -151,15 +152,15 @@ function go(k) {
   ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, puzzles: showPuzzles, openings: showOpenings, games: showGames, progress: showProgress, theme: showTheme })[k]?.();
 }
 function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
-  timers.forEach(clearInterval); timers = []; closeSheet(); board = null;
+  navPush(); timers.forEach(clearInterval); timers = []; closeSheet(); board = null;
   if (name !== 'drill') D = null;
   if (name !== 'lesson') L = null;
   nav = { friend: 'bots', invite: 'bots', join: 'bots', openings: 'learn', lesson: 'learn', puzzles: 'learn', puzzle: 'learn' }[nav] || nav;
   view = name; app.className = 'app' + (wide ? ' wide' : '');
   document.body.classList.toggle('focus', focus);
-  app.innerHTML = `<div class="screen">${html}</div>`; window.scrollTo(0, 0);
+  app.innerHTML = `<div class="screen">${html.includes('<header class="top"') ? '' : `<header class="top appbar phone-only"><span class="mark">${KN()}</span><b class="grow">Kairos</b><button class="ib" data-sound aria-label="Sound"></button></header>`}${html}</div>`; window.scrollTo(0, 0);
   $$('.nv[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === nav));
-  $$('#app [data-home]').forEach(b => b.onclick = () => goBack());
+  $$('#app [data-home]').forEach(b => b.onclick = () => (navStack.length && !(view === 'game' && G?.mode === 'online' && !G.result) ? history.back() : goBack()));
   chrome();
 }
 function chrome() {
@@ -190,6 +191,7 @@ function goBack(after) {
   if (view === 'lesson') return showOpenings();
   if (view === 'situation' || view === 'drill' || view === 'words' || view === 'endgame') return showLearn();
   if (view === 'puzzle') return showPuzzles();
+  if (view === 'replay') return showGames();
   if (view === 'openings' || view === 'puzzles') return showLearn();
   if (view === 'friend') return showBots();
   if (view === 'word' || view === 'wquiz') return showWords();
@@ -381,7 +383,7 @@ function netHandlers() {
     },
     onMessage: onNet,
     onClose() {
-      if (view === 'watch') { const el = $('#wres'); if (el && !W?.result) el.innerHTML = '<div class="why"><b>Connection closed</b><p>The players left or the game ended.</p></div>'; return; }
+      if (view === 'watch') { const el = $('#wres'); if (el && !W?.m?.result) el.innerHTML = '<div class="why"><b>Connection closed</b><p>The players left or the game ended.</p></div>'; return; }
       if (G && G.mode === 'online') {
         G.netDown = true; drawStrips(); if (view === 'game') drawControls();
         if (!G.result) toast('Connection lost. Trying to reconnect…');
@@ -453,6 +455,109 @@ function rematchOnline() {
   G.watchers = watchers; drawWatchers();
 }
 
+// ---------- Replay a past game: real move timing, speed, step, try your own moves, and possible reasons for each move ----------
+let RP = null;
+const SPEEDS = [['0.5', '0.5x'], ['1', '1x'], ['2', '2x']];
+const secs = ms => ms >= 60000 ? `${Math.floor(ms / 60000)}m ${Math.round(ms % 60000 / 1000)}s` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
+function showReplay(id) {
+  const g = store.get('games', []).find(x => x.id === id); if (!g) return toast('That game is no longer saved.');
+  const c = new Chess(g.start || undefined), fens = [c.fen()], moves = [];
+  for (const s of g.sans) { try { moves.push(c.move(s)); fens.push(c.fen()); } catch { break; } }
+  const me = S.name || 'You', opp = oppNameOf(g);
+  const names = g.mode === 'local' ? { w: 'White', b: 'Black' } : { [g.user]: me, [g.user === 'w' ? 'b' : 'w']: opp };
+  RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length };
+  screen('replay', `${topbar('Replay', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+    <div class="play">
+      <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div>
+        <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
+      </div>
+      <aside class="side">
+        <div class="sidehead"><b>${esc(names.w)} vs ${esc(names.b)}</b><span class="sub">${new Date(g.date).toLocaleDateString()} · ${g.result === '1/2-1/2' ? 'Draw' : g.result === '1-0' ? esc(names.w) + ' won' : esc(names.b) + ' won'}</span></div>
+        <div class="opf"><span class="opl">Speed</span>${seg('rpsp', SPEEDS, String(RP.speed))}</div>
+        <div id="rpbar"></div><div id="rpinfo"></div>
+        <div class="movelist" id="moves"></div>
+        <p class="tiny">${RP.timed ? 'Moves play with the real time each player took.' : "Move times weren't saved for this game, so each move takes about a second."} Move any piece to try your own ideas: the replay pauses until you tap <b>Back to the game</b>.</p>
+      </aside>
+    </div>`, { wide: true, focus: true, nav: 'games' });
+  const cur = () => RP.ex ? RP.ex.c : new Chess(RP.fens[RP.ply]);
+  board = new Board($('#board'), {
+    movable: () => 'both', dests: sq => cur().moves({ square: sq, verbose: true }).map(x => ({ to: x.to, promotion: x.promotion })),
+    onMove: (f, t, p) => {
+      rpPause();
+      if (!RP.ex) RP.ex = { c: new Chess(RP.fens[RP.ply]), n: 0 };
+      let mv; try { mv = RP.ex.c.move({ from: f, to: t, promotion: p }); } catch { return rpDraw(false); }
+      RP.ex.n++; moveSound(mv, RP.ex.c); rpDraw(true);
+    },
+  });
+  board.setFlip(g.mode !== 'local' && g.user === 'b');
+  $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
+  $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
+  bindSeg('rpsp', v => { RP.speed = +v; S.rpSpeed = v; save(); if (RP.playing) rpSchedule(); });
+  rpDraw(false); board.deal();
+}
+function rpGo(k) {
+  if (!RP) return;
+  if (k === 'play') { if (RP.playing) { rpPause(); return rpDraw(false); } RP.ex = null; if (RP.ply >= RP.moves.length) RP.ply = 0; RP.playing = true; rpDraw(true); return rpSchedule(); }
+  rpPause(); RP.ex = null;
+  const n = RP.moves.length, b = RP.ply;
+  RP.ply = k === 'first' ? 0 : k === 'last' ? n : clamp(RP.ply + (k === 'next' ? 1 : -1), 0, n);
+  if (RP.ply > b) moveSound(RP.moves[RP.ply - 1], new Chess(RP.fens[RP.ply])); else if (RP.ply < b) sound.play('move');
+  rpDraw(true);
+}
+function rpPause() { if (!RP) return; RP.playing = false; clearTimeout(RP.to); clearInterval(RP.iv); }
+function rpSchedule() {
+  clearTimeout(RP.to); clearInterval(RP.iv);
+  if (!RP.playing || RP.ex || view !== 'replay') return;
+  if (RP.ply >= RP.moves.length) { RP.playing = false; return rpDraw(false); }
+  const r = RP, raw = r.timed ? r.g.mt[r.ply] : 1000, need = Math.max(250, raw / r.speed), t0 = Date.now();
+  const think = () => { const el = $('#rpthink'); if (el) el.textContent = `${(n => n + (n === 'You' ? ' are' : ' is'))(r.names[r.moves[r.ply]?.color] || '')} thinking… ${secs(Math.min(raw, (Date.now() - t0) * r.speed))}${r.timed ? ` of ${secs(raw)}` : ''}`; };
+  r.iv = setInterval(think, 200); timers.push(r.iv); rpDraw(false); think();
+  r.to = setTimeout(() => {
+    if (RP !== r || !r.playing || view !== 'replay') return;
+    clearInterval(r.iv); r.ply++; moveSound(r.moves[r.ply - 1], new Chess(r.fens[r.ply])); rpDraw(true); rpSchedule();
+  }, need);
+}
+function rpDraw(animate) {
+  if (view !== 'replay' || !RP) return;
+  const r = RP, c = r.ex ? r.ex.c : new Chess(r.fens[r.ply]);
+  const h = r.ex ? c.history({ verbose: true }) : [], lm = r.ex ? h[h.length - 1] : r.moves[r.ply - 1];
+  board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
+  const top = board.flip ? 'w' : 'b', strip = col => `<span class="av friend">${esc(r.names[col][0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>`;
+  $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w');
+  $('#rpPlay').innerHTML = r.playing ? `${I('pause')} Pause` : `${I('play')} Play`;
+  $('#rpbar').innerHTML = r.ex ? `<div class="why"><b>Trying your own moves</b><p>The replay is paused at move ${Math.ceil(r.ply / 2) || 1}.</p><div class="cact"><button class="btn sm primary" id="rpBack">Back to the game</button><button class="btn sm" id="rpUndo">${I('undo')} Undo</button></div></div>` : (r.playing ? '<p class="tiny" id="rpthink"></p>' : '');
+  $('#rpBack')?.addEventListener('click', () => { r.ex = null; rpDraw(true); });
+  $('#rpUndo')?.addEventListener('click', () => { if (!r.ex) return; r.ex.c.undo(); if (--r.ex.n <= 0) r.ex = null; sound.play('move'); rpDraw(true); });
+  const ml = $('#moves'), n0 = +(r.fens[0].split(' ')[5]) || 1, bl = r.fens[0].split(' ')[1] === 'b';
+  let html = ''; for (let k = bl ? -1 : 0; k < r.moves.length; k += 2) {
+    const b = i => i < 0 ? '<span class="sub">…</span>' : i < r.moves.length ? `<button class="mvb${r.ply === i + 1 && !r.ex ? ' on' : ''}" data-rpp="${i + 1}">${esc(r.moves[i].san)}</button>` : '<span></span>';
+    html += `<div class="mp"><span class="no">${n0 + (k + (bl ? 1 : 0)) / 2}.</span>${b(k)}${b(k + 1)}</div>`;
+  }
+  ml.innerHTML = html; ml.querySelectorAll('[data-rpp]').forEach(x => x.onclick = () => { rpPause(); r.ex = null; r.ply = +x.dataset.rpp; sound.play('move'); rpDraw(true); });
+  const on = ml.querySelector('.on'); if (on) ml.scrollTop = on.offsetTop - ml.clientHeight / 2;
+  rpInfo();
+}
+// Why the last move was played: the likely ideas, or "no clear reason" when it was a blunder.
+async function rpInfo() {
+  const r = RP, i = r.ply - 1, el = $('#rpinfo'); if (!el) return;
+  if (r.ex) { el.innerHTML = ''; delete el.dataset.i; return; }
+  if (i < 0) { delete el.dataset.i; el.innerHTML = `<div class="why"><b>Start of the game</b><p>Press <b>Play</b> to watch it with the real timing, or use the arrows to step through.</p></div>`; return; }
+  const m = r.moves[i], who = r.names[m.color], took = r.timed ? ` · took ${secs(r.g.mt[i])}` : '';
+  if (el.dataset.i === String(i)) return;
+  el.dataset.i = String(i);
+  el.innerHTML = `<div class="why"><b>${esc(who)}: ${esc(m.san)}${took}</b><p class="sub" id="rpwhy">Looking at the move…</p></div>`;
+  let loss = null;
+  try {
+    const ev = r.g.review?.ev, get = async k => ev?.[k] || r.evs[k] || (r.evs[k] = await evaluate(r.fens[k], 'depth 10 movetime 150'));
+    const b = await get(i), a = await get(i + 1); if (b && a) loss = lossFor(b, a, m.color);
+  } catch {}
+  if (RP !== r || r.ply - 1 !== i || r.ex) return;
+  const why = whyGood(r.fens[i], m, null, i, 3);
+  const txt = loss != null && loss >= 20 ? '<b>No clear reason.</b> This was a blunder: it gave away a big part of the game.'
+    : `Possible reasons: ${why.length ? why.join(' ') : (ideaOf(m, i) || 'a quiet move that keeps the position steady.')}${loss != null && loss >= 10 ? ' It was a mistake, though: there was a clearly better move.' : ''}`;
+  const w = $('#rpwhy'); if (w) w.innerHTML = txt;
+}
+
 // ---------- Spectating: anyone who opens the invite link after the game started watches live ----------
 let W = null;
 function watchMsg() {
@@ -463,29 +568,47 @@ function watchMsg() {
 function pushWatch() { if (link?.isHost && link.watchers.size) { const m = watchMsg(); if (m) link.broadcast(m); } }
 function drawWatchers() { const el = $('#wcount'); if (el && G) el.textContent = G.watchers ? ` · ${G.watchers} watching` : ''; }
 function showWatch(m) {
-  const c = new Chess(m.start || undefined); let last = null;
-  for (const s of m.sans || []) { try { const mv = c.move(s); last = { from: mv.from, to: mv.to }; } catch { break; } }
-  if (view !== 'watch') {
+  const first = view !== 'watch';
+  W = { ...(first ? {} : W), m };
+  if (first) {
     history.replaceState(null, '', location.pathname);
     screen('watch', `${topbar('Watching live')}
       <div class="play"><div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
-      <aside class="side"><div class="sidehead"><b id="wt"></b><span class="sub">You're watching live. Only the players can move.</span></div><div id="wres"></div><div class="movelist" id="moves"></div>
+      <aside class="side"><div class="sidehead"><b id="wt"></b><span class="sub">Live game. Only the players can change it.</span></div><div id="wbar"></div><div id="wres"></div><div class="movelist" id="moves"></div>
       <p class="tiny pc-only">Right-click and drag to draw arrows.</p></aside></div>`, { wide: true, focus: true, nav: 'bots' });
-    board = new Board($('#board'), { movable: () => null });
-    board.set(c.fen(), { animate: false, last, check: checkOf(c) }); board.deal();
-  } else {
-    board.set(c.fen(), { last, check: checkOf(c) });
-    if ((m.sans || []).length > (W?.n || 0)) sound.play(c.inCheck() ? 'check' : 'move');
+    const cur = () => W.ex ? W.ex.c : liveChess(W.m);
+    board = new Board($('#board'), {
+      movable: () => 'both', dests: sq => cur().moves({ square: sq, verbose: true }).map(x => ({ to: x.to, promotion: x.promotion })),
+      onMove: (f, t, p) => {
+        if (!W.ex) W.ex = { c: liveChess(W.m), n: (W.m.sans || []).length };
+        let mv; try { mv = W.ex.c.move({ from: f, to: t, promotion: p }); } catch { return drawWatch(false); }
+        moveSound(mv, W.ex.c); drawWatch(true);
+      },
+    });
+    drawWatch(false); board.deal(); return;
   }
-  W = { n: (m.sans || []).length, result: m.result };
+  if (!W.ex) { const c = liveChess(m); sound.play(c.inCheck() ? 'check' : 'move'); }
+  drawWatch(true);
+}
+function liveChess(m) { const c = new Chess(m.start || undefined); for (const s of m.sans || []) { try { c.move(s); } catch { break; } } return c; }
+function drawWatch(animate) {
+  if (view !== 'watch' || !W) return;
+  const m = W.m, c = W.ex ? W.ex.c : liveChess(m), h = c.history({ verbose: true }), lm = h[h.length - 1];
+  board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
   const strip = (name, col) => `<span class="av friend">${esc((name || '?')[0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(name || '?')}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>`;
   $('#sTop').innerHTML = strip(m.black, 'b'); $('#sBot').innerHTML = strip(m.white, 'w');
   $('#wt').textContent = `${m.white} vs ${m.black}`;
+  const behind = W.ex ? (m.sans || []).length - W.ex.n : 0;
+  $('#wbar').innerHTML = W.ex
+    ? `<div class="why"><b>Trying your own moves</b><p>You're off the live game, so it's paused for you. The players keep playing${behind > 0 ? `: ${behind} new move${behind > 1 ? 's' : ''} so far` : ''}.</p><div class="cact"><button class="btn sm primary" id="wLive">Back to live</button><button class="btn sm" id="wUndo">${I('undo')} Undo</button></div></div>`
+    : '<p class="tiny">Tip: move any piece, for either side, to try your own ideas. Tap <b>Back to live</b> to return.</p>';
+  $('#wLive')?.addEventListener('click', () => { W.ex = null; drawWatch(true); });
+  $('#wUndo')?.addEventListener('click', () => { if (!W.ex) return; W.ex.c.undo(); if (W.ex.c.history().length <= W.ex.n) W.ex = null; sound.play('move'); drawWatch(true); });
   const won = m.result === '1-0' ? `${m.white} won` : m.result === '0-1' ? `${m.black} won` : m.result ? 'Draw' : '';
-  $('#wres').innerHTML = m.result ? `<div class="why"><b>${esc(won)}</b><p>${esc(m.reason || '')}. If they play again, you'll see the new game here.</p></div>` : '';
-  const sans = m.sans || [], n0 = +(m.start || '').split(' ')[5] || 1, bl = (m.start || '').split(' ')[1] === 'b';
-  let h = ''; for (let k = bl ? -1 : 0; k < sans.length; k += 2) h += `<div class="mp"><span class="no">${n0 + (k + (bl ? 1 : 0)) / 2}.</span><span class="mvb">${k < 0 ? '…' : esc(sans[k])}</span><span class="mvb">${esc(sans[k + 1] || '')}</span></div>`;
-  const ml = $('#moves'); ml.innerHTML = sans.length ? h : '<p class="hintline">Waiting for the first move.</p>'; ml.scrollTop = ml.scrollHeight;
+  $('#wres').innerHTML = m.result && !W.ex ? `<div class="why"><b>${esc(won)}</b><p>${esc(m.reason || '')}. If they play again, you'll see the new game here.</p></div>` : '';
+  const sans = h.map(x => x.san), n0 = +(m.start || '').split(' ')[5] || 1, bl = (m.start || '').split(' ')[1] === 'b', live = (m.sans || []).length;
+  let html = ''; for (let k = bl ? -1 : 0; k < sans.length; k += 2) html += `<div class="mp"><span class="no">${n0 + (k + (bl ? 1 : 0)) / 2}.</span><span class="mvb${k >= live ? ' mine' : ''}">${k < 0 ? '…' : esc(sans[k])}</span><span class="mvb${k + 1 >= live ? ' mine' : ''}">${esc(sans[k + 1] || '')}</span></div>`;
+  const ml = $('#moves'); ml.innerHTML = sans.length ? html : '<p class="hintline">Waiting for the first move.</p>'; ml.scrollTop = ml.scrollHeight;
 }
 
 // ---------- Game ----------
@@ -494,7 +617,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, code: cfg.code || null,
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, code: cfg.code || null, mt: [], lastT: Date.now(),
   };
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
@@ -506,11 +629,11 @@ function resumeGame() {
   const cur = store.get('current', null); if (!cur) return showHome();
   C = new Chess(cur.start || undefined); const fens = [C.fen()];
   try { for (const s of cur.sans) { C.move(s); fens.push(C.fen()); } } catch { store.set('current', null); return showHome(); }
-  G = { ...cur, fens, time: null, clock: null, turnStart: Date.now(), hints: cur.hints || 0, tipped: {} };
+  G = { ...cur, fens, time: null, clock: null, turnStart: Date.now(), hints: cur.hints || 0, tipped: {}, mt: cur.mt || [], lastT: Date.now() };
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints, goal: G.goal || null }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints, goal: G.goal || null, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -618,10 +741,12 @@ function drawControls() {
   }
   const busy = thinking === G.id || G.hold;
   if (G.mode === 'bot') {
-    // No takebacks during a game (like over-the-board chess). Trying other moves happens in the review.
+    // Takebacks only with the coach on (practice games). Real games and online games never have them.
     const my = C.turn() === G.user && !busy;
-    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
+    const canUndo = G.help !== false && G.coach && !G.goal && thinking !== G.id && G.sans.length > (C.turn() === G.user ? 1 : 0) && G.sans.length > 0;
+    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}${G.help !== false && G.coach && !G.goal ? `<button class="btn" id="undo" ${canUndo ? '' : 'disabled'} title="Take back your last move and try another">${I('undo')} Undo</button>` : ''}<button class="btn" id="resign">${I('flag')} Resign</button>`;
     $("#hint")?.addEventListener("click", hint);
+    $('#undo')?.addEventListener('click', () => { if (thinking === G.id) return; takeBack(C.turn() === G.user ? 2 : 1); });
   } else if (G.mode === 'local') {
     el.innerHTML = `<button class="btn" id="draw"><span class="ihalf" aria-hidden="true">½</span> Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
     $('#draw').onclick = () => confirmSheet('Call it a draw?', 'Both players agree to a draw.', 'Draw', () => finish('1/2-1/2', 'Draw agreed'));
@@ -669,6 +794,7 @@ function afterMove(mv, byUser, fenBefore) {
     G.turnStart = now;
   }
   G.sans.push(mv.san); G.fens.push(C.fen()); G.hintArrow = null;
+  { const now = Date.now(); (G.mt ||= []).push(now - (G.lastT || now)); G.lastT = now; }
   moveSound(mv, C); if (byUser) hideCoach();
   syncBoard(true);
   if (G.mode === 'online' && byUser) link?.send({ t: 'move', san: mv.san, clock: G.clock });
@@ -697,7 +823,7 @@ function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false;
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, mt: G.mt || [] };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 100));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') pushWatch();
@@ -765,7 +891,8 @@ async function maybeBot() {
 }
 function takeBack(n) {
   if (!G || G.result) return;
-  for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); }
+  for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); G.mt?.pop(); }
+  G.lastT = Date.now();
   G.hold = false; G.hintArrow = null; hideCoach(); if ($("#whyBox")) $("#whyBox").innerHTML = ""; saveCurrent(); sound.play('move'); syncBoard(true);
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board) { board.setFlip(orient()); drawStrips(); } }, 350);
   if (G.mode === 'bot') { prepCoach(); maybeBot(); }
@@ -852,7 +979,7 @@ function openReview(id) {
   if (!R.det) runAnalysis(R);
 }
 function showReview() {
-  screen('review', `${topbar('Game review', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('review', `${topbar('Game review', `<button class="btn sm" id="toReplay">${I('play')} Replay</button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
         <div class="pstrip" id="sTop"></div>
@@ -869,6 +996,7 @@ function showReview() {
   });
   board.setFlip((R.g.user === 'b') !== S.flip);
   $('#flipb').onclick = () => { S.flip = !S.flip; board.setFlip((R.g.user === 'b') !== S.flip); drawPly(false); };
+  $('#toReplay').onclick = () => showReplay(R.g.id);
   $$('[data-go]').forEach(b => b.onclick = () => rv(b.dataset.go));
   drawSummary(); drawPly(false);
 }
@@ -1323,6 +1451,7 @@ function showLearn() {
   const pz = pzStats(), dl = dailyPuzzle();
   screen('learn', `${pageHead('Learn & practice', 'Puzzles, openings, drills and endgames. Everything explains why.')}
     <div class="tiles">
+      <button class="tile" id="toRev"><span class="ti">${I('retry')}</span><span class="grow"><b>Review</b><small>${srsInfo() || 'Openings you learn and puzzles you miss come back here, right before you would forget them.'}</small></span>${srsDue().length ? `<span class="chip">${srsDue().length}</span>` : I('next')}</button>
       <button class="tile" id="toPuz"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''} · ${dl.done ? 'Daily puzzle done' : 'Daily puzzle waiting'}</small></span>${I('next')}</button>
       <button class="tile" id="toOpen"><span class="ti">${I('open')}</span><span class="grow"><b>Openings</b><small>${Object.keys(done).length} of ${OPENINGS.length} learned. Step through the moves, then quiz yourself.</small></span>${I('next')}</button>
       <button class="tile" id="toWords"><span class="ti">${I('book')}</span><span class="grow"><b>Chess words</b><small>${WORDS.length} words strong players use, like fork, pin and zugzwang.</small></span>${I('next')}</button>
@@ -1334,11 +1463,37 @@ function showLearn() {
     <div class="h">What to do when…</div>
     <div class="sitgrid">${SITUATIONS.map(s => `<button class="scard" data-sit="${s.id}"><b>${s.title}</b><small>${s.when}</small>${I('next')}</button>`).join('')}</div>`, { wide: true });
   $('#toPuz').onclick = showPuzzles;
+  $('#toRev').onclick = () => srsDue().length ? runReview() : toast(srsInfo() ? 'All caught up. Come back when something is due.' : 'Learn an opening with Quiz me, or try some puzzles. They show up here to review.');
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
   $('#toOpen').onclick = showOpenings;
   $('#toWords').onclick = () => showWords();
   $$('[data-eg]').forEach(b => b.onclick = () => showEndgame(b.dataset.eg));
+}
+
+// ---------- Review (spaced repetition): lines you learned and puzzles you missed come back right before you'd forget them ----------
+const DAY = 864e5;
+const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+function srsMark(key, ok) {
+  const s = store.get('srs', {}), it = s[key] || { iv: 0 };
+  it.iv = ok ? (it.iv ? Math.round(it.iv * 2.5) : 1) : 1;
+  it.due = dayStart() + it.iv * DAY; s[key] = it; store.set('srs', s);
+}
+const srsDue = () => Object.entries(store.get('srs', {})).filter(([, v]) => v.due <= Date.now()).sort((a, b) => a[1].due - b[1].due).map(([k]) => k);
+function srsInfo() {
+  const s = store.get('srs', {}), keys = Object.keys(s); if (!keys.length) return null;
+  const due = srsDue().length; if (due) return `${due} due today`;
+  const next = Math.min(...keys.map(k => s[k].due)), days = Math.max(1, Math.round((next - dayStart()) / DAY));
+  return `All caught up. Next in ${days} day${days > 1 ? 's' : ''}.`;
+}
+function runReview() {
+  const k = srsDue()[0];
+  if (!k) { toast('All caught up. Nothing to review today.'); return showLearn(); }
+  const [t, id] = [k.slice(0, 2), k.slice(3)];
+  if (t === 'op' && OPENINGS.some(o => o.id === id)) return showLesson(id, true, true);
+  const a = PUZZLES.find(x => x[0] === id);
+  if (t === 'pz' && a) return solvePuzzle(pzObj(a), false, true);
+  const s = store.get('srs', {}); delete s[k]; store.set('srs', s); runReview();
 }
 
 // ---------- Endgame practice ----------
@@ -1447,9 +1602,9 @@ function showPuzzles() {
   $('#pzGo').onclick = () => solvePuzzle(pickPuzzle());
 }
 let PZS = null;
-function solvePuzzle(pz, daily = false) {
+function solvePuzzle(pz, daily = false, review = false) {
   const c = new Chess(pz.fen), user = c.turn() === 'w' ? 'b' : 'w';
-  PZS = { pz, daily, c, i: 0, user, failed: false, done: false, busy: true, hint: 0, last: null };
+  PZS = { pz, daily, review, c, i: 0, user, failed: false, done: false, busy: true, hint: 0, last: null };
   screen('puzzle', `${topbar(daily ? 'Daily puzzle' : 'Puzzle')}
     <div class="lesson"><div class="lboard"><div id="board"></div></div>
       <div class="lside"><p class="lead" id="pzq">${user === 'w' ? 'White' : 'Black'} to move. Find the best move.</p>
@@ -1472,7 +1627,8 @@ function pzCtl() {
     $('#pzHint').onclick = pzHint; $('#pzShow').onclick = pzShow;
   } else {
     el.innerHTML = `<button class="btn primary" id="pzNext">${PZS.daily ? 'More puzzles' : 'Next puzzle'}</button><button class="btn" id="pzBack">Puzzles</button>`;
-    $('#pzNext').onclick = () => solvePuzzle(pickPuzzle()); $('#pzBack').onclick = showPuzzles;
+    $('#pzNext').onclick = () => solvePuzzle(pickPuzzle());
+    if (PZS.review && srsDue().length) { $('#pzNext').textContent = `Next review (${srsDue().length})`; $('#pzNext').onclick = runReview; } $('#pzBack').onclick = showPuzzles;
   }
 }
 function pzHint() {
@@ -1523,6 +1679,7 @@ function pzDone(clean) {
   p.r = clamp(Math.round(p.r + K * ((clean ? 1 : 0) - exp)), 100, 3200); p.n++;
   if (clean) { p.solved++; p.streak++; p.best = Math.max(p.best, p.streak); } else p.streak = 0;
   p.seen[S0.pz.id] = 1; if (S0.daily && p.daily) { p.daily.done = true; p.daily.ok = clean; }
+  if (S0.review || !clean) srsMark('pz:' + S0.pz.id, clean);
   store.set('puz', p);
   if (clean) sound.play('good');
   // The whole answer, the ideas behind it, and why the first move works.
@@ -1883,14 +2040,14 @@ function showOpenings() {
   bindSeg('oside', v => { S.oside = v; draw(); });
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
 }
-function showLesson(id) {
+function showLesson(id, quiz = false, review = false) {
   const o = OPENINGS.find(x => x.id === id); if (!o) return;
   const c = new Chess(), fens = [c.fen()], moves = [];
   for (const s of o.moves) { moves.push(c.move(s)); fens.push(c.fen()); }
-  L = { o, fens, moves, ply: 0, mode: 'learn' };
+  L = { o, fens, moves, ply: 0, mode: quiz ? 'quiz' : 'learn', review };
   screen('lesson', `${topbar(o.name)}
     <div class="lesson"><div class="lboard"><div id="board"></div></div>
-      <div class="lside"><div class="seg2">${seg('lmode', [['learn', 'Learn the moves'], ['quiz', 'Quiz me']], 'learn')}</div>
+      <div class="lside"><div class="seg2">${seg('lmode', [['learn', 'Learn the moves'], ['quiz', 'Quiz me']], quiz ? 'quiz' : 'learn')}</div>
         <div id="lnote" class="mcard"></div>
         <div class="nav" id="lnav"><button class="btn" data-l="first" aria-label="Start">${I('first')}</button><button class="btn" data-l="prev" aria-label="Back">${I('back')}</button><button class="btn" data-l="next" aria-label="Next">${I('next')}</button><button class="btn" data-l="last" aria-label="End">${I('last')}</button></div>
         <div class="lmoves" id="lmoves"></div>
@@ -1925,9 +2082,10 @@ function lessonDraw(animate = true) {
       + (L.msg ? `<p class="lmsg">${L.msg}</p>` : '')
       + (ply >= moves.length ? '<p class="sub">That is the main line. Now try <b>Quiz me</b>.</p>' : yourTurn ? '<p class="sub">Your move: play the green arrow on the board.</p>' : '');
   } else {
-    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p><div class="cact"><button class="btn sm primary" id="again">Again</button></div>`
+    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p><div class="cact"><button class="btn sm primary" id="again">Again</button>${L.review && srsDue().length ? `<button class="btn sm" id="nextRev">Next review (${srsDue().length})</button>` : ''}</div>`
       : `<div class="clh"><span class="tag t-retry">Quiz</span><b>Move ${plyNo(fens[0], ply)}</b></div><p>${L.msg || `Play the next move for ${o.side === 'w' ? 'White' : 'Black'}.`}</p>${L.wrong ? `<div class="cact"><button class="btn sm" id="qhint">${I('bulb')} Show me</button></div>` : ''}`;
     $('#again')?.addEventListener('click', () => { L.ply = 0; L.wrong = 0; L.msg = ''; lessonDraw(); lessonAuto(); });
+    $('#nextRev')?.addEventListener('click', runReview);
     $('#qhint')?.addEventListener('click', () => { L.showHint = true; lessonDraw(false); });
   }
   $('#lnav').style.display = L.mode === 'learn' ? '' : 'none';
@@ -1961,6 +2119,7 @@ function lessonMove(from, to) {
 }
 function lessonDone() {
   const done = store.get('openingsDone', {}); done[L.o.id] = Date.now(); store.set('openingsDone', done);
+  srsMark('op:' + L.o.id, !L.wrong);
   sound.play("good"); lessonDraw(false);
 }
 
@@ -2027,6 +2186,32 @@ document.addEventListener('keydown', e => {
 });
 const app = $('#app');
 shell(); apply();
+// ---------- Back button (phone back, browser back): return to the page you came from, or Home ----------
+let curRoute = null, pendingRoute = null, navBack = false;
+const navStack = [];
+function navPush() {
+  const r = pendingRoute; pendingRoute = null;
+  if (!r) { if (!navBack && curRoute) { navStack.push(curRoute); history.pushState({ k: navStack.length }, ''); } curRoute = null; return; }
+  if (!navBack && curRoute && (curRoute[0] !== r[0] || JSON.stringify(curRoute[1]) !== JSON.stringify(r[1]))) {
+    navStack.push(curRoute); if (navStack.length > 40) navStack.shift();
+    history.pushState({ k: navStack.length }, '');
+  }
+  curRoute = r;
+}
+const routed = fn => { const w = function (...a) { pendingRoute = [w, a]; return fn.apply(this, a); }; return w; };
+showHome = routed(showHome); showGames = routed(showGames); showBots = routed(showBots); showFriend = routed(showFriend); showGame = routed(showGame);
+openReview = routed(openReview); showProgress = routed(showProgress); showLearn = routed(showLearn); showEndgame = routed(showEndgame);
+showPuzzles = routed(showPuzzles); solvePuzzle = routed(solvePuzzle); showWords = routed(showWords); showWord = routed(showWord); wordQuiz = routed(wordQuiz);
+showReplay = routed(showReplay); showSituation = routed(showSituation); startDrill = routed(startDrill); showOpenings = routed(showOpenings); showLesson = routed(showLesson); showTheme = routed(showTheme);
+addEventListener('popstate', () => {
+  if ($('.scrim')) { closeSheet(); history.pushState({}, ''); return; }
+  if (view === 'game' && G?.mode === 'online' && !G.result) { history.pushState({}, ''); return goBack(); }
+  if (view === 'watch') { W = null; closeLink(); }
+  if (view === 'invite' || view === 'join') closeLink();
+  const r = navStack.pop() || [showHome, []];
+  navBack = true; try { r[0](...r[1]); } finally { navBack = false; }
+});
+
 const jc = new URLSearchParams(location.search).get('join');
 if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else showHome();
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
