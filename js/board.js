@@ -27,13 +27,25 @@ function parse(fen) {
   });
   return m;
 }
+const W = .09, HW = .25, HL = .44;
+const pts = p => p.map(q => q.map(v => v.toFixed(3)).join(',')).join(' ');
+// One straight piece of an arrow from (ax,ay) to (bx,by); `head` adds the arrow tip, `cut` trims the start.
+function seg(ax, ay, bx, by, col, head, cut, ext = 0) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (!L) return '';
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, sx = ax + ux * cut, sy = ay + uy * cut;
+  if (!head) { const ex = bx + ux * ext, ey = by + uy * ext; return `<polygon points="${pts([[sx + nx * W, sy + ny * W], [ex + nx * W, ey + ny * W], [ex - nx * W, ey - ny * W], [sx - nx * W, sy - ny * W]])}" fill="${col}"/>`; }
+  const hx = bx - ux * HL, hy = by - uy * HL;
+  return `<polygon points="${pts([[sx + nx * W, sy + ny * W], [hx + nx * W, hy + ny * W], [hx + nx * HW, hy + ny * HW], [bx, by], [hx - nx * HW, hy - ny * HW], [hx - nx * W, hy - ny * W], [sx - nx * W, sy - ny * W]])}" fill="${col}"/>`;
+}
 function arrow([x1, y1], [x2, y2], col) {
-  const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
-  if (!L) return '';
-  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = .09, hw = .25, hl = .44;
-  const sx = ax + ux * .22, sy = ay + uy * .22, hx = bx - ux * hl, hy = by - uy * hl;
-  const p = [[sx + nx * w, sy + ny * w], [hx + nx * w, hy + ny * w], [hx + nx * hw, hy + ny * hw], [bx, by], [hx - nx * hw, hy - ny * hw], [hx - nx * w, hy - ny * w], [sx - nx * w, sy - ny * w]];
-  return `<polygon points="${p.map(q => q.map(v => v.toFixed(3)).join(',')).join(' ')}" fill="${col}"/>`;
+  const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5, adx = Math.abs(bx - ax), ady = Math.abs(by - ay);
+  // Knight jumps bend like the knight moves: two squares one way, then one square to the side.
+  if ((adx === 1 && ady === 2) || (adx === 2 && ady === 1)) {
+    const cx = adx === 2 ? bx : ax, cy = adx === 2 ? ay : by;
+    // The pieces meet edge to edge at the corner (no overlap), so see-through colours stay even.
+    return seg(ax, ay, cx, cy, col, false, .22, W) + seg(cx, cy, bx, by, col, true, W);
+  }
+  return seg(ax, ay, bx, by, col, true, .22);
 }
 
 export class Board {
@@ -73,7 +85,8 @@ export class Board {
   refresh() { const f = this.fen; this.pieces.forEach(el => el.remove()); this.pieces = new Map(); this.fen = null; if (f) this.set(f, { last: this.last, check: this.check, animate: false }); }
   deal() { let i = 0; this.pieces.forEach(el => { el.style.animationDelay = (i++ * 14) + 'ms'; this.fx(el, 'deal', 900); }); }
   set(fen, { last = null, check = null, animate = true } = {}) {
-    if (fen !== this.fen) { this.sel = null; this.dests = []; this.marks = []; }
+    // Your drawn arrows and circles stay when the position changes (e.g. the bot replies); a left click on the board clears them.
+    if (fen !== this.fen) { this.sel = null; this.dests = []; }
     const oldCheck = this.check;
     this.fen = fen; this.last = last; this.check = check;
     const want = parse(fen), next = new Map(), free = [], moved = [];

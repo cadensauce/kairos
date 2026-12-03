@@ -640,3 +640,4 @@ a.btn { text-decoration: none; }
 .lnote-i + .lnote-i { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .lmsg { color: var(--c-mistake); font-weight: 600; }
 @media (min-width: 1000px) { :root { --lw: min(calc((100dvh - 120px) * var(--bscale)), calc(100vw - var(--side) - 600px)); } }
+.why1 { display: block; } .why1 + .why1 { margin-top: 6px; }
