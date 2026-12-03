@@ -630,3 +630,4 @@ a.btn { text-decoration: none; }
 }
 @media (max-width: 380px) { .stats.s4 { grid-template-columns: repeat(2, 1fr); } }
 .elo-s { display: block; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sidenav { overflow-x: hidden; scrollbar-width: none; } .sidenav::-webkit-scrollbar { display: none; } .sidenav .nv { max-width: 100%; }
