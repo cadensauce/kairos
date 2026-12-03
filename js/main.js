@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=28';
-import { engine, evaluate } from './engine.js?v=28';
-import { sound } from './sound.js?v=28';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=28';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=28';
-import { Link, newCode } from './net.js?v=28';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=28';
-import { WORDS, WORD_GROUPS } from './words.js?v=28';
-import { PUZZLES } from './puzzles.js?v=28';
-import { ENDGAMES } from './endgames.js?v=28';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=29';
+import { engine, evaluate } from './engine.js?v=29';
+import { sound } from './sound.js?v=29';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=29';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=29';
+import { Link, newCode } from './net.js?v=29';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=29';
+import { WORDS, WORD_GROUPS } from './words.js?v=29';
+import { PUZZLES } from './puzzles.js?v=29';
+import { ENDGAMES } from './endgames.js?v=29';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1198,7 +1198,7 @@ function drawPly(animate = true) {
     if (rt.state === 'answer') arrows.push(arr(g.review.ev[rt.i].best, 'best'));
   } else if (ex) {
     fen = curFen(); const m = ex.cur ? ex.line[ex.cur - 1] : null; last = m ? { from: m.from, to: m.to } : lastAt(ex.base);
-    ev = R.evc[fen] || null; if (ev?.best && !ex.playing) arrows.push(arr(ev.best, 'best'));
+    ev = R.evc[fen] || null; if (ev?.best && ex.show && !ex.playing) arrows.push(arr(ev.best, 'best'));
   } else {
     fen = R.fens[R.ply]; last = lastAt(R.ply); ev = g.review?.ev?.[R.ply] || null;
     const d = R.det?.[R.ply - 1];
