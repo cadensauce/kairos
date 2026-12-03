@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=24';
-import { engine, evaluate } from './engine.js?v=24';
-import { sound } from './sound.js?v=24';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=24';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=24';
-import { Link, newCode } from './net.js?v=24';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=24';
-import { WORDS, WORD_GROUPS } from './words.js?v=24';
-import { PUZZLES } from './puzzles.js?v=24';
-import { ENDGAMES } from './endgames.js?v=24';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=25';
+import { engine, evaluate } from './engine.js?v=25';
+import { sound } from './sound.js?v=25';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=25';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=25';
+import { Link, newCode } from './net.js?v=25';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=25';
+import { WORDS, WORD_GROUPS } from './words.js?v=25';
+import { PUZZLES } from './puzzles.js?v=25';
+import { ENDGAMES } from './endgames.js?v=25';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -694,7 +694,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints, goal: G.goal || null, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -884,7 +884,7 @@ function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false;
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, mt: G.mt || [] };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 100));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') pushWatch();
@@ -943,7 +943,18 @@ function say(text) {
 }
 async function botMove(b) {
   const legal = C.moves({ verbose: true }), rand = () => { const m = legal[Math.floor(Math.random() * legal.length)]; return { from: m.from, to: m.to, promotion: m.promotion }; };
-  if (b.rnd && Math.random() < b.rnd) return rand();
+  if (b.t) {
+    // Human-like: the engine ranks the moves, then the bot picks one. A move t centipawns worse than the best is
+    // picked e times less often, so weaker bots slip more, but at the same steady rate every game.
+    const wide = b.t >= 100, r = await engine.search(C.fen(), wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700',
+      { MultiPV: Math.min(wide ? 40 : 12, legal.length), UCI_LimitStrength: 'false', 'Skill Level': 20 });
+    const ls = (r?.all || []).filter(x => x.pv?.length), cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
+    if (!ls.length) return rand();
+    const top = Math.max(...ls.map(cp)), w = ls.map(x => Math.exp(-Math.min(600, top - cp(x)) / b.t));
+    let k = Math.random() * w.reduce((a, c) => a + c, 0), i = 0;
+    while (i < w.length - 1 && (k -= w[i]) > 0) i++;
+    const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+  }
   const r = await engine.search(C.fen(), b.go, b.opts), u = r?.best;
   if (!u || u === '(none)') return rand();
   return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
@@ -968,6 +979,7 @@ async function maybeBot() {
 function takeBack(n) {
   if (!G || G.result) return;
   for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); G.mt?.pop(); }
+  G.undos = (G.undos || 0) + 1;
   G.lastT = Date.now();
   G.hold = false; G.hintArrow = null; hideCoach(); if ($("#whyBox")) $("#whyBox").innerHTML = ""; saveCurrent(); sound.play('move'); syncBoard(true);
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board) { board.setFlip(orient()); drawStrips(); } }, 350);
@@ -1375,30 +1387,35 @@ function ensureSummaries(games) {
   }
   if (changed) store.set('games', games);
 }
-// Projected Elo from recent games: results against bots of known strength, blended with how accurately you played.
-// Each game gives a guess: against a bot mostly its rating ±400 for a win/loss, plus a little from accuracy
-// (accuracy alone is easy to inflate against weak opponents). Everyone starts near 800 (worth 4 games, fading out
-// over the first 10), so a few games can't jump the number far. Below 5 rated games the number is marked provisional.
-const ELO_START = 800, ELO_START_WEIGHT = 4, ELO_STEADY = 5;
-function gameElo(g) {
-  const accE = g.sum && g.sum.n >= 10 ? ratingFromAcc(g.sum.acc) : null;
-  if (g.mode === 'bot' && BOTS[g.bot]) {
-    const o = outcome(g), perf = (BOTS[g.bot].elo || 3200) + (o === 'win' ? 400 : o === 'loss' ? -400 : 0);
-    return accE != null ? .8 * perf + .2 * accE : perf;
-  }
-  return accE;
-}
+// Projected Elo from recent games (newest first), worked out the way rating systems do: find the rating that best
+// explains your results. Against a bot of rating B, a player rated R is expected to score 1 / (1 + 10^((B-R)/400)).
+// So beating a much weaker bot or losing to a much stronger one barely moves it, and a loss never raises it.
+// Newer games count more, games where you used hints or Undo count half, accuracy adds a small nudge,
+// and everyone starts near 800 so the first few games can't swing it far. Below 5 rated games it's provisional.
+const ELO_START = 800, ELO_STEADY = 5;
 function projectElo(list, withInfo) {
-  const vals = list.filter(g => g.mode !== 'local').map(gameElo).filter(v => v != null);
-  if (!vals.length) return withInfo ? { elo: null, n: 0 } : null;
-  const w = Math.max(0, ELO_START_WEIGHT - vals.length * .4);
-  const v = (ELO_START * w + vals.reduce((a, b) => a + b, 0)) / (w + vals.length);
-  const elo = Math.round(clamp(v, 100, 3200) / 25) * 25;
-  return withInfo ? { elo, n: vals.length } : elo;
+  const obs = [];
+  list.filter(g => g.mode !== 'local').forEach((g, i) => {
+    const w = .92 ** i * (g.hints || g.undos ? .5 : 1), accE = g.sum && g.sum.n >= 10 ? ratingFromAcc(g.sum.acc) : null;
+    const res = g.mode === 'bot' && BOTS[g.bot] ? { win: 1, loss: 0, draw: .5 }[outcome(g)] : undefined;
+    if (res != null) obs.push({ w, opp: BOTS[g.bot].elo || 3300, res });
+    if (accE != null) obs.push({ w: w * .35, acc: accE });
+  });
+  const n = list.filter(g => g.mode === 'bot' && BOTS[g.bot] || g.sum && g.sum.n >= 10).filter(g => g.mode !== 'local').length;
+  if (!obs.length) return withInfo ? { elo: null, n: 0 } : null;
+  const score = R => obs.reduce((t, o) => {
+    if (o.acc != null) return t - o.w * ((R - o.acc) / 450) ** 2 / 2;
+    const e = 1 / (1 + 10 ** ((o.opp - R) / 400));
+    return t + o.w * (o.res * Math.log(e + 1e-9) + (1 - o.res) * Math.log(1 - e + 1e-9));
+  }, -(((R - ELO_START) / 450) ** 2) / 2);
+  let best = ELO_START, top = -Infinity;
+  for (let R = 100; R <= 3200; R += 5) { const s = score(R); if (s > top) { top = s; best = R; } }
+  const elo = Math.round(best / 25) * 25;
+  return withInfo ? { elo, n } : elo;
 }
 function eloTrend(games) {
   const chron = [...games].reverse(), pts = [];
-  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1)); if (e != null) pts.push({ v: e, date: g.date }); });
+  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
   return pts;
 }
 const nearBot = elo => elo == null ? S.bot : BOTS.reduce((b, x, i) => x.elo && Math.abs(x.elo - elo) < Math.abs((BOTS[b].elo || 9999) - elo) ? i : b, S.bot);

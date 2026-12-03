@@ -12,8 +12,9 @@
 | `pieces/chessnut` (Rounded) | Alexis Luengas | Apache 2.0 |
 | `pieces/spatial` (Glass), `pieces/fantasy`, `pieces/celtic` | Maurizio Monge | MIT |
 | `pieces/rhosgfx` (Toy) | RhosGFX | CC0 1.0 |
+| `pieces/kiwen` (Kiwen, "kiwen-suwi") | neverRare. Changed for Kairos: black pieces made lighter grey with a dark outline, black knight eyes filled in | CC BY 4.0 |
 | `pieces/shapes` | flugsio | CC BY-SA 4.0 |
 | Inter font (Google Fonts) | Rasmus Andersson | SIL OFL 1.1 |
 
-Piece files were taken unmodified from the open-source Lichess project (lila, `public/piece/`), whose COPYING.md lists the authors and licences above.
+Piece files (apart from the change noted for Kiwen) were taken from the open-source Lichess project (lila, `public/piece/`), whose COPYING.md lists the authors and licences above.
 Everything else (code, sounds, bots, lessons, situations) was made for Kairos.

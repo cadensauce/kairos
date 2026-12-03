@@ -1,16 +1,15 @@
-// Bots. Weak ones play shallow with random slips; from ~1400 up they use Stockfish's own strength limit.
+// Bots. Up to 1200 they look at the engine's top moves and pick one, choosing worse moves less often (t = how much worse a move can be and still get picked, in centipawns), so they slip the same way every game; from ~1400 up they use Stockfish's own strength limit.
 const LIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStrength: 'true', UCI_Elo: elo });
-const SKILL = s => ({ MultiPV: 1, UCI_LimitStrength: 'false', 'Skill Level': s });
 const FULL = { MultiPV: 1, UCI_LimitStrength: 'false', 'Skill Level': 20 };
 
 export const LEVELS = ['Beginner', 'Casual', 'Club', 'Expert', 'Master'];
 export const BOTS = [
-  { name: 'Io', elo: 250, lvl: 0, hue: 200, blurb: 'Just learned how the pieces move', greet: 'Hi! I just learned how the horse moves. Go easy on me!', opts: SKILL(0), go: 'depth 1', rnd: .5 },
-  { name: 'Echo', elo: 400, lvl: 0, hue: 280, blurb: 'Knows the rules, misses a lot', greet: "Echo here. Let's have a fun game!", opts: SKILL(0), go: 'depth 1', rnd: .28 },
-  { name: 'Iris', elo: 600, lvl: 0, hue: 330, blurb: 'Loves grabbing pieces', greet: 'I love taking pieces. Keep yours safe!', opts: SKILL(1), go: 'depth 2', rnd: .14 },
-  { name: 'Pan', elo: 800, lvl: 1, hue: 100, blurb: 'Plays fast and loose', greet: "Let's make this wild!", opts: SKILL(2), go: 'depth 3', rnd: .07 },
-  { name: 'Hermes', elo: 1000, lvl: 1, hue: 30, blurb: 'Quick and tricky', greet: "I'm quick. Can you keep up?", opts: SKILL(4), go: 'depth 5', rnd: .035 },
-  { name: 'Helios', elo: 1200, lvl: 1, hue: 45, blurb: 'Bright ideas, a few holes', greet: "Let's see who shines today.", opts: SKILL(6), go: 'depth 6', rnd: .015 },
+  { name: 'Io', elo: 250, lvl: 0, hue: 200, blurb: 'Just learned how the pieces move', greet: 'Hi! I just learned how the horse moves. Go easy on me!', t: 260 },
+  { name: 'Echo', elo: 400, lvl: 0, hue: 280, blurb: 'Knows the rules, misses a lot', greet: "Echo here. Let's have a fun game!", t: 170 },
+  { name: 'Iris', elo: 600, lvl: 0, hue: 330, blurb: 'Loves grabbing pieces', greet: 'I love taking pieces. Keep yours safe!', t: 110 },
+  { name: 'Pan', elo: 800, lvl: 1, hue: 100, blurb: 'Plays fast and loose', greet: "Let's make this wild!", t: 70 },
+  { name: 'Hermes', elo: 1000, lvl: 1, hue: 30, blurb: 'Quick and tricky', greet: "I'm quick. Can you keep up?", t: 42 },
+  { name: 'Helios', elo: 1200, lvl: 1, hue: 45, blurb: 'Bright ideas, a few holes', greet: "Let's see who shines today.", t: 24 },
   { name: 'Nyx', elo: 1400, lvl: 2, hue: 250, blurb: 'Solid club player', greet: "Let's see what you've got.", opts: LIM(1400), go: 'movetime 500' },
   { name: 'Selene', elo: 1600, lvl: 2, hue: 210, blurb: 'Calm and careful', greet: 'Slow and steady wins. Ready?', opts: LIM(1600), go: 'movetime 600' },
   { name: 'Ares', elo: 1800, lvl: 2, hue: 5, blurb: 'Attacks hard', greet: "I attack. You'd better defend.", opts: LIM(1800), go: 'movetime 700' },

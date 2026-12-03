@@ -44,7 +44,7 @@ class Engine {
           const m = l.match(/score (cp|mate) (-?\d+)/);
           if (m) { const mp = +(l.match(/ multipv (\d+)/)?.[1] || 1); got[mp] = { type: m[1], v: +m[2], pv: l.split(' pv ')[1].trim().split(/\s+/) }; }
         }
-        if (l.startsWith('bestmove')) return { best: l.split(/\s+/)[1], info: got[1] || null, second: got[2] || null };
+        if (l.startsWith('bestmove')) return { best: l.split(/\s+/)[1], info: got[1] || null, second: got[2] || null, all: Object.values(got) };
       }, ['position fen ' + fen, 'go ' + go]);
     };
     const p = this.q.then(run); this.q = p.catch(() => {}); return p;

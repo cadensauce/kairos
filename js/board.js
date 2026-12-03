@@ -2,7 +2,7 @@
 // right-click arrows and circles, swappable piece sets.
 const FILES = 'abcdefgh';
 export const PIECE_SETS = {
-  mpchess: 'Bold', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
+  mpchess: 'Bold', kiwen: 'Kiwen', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
   fantasy: 'Fantasy', celtic: 'Celtic', rhosgfx: 'Toy', shapes: 'Shapes',
 };
 export const PREFS = { set: 'mpchess', coords: true, dots: true, last: true, autoQueen: false, ms: 220 };
