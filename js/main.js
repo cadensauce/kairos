@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=14';
-import { engine, evaluate } from './engine.js?v=14';
-import { sound } from './sound.js?v=14';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=14';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=14';
-import { Link, newCode } from './net.js?v=14';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=14';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=15';
+import { engine, evaluate } from './engine.js?v=15';
+import { sound } from './sound.js?v=15';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=15';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=15';
+import { Link, newCode } from './net.js?v=15';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=15';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -103,6 +103,8 @@ const ANDROID = /Android/i.test(UA);
 const IS_APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || !!window.__TAURI__ || !!window.__TAURI_INTERNALS__;
 const IS_MOBILE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && Math.min(screen.width, screen.height) < 820);
 const showGetApp = () => IS_MOBILE && !IS_APP;
+// The Windows app is offered quietly (a button in Theme > More), only in a Windows browser, never as a pop-up.
+const showWinApp = () => !IS_MOBILE && !IS_APP && /Windows/i.test(UA);
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 addEventListener('appinstalled', () => { installEvt = null; store.set('appDismissed', 1); toast('Kairos is installed'); });
@@ -1502,7 +1504,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], S.anim)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div></div>
       <div class="tside"><div class="ttabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tbody">${body}</div></div></div>`, { wide: true });

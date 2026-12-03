@@ -22,10 +22,10 @@
 <body>
   <main>
     <img src="icon-192.png" alt="" />
-    <h1>Kairos for Android</h1>
+    <h1 id="t">Kairos for Android</h1>
     <p id="s">Free. No login needed.</p>
     <button type="button" id="dl">Download the app</button>
-    <ol>
+    <ol id="steps">
       <li>Tap <b>Download the app</b>. If your browser asks, tap <b>Download anyway</b>.</li>
       <li>Open the file when it finishes, then tap <b>Install</b> (or <b>Update</b>).</li>
       <li>If Android asks, turn on <b>Allow from this source</b> and go back.</li>
@@ -34,7 +34,12 @@
   </main>
   <iframe id="f" title="Download" credentialless></iframe>
   <script>
-    var url = "https://github.com/cadensauce/kairos/releases/latest/download/Kairos-Android.apk";
+    var win = location.search.indexOf("windows") > -1 || (!/android/i.test(navigator.userAgent) && /windows/i.test(navigator.userAgent));
+    var url = "https://github.com/cadensauce/kairos/releases/latest/download/" + (win ? "Kairos-Windows-Setup.exe" : "Kairos-Android.apk");
+    if (win) {
+      document.getElementById("t").textContent = "Kairos for Windows";
+      document.getElementById("steps").innerHTML = "<li>Click <b>Download the app</b> and open Kairos-Windows-Setup.exe.</li><li>If Windows warns you, click <b>More info</b>, then <b>Run anyway</b>. (The app is free and not signed by a paid certificate.)</li><li>Kairos opens in its own window with a big board.</li>";
+    }
     document.getElementById("direct").href = url;
     document.getElementById("dl").onclick = function () { document.getElementById("f").src = url; document.getElementById("s").textContent = "Downloading… check your notifications or downloads."; };
   </script>
