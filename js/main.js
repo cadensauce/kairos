@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=7';
-import { engine, evaluate } from './engine.js?v=7';
-import { sound } from './sound.js?v=7';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=7';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=7';
-import { Link, newCode } from './net.js?v=7';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=7';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=8';
+import { engine, evaluate } from './engine.js?v=8';
+import { sound } from './sound.js?v=8';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=8';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=8';
+import { Link, newCode } from './net.js?v=8';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=8';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -200,7 +200,8 @@ function gameRow(g) {
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
-  const games = store.get('games', []); ensureSummaries(games), cur = store.get('current', null), dr = store.get('drills', {});
+  const games = store.get('games', []), cur = store.get('current', null), dr = store.get('drills', {});
+  ensureSummaries(games);
   const wins = games.filter(g => outcome(g) === 'win').length, accs = games.map(g => g.mode !== 'local' && g.acc?.[g.user]).filter(x => typeof x === 'number');
   const h = new Date().getHours(), hi = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const curName = cur ? (cur.mode === 'bot' ? 'vs ' + (BOTS[cur.bot]?.name || 'bot') : 'Two-player game') : '';
