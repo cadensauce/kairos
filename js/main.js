@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=25';
-import { engine, evaluate } from './engine.js?v=25';
-import { sound } from './sound.js?v=25';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=25';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=25';
-import { Link, newCode } from './net.js?v=25';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=25';
-import { WORDS, WORD_GROUPS } from './words.js?v=25';
-import { PUZZLES } from './puzzles.js?v=25';
-import { ENDGAMES } from './endgames.js?v=25';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=26';
+import { engine, evaluate } from './engine.js?v=26';
+import { sound } from './sound.js?v=26';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=26';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=26';
+import { Link, newCode } from './net.js?v=26';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=26';
+import { WORDS, WORD_GROUPS } from './words.js?v=26';
+import { PUZZLES } from './puzzles.js?v=26';
+import { ENDGAMES } from './endgames.js?v=26';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2326,10 +2326,10 @@ async function checkUpdate() {
 function showUpdateBar() {
   if ($('#upd')) return;
   const d = document.createElement('div'); d.id = 'upd'; d.className = 'updbar'; d.setAttribute('role', 'status');
-  d.innerHTML = `<span>A new version of Kairos is available.</span><button class="btn sm primary" id="updGo">Update</button><button class="ib" id="updX" aria-label="Later">${I('x')}</button>`;
+  d.innerHTML = `<span>A new version of Kairos is available.</span><button class="btn sm primary" id="updGo">${IS_MOBILE ? 'Update' : 'Refresh'}</button><button class="ib" id="updX" aria-label="Later">${I('x')}</button>`;
   document.body.append(d); sound.play('pop');
   d.querySelector('#updGo').onclick = () => {
-    if (view === 'game' && G?.mode === 'online' && !G.result) return toast('Finish your online game first, then update.');
+    if (view === 'game' && G?.mode === 'online' && !G.result) return toast(`Finish your online game first, then ${IS_MOBILE ? 'update' : 'refresh'}.`);
     if (view === 'game' && G && !G.result) saveCurrent();
     location.reload();
   };
