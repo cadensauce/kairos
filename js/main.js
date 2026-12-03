@@ -351,6 +351,46 @@ function showJoin(code) {
     catch { $('#jstat').textContent = "Couldn't connect. Check your connection and try again."; $('#join').disabled = false; }
   };
 }
+// Leaving an online game: closing the app resigns; if a player vanishes (app killed, phone off) they lose after a minute.
+const LEAVE_MS = 60000;
+function watchLeave() {
+  const g = G; if (!g || g.mode !== 'online' || g.result) return;
+  clearInterval(g.leaveIv); g.leftAt = Date.now();
+  g.leaveIv = setInterval(() => {
+    if (G !== g || g.result || !g.netDown) return clearInterval(g.leaveIv);
+    // Only the side that is still online can win this way; if we're the one offline, keep waiting.
+    if (!navigator.onLine || !link?.peer || link.peer.disconnected) g.leftAt = Date.now();
+    drawStrips();
+    if (Date.now() - g.leftAt >= LEAVE_MS) { clearInterval(g.leaveIv); finish(g.user === 'w' ? '1-0' : '0-1', 'Opponent left'); }
+  }, 1000);
+}
+addEventListener('pagehide', () => {
+  if (G?.mode !== 'online' || G.result) return;
+  try { link?.send({ t: 'resign', left: true }); } catch {}
+  finish(G.user === 'w' ? '0-1' : '1-0', 'Resigned', true);
+});
+// Safety net: no move for 30 minutes (stuck, idle, or a bug), the game ends and whoever is ahead on points (material) wins; even points is a draw.
+// Both devices see the same position, so they reach the same result.
+const IDLE_MS = 30 * 60000;
+setInterval(() => {
+  if (!G || G.mode !== 'online' || G.result || !G.sans) return;
+  const idle = Date.now() - (G.lastT || Date.now());
+  if (idle >= IDLE_MS - 5 * 60000 && !G.idleWarned && C.turn() === G.user) { G.idleWarned = true; toast('Move within 5 minutes, or the game ends and whoever is ahead on points wins.'); }
+  if (idle < IDLE_MS) return;
+  const m = material(C.fen());
+  finish(m.w > m.b ? '1-0' : m.b > m.w ? '0-1' : '1/2-1/2', 'Inactive');
+}, 15000);
+// Heartbeat: a tiny "still here" every 5 s. A killed app often never reports closing, so 15 s of silence counts as gone.
+// Only after the other side has sent a heartbeat (older versions don't), so mixed versions never end games by mistake.
+setInterval(() => {
+  if (!G || G.mode !== 'online' || G.result || !link) return;
+  if (link.connected) link.send({ t: 'ping' });
+  if (G.pings && !G.netDown && Date.now() - (G.lastHeard || Date.now()) > 15000) {
+    G.netDown = true; drawStrips(); if (view === 'game') drawControls();
+    toast('Your friend seems to have left. Waiting for them to come back…'); watchLeave();
+    if (!link.isHost) reconnect(G.id, 0);
+  }
+}, 5000);
 // A random id for this device, so the host can tell its player reconnecting apart from someone new (who watches).
 const myGid = () => { let g = store.get('gid', null); if (!g) { g = newCode() + newCode(); store.set('gid', g); } return g; };
 function netHandlers() {
@@ -387,7 +427,7 @@ function netHandlers() {
       if (view === 'watch') { const el = $('#wres'); if (el && !W?.m?.result) el.innerHTML = '<div class="why"><b>Connection closed</b><p>The players left or the game ended.</p></div>'; return; }
       if (G && G.mode === 'online') {
         G.netDown = true; drawStrips(); if (view === 'game') drawControls();
-        if (!G.result) toast('Connection lost. Trying to reconnect…');
+        if (!G.result) { toast('Connection lost. Waiting for your friend to come back…'); watchLeave(); }
         if (!link.isHost) reconnect(G.id, 0);
       }
     },
@@ -404,6 +444,12 @@ async function reconnect(id, n) {
 }
 function onNet(m) {
   if (!m || typeof m !== 'object') return;
+  if (G && G.mode === 'online') {
+    G.lastHeard = Date.now();
+    if (m.t === 'ping') G.pings = true;
+    if (G.netDown && link?.connected) { G.netDown = false; drawStrips(); if (view === 'game') drawControls(); if (!G.result) toast('Your friend is back'); }
+  }
+  if (m.t === 'ping') return;
   if (m.t === 'hello') { S.oppName = cleanName(m.name); if (G && G.mode === 'online') { G.oppName = S.oppName; drawStrips(); if (view === 'game') $('.title').textContent = 'vs ' + G.oppName; } return; }
   if (m.t === 'watch') { if (view === 'watch' || !W) showWatch(m); return; }
   if (m.t === 'start') {
@@ -416,7 +462,7 @@ function onNet(m) {
     case 'sync': {
       const c = new Chess(), fens = [c.fen()];
       try { for (const s of m.sans) { c.move(s); fens.push(c.fen()); } } catch { return; }
-      C = c; G.sans = [...m.sans]; G.fens = fens; G.clock = m.clock || G.clock; G.turnStart = Date.now(); G.netDown = false;
+      C = c; G.sans = [...m.sans]; G.fens = fens; G.clock = m.clock || G.clock; G.turnStart = Date.now(); G.lastT = Date.now(); G.netDown = false;
       syncBoard(false); toast('Back in sync'); return;
     }
     case 'move': {
@@ -425,7 +471,7 @@ function onNet(m) {
       if (m.clock) G.clock = m.clock;
       afterMove(mv, false); return;
     }
-    case 'resign': return finish(G.user === 'w' ? '1-0' : '0-1', 'Resigned');
+    case 'resign': return finish(G.user === 'w' ? '1-0' : '0-1', m.left ? 'Opponent left' : 'Resigned');
     case 'flag': return finish(m.color === 'w' ? '0-1' : '1-0', 'Time');
     case 'draw!': return finish('1/2-1/2', 'Draw agreed');
     case 'draw-no': return toast(`${G.oppName || 'Your friend'} said no to a draw`);
@@ -693,7 +739,7 @@ function stripHtml(color) {
   if (G.mode === 'bot' && !me) { const b = BOTS[G.bot]; name = b.name; av = avatar(b); sub = eloText(b); }
   else if (G.mode === 'local') { name = color === 'w' ? 'White' : 'Black'; av = `<span class="av plain">${pieceSvg('k', color, '')}</span>`; }
   else if (me) { name = S.name || 'You'; av = `<span class="av me">${esc(name[0].toUpperCase())}</span>`; }
-  else { name = G.oppName || 'Friend'; av = `<span class="av friend">${esc(name[0].toUpperCase())}</span>`; sub = G.netDown ? '<span class="warn">Disconnected</span>' : ''; }
+  else { name = G.oppName || 'Friend'; av = `<span class="av friend">${esc(name[0].toUpperCase())}</span>`; sub = G.netDown ? `<span class="warn">${G.result || !G.leftAt ? 'Disconnected' : `Left the game · you win in ${Math.max(0, Math.ceil((G.leftAt + LEAVE_MS - Date.now()) / 1000))}s unless they come back`}</span>` : ''; }
   const fen = G.viewPly != null ? G.fens[G.viewPly] : C.fen();
   const dots = G.mode === 'bot' && !me && thinking === G.id ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
   const retry = G.mode === 'bot' && !me && G.engineError ? '<button class="btn sm" id="retryEng">Try again</button>' : '';
@@ -809,7 +855,7 @@ function afterMove(mv, byUser, fenBefore) {
     G.turnStart = now;
   }
   G.sans.push(mv.san); G.fens.push(C.fen()); G.hintArrow = null;
-  { const now = Date.now(); (G.mt ||= []).push(now - (G.lastT || now)); G.lastT = now; }
+  { const now = Date.now(); (G.mt ||= []).push(now - (G.lastT || now)); G.lastT = now; G.idleWarned = false; }
   moveSound(mv, C); if (byUser) hideCoach();
   syncBoard(true);
   if (G.mode === 'online' && byUser) link?.send({ t: 'move', san: mv.san, clock: G.clock });
@@ -852,15 +898,29 @@ function resultSheet() {
   if (view !== 'game' || !G?.result) return;
   const o = outcome(G);
   const title = G.mode === 'local' ? (o === 'draw' ? 'Draw' : o === 'white' ? 'White wins!' : 'Black wins!') : o === 'win' ? 'You won!' : o === 'loss' ? 'You lost' : 'Draw';
-  const why = { Checkmate: 'by checkmate', Resigned: 'by resignation', Time: 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
-  const kc = G.mode === 'local' ? (o === 'black' ? 'b' : 'w') : o === 'loss' ? (G.user === 'w' ? 'b' : 'w') : G.user;
-  const b = G.mode === 'bot' ? BOTS[G.bot] : null;
-  const sh = openSheet(`<div class="result"><div class="crown">${pieceSvg(o === 'draw' ? 'p' : 'k', kc, '')}</div><h2>${title}</h2><p>${esc(why)} · ${Math.ceil(G.sans.length / 2)} moves</p>
-    ${b && G.bubble ? `<div class="say">${avatar(b)}<div class="bubble">${esc(G.bubble)}</div></div>` : ''}
-    <div class="stack"><button class="btn primary big" id="rv">${I('chart')} Review this game</button><button class="btn big" id="ag">${I('retry')} ${G.mode === 'online' ? 'Ask for a rematch' : 'Play again'}</button><button class="btn big" id="hm">Home</button></div></div>`);
+  const why = { 'Opponent left': 'your friend left the game', Inactive: 'no move for 30 minutes, so whoever was ahead on points wins', Checkmate: 'by checkmate', Resigned: 'by resignation', Time: 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
+  // Result card: the result, your Projected Elo and its change, a coach comment, how many strong moves you found, and what next.
+  const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal;
+  const eAfter = mine ? projectElo(games.slice(0, 15), true) : null, eBefore = mine ? projectElo(games.slice(1, 16), true) : null;
+  const delta = eAfter?.elo != null && eBefore?.elo != null ? eAfter.elo - eBefore.elo : null;
+  let streak = 0; for (const g of games) { if (g.mode === 'local') continue; if (outcome(g) === 'win') streak++; else break; }
+  const n = Math.ceil(G.sans.length / 2);
+  const say = G.mode === 'local' ? 'A good game is one you can learn from. The review shows the moments that mattered most.'
+    : o === 'win' ? (G.reason === 'Checkmate' ? 'Clean finish: checkmate is the surest way to win. The review shows the moments that decided it.' : 'Well played. The review shows which of your moves made the difference.')
+    : o === 'loss' ? (G.reason === 'Checkmate' ? 'This one ended in checkmate. The review shows where it turned, and what to watch for next time.' : 'Every loss teaches something. The review points out the few moves that mattered most.')
+    : 'A draw. The review shows where either side could have pushed for more.';
+  const gr = G.grades || {}, shown = ['great', 'best', 'excellent'].filter(k => gr[k]);
+  const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
+    <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
+    ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div><div><span class="opl">Win streak</span><b>${streak}</b></div></div>` : ''}
+    <div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
+    ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
+    <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
+    <div class="row2"><button class="btn" id="nw">New game</button><button class="btn" id="ag">${I('retry')} ${G.mode === 'online' ? 'Rematch' : 'Play again'}</button></div></div>`);
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); rematch(); };
-  sh.querySelector('#hm').onclick = () => { if (G.mode === 'online') closeLink(); showHome(); };
+  sh.querySelector('#nw').onclick = () => { if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
+  sh.querySelector('#rx').onclick = closeSheet;
 }
 function rematch() {
   if (G.mode === 'online') {
@@ -944,6 +1004,7 @@ async function coachCheck(mv, fenBefore) {
     const li = a => `<ul class="why">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>.</span>${li(whyGood(fenBefore, bm, evB, ply, 2))}` : '';
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
+    (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
     if (['blunder', 'mistake', 'miss', 'inaccuracy'].includes(cls)) {
       const big = cls === 'blunder' || (cls === 'miss' && loss >= 15);
       if (big) sound.play('warn');

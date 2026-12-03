@@ -750,3 +750,20 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
   .appbar b { font-size: 17px; letter-spacing: -.01em; }
   .updbar { top: calc(8px + var(--sat)); }
 }
+/* Result card at the end of a game */
+.rcard { position: relative; display: grid; gap: var(--s3); text-align: center; }
+.rcard h2 { font-size: 26px; letter-spacing: -.02em; margin: 0; }
+.rcard > .sub { margin-top: -6px; }
+.rclose { position: absolute; top: -10px; right: -10px; }
+.rstats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.rstats > div { display: grid; gap: 2px; justify-items: center; padding: var(--s3); border-radius: var(--r-in); background: var(--panel-2); border: 1px solid var(--line); }
+.rstats b { font-size: 26px; letter-spacing: -.02em; }
+.rstats small { font-size: var(--fs-xs); font-weight: 600; } .rstats small.up { color: var(--c-best); } .rstats small.down { color: var(--c-blunder); }
+.rsay { display: flex; align-items: center; gap: var(--s3); text-align: left; }
+.rsay .cav { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); }
+.rsay .cav svg { width: 26px; height: 26px; }
+.rbub { margin: 0; padding: var(--s3); border-radius: var(--r-in); background: var(--panel-2); border: 1px solid var(--line); font-size: var(--fs-sm); line-height: 1.45; }
+.rgrades { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s2); }
+.rgrades > div { display: grid; justify-items: center; gap: 2px; padding: var(--s2); border-radius: var(--r-in); background: var(--panel-2); border: 1px solid var(--line); }
+.rgrades b { font-size: 18px; } .rgrades small { color: var(--muted); font-size: var(--fs-xs); }
+.rcard .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
