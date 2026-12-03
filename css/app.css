@@ -513,6 +513,8 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .nv { min-width: 48px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+/* Pieces still slide on devices set to reduce motion: Theme -> Piece movement decides (Instant turns it off). */
+@media (prefers-reduced-motion: reduce) { .pw { transition-duration: var(--move-ms) !important; } .pw.drag { transition-duration: 0s !important; } }
 @media (min-width: 1000px) {
   .play.rvw { --bw: min(calc((100dvh - 250px) * var(--bscale)), calc(100vw - var(--side) - 500px)); }
   :fullscreen body.focus .play.rvw { --bw: min(calc((100dvh - 220px) * var(--bscale)), calc(100vw - 520px)); }
