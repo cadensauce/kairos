@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=8';
-import { engine, evaluate } from './engine.js?v=8';
-import { sound } from './sound.js?v=8';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=8';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=8';
-import { Link, newCode } from './net.js?v=8';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=8';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=9';
+import { engine, evaluate } from './engine.js?v=9';
+import { sound } from './sound.js?v=9';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=9';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=9';
+import { Link, newCode } from './net.js?v=9';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=9';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -136,7 +136,7 @@ const TABS = ["home", "bots", "learn", "progress", "theme"];
 function shell() {
   $('#side').innerHTML = `<button class="brand" data-nav="home" aria-label="Home"><span class="mark">${KN()}</span><b>Kairos</b></button>` +
     NAV.map(([k, l, ic]) => `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`).join('') +
-    `<div class="grow"></div><button class="nv" data-sound>${I('sound')}<span>Sound</span></button>${document.fullscreenEnabled ? `<button class="nv" data-fs>${I('expand')}<span>Full screen</span></button>` : ''}`;
+    `<div class="grow"></div><button class="nv" data-sound>${I('sound')}<span>Sound</span></button>`;
   $('#tabs').innerHTML = TABS.map(k => { const [, l, ic] = NAV.find(n => n[0] === k); return `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`; }).join('');
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
 }
@@ -905,9 +905,11 @@ function drawCline() {
     const fen = curFen(), ev = R.evc[fen], c = new Chess(fen), over = c.isGameOver();
     const sans = ex.line.slice(0, ex.cur).map(m => m.san), rest = ex.line.slice(ex.cur).map(m => m.san);
     const bm = ev?.best ? moveOf(fen, ev.best) : null, w0 = bm ? whyGood(fen, bm, ev, 30)[0] : '', why = w0.startsWith('It keeps your position solid') ? '' : w0;
-    el.innerHTML = `<div class="mcard"><div class="clh"><span class="tag t-explore">${ex.show ? 'Best line' : 'Your own moves'}</span><span class="sub">from ${plyNo(R.fens[0], ex.base)}</span></div>
-      <p class="line"><b>${sans.length ? esc(lineText(R.fens[ex.base], sans)) : 'Move any piece to try an idea.'}</b>${rest.length ? ` <span class="faint">${esc(rest.join(' '))}</span>` : ''}</p>
-      <p class="sub">${over ? (c.isCheckmate() ? 'Checkmate!' : 'Game over.') : ev ? `${evalWord(ev)}${bm ? ` · best now: <b>${esc(bm.san)}</b>${why ? ' (' + esc(why.replace(/\.$/, '').toLowerCase()) + ')' : ''}` : ''}` : 'Thinking…'}</p>
+    // Kept short on purpose: just the last move, the score, and the best move with its reason (no long move list).
+    void rest;
+    el.innerHTML = `<div class="mcard"><div class="clh"><span class="tag t-explore">${ex.show ? 'Best line' : 'Your own moves'}</span>${sans.length ? `<b>${esc(sans[sans.length - 1])}</b>` : ''}</div>
+      <p>${!sans.length ? 'Move any piece to try an idea.' : over ? (c.isCheckmate() ? 'Checkmate!' : 'Game over.') : ev ? esc(evalWord(ev)[0].toUpperCase() + evalWord(ev).slice(1)) + '.' : 'Thinking…'}</p>
+      ${bm && !over ? `<p>Best now: <b>${esc(bm.san)}</b>${why ? `. ${esc(why)}` : ''}</p>` : ''}
       <div class="cact"><button class="btn sm" id="exU" ${ex.cur ? '' : 'disabled'}>${I('undo')} Undo</button><button class="btn sm" id="exR" ${ex.cur < ex.line.length ? '' : 'disabled'}>${I('redo')} Redo</button><button class="btn sm" id="exX">${I('back')} Back to the game</button></div></div>`;
     $('#exU').onclick = () => rv('prev'); $('#exR').onclick = () => rv('next');
     $('#exX').onclick = () => { R.ply = ex.base; ex.playing = false; R.explore = null; drawPly(); };

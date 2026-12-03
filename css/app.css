@@ -631,3 +631,8 @@ a.btn { text-decoration: none; }
 @media (max-width: 380px) { .stats.s4 { grid-template-columns: repeat(2, 1fr); } }
 .elo-s { display: block; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sidenav { overflow-x: hidden; scrollbar-width: none; } .sidenav::-webkit-scrollbar { display: none; } .sidenav .nv { max-width: 100%; }
+/* Switches: clearly different on and off states */
+.sw { background: var(--panel-3); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.sw::after { background: var(--muted); }
+.switch-row input:checked + .sw { background: var(--good); box-shadow: none; }
+.switch-row input:checked + .sw::after { background: #101012; }
