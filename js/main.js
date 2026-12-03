@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=27';
-import { engine, evaluate } from './engine.js?v=27';
-import { sound } from './sound.js?v=27';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=27';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=27';
-import { Link, newCode } from './net.js?v=27';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=27';
-import { WORDS, WORD_GROUPS } from './words.js?v=27';
-import { PUZZLES } from './puzzles.js?v=27';
-import { ENDGAMES } from './endgames.js?v=27';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=28';
+import { engine, evaluate } from './engine.js?v=28';
+import { sound } from './sound.js?v=28';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=28';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=28';
+import { Link, newCode } from './net.js?v=28';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=28';
+import { WORDS, WORD_GROUPS } from './words.js?v=28';
+import { PUZZLES } from './puzzles.js?v=28';
+import { ENDGAMES } from './endgames.js?v=28';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2234,7 +2234,7 @@ function showTheme(tab = S.ttab || 'board') {
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
-    <div class="themewrap"><div class="tprev"><div id="board"></div></div>
+    <div class="themewrap"><div class="tprev"><div id="board"></div><p class="tiny tcap" id="tcap" aria-live="polite"></p></div>
       <div class="tside"><div class="ttabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tbody">${body}</div></div></div>`, { wide: true });
   board = new Board($('#board'), { movable: () => 'both', dests: sq => new Chess(board.fen).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: (f, t, p) => { const c = new Chess(board.fen); try { const m = c.move({ from: f, to: t, promotion: p }); board.set(c.fen(), { last: { from: f, to: t }, check: checkOf(c) }); moveSound(m, c); } catch { board.set(board.fen); } } });
   board.set('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3', { animate: false, last: { from: 'f1', to: 'c4' } });
@@ -2248,9 +2248,27 @@ function showTheme(tab = S.ttab || 'board') {
   $('#vol')?.addEventListener('input', e => upd('vol', +e.target.value));
   $('#test')?.addEventListener('click', () => { sound.play('move'); setTimeout(() => sound.play('capture'), 350); setTimeout(() => sound.play('check'), 700); });
   $('#size')?.addEventListener('input', e => upd('size', +e.target.value));
-  bindSeg('anim', v => { upd('anim', v); const c = new Chess(board.fen); const m = c.moves({ verbose: true })[0]; if (m) { c.move(m); board.set(c.fen(), { last: { from: m.from, to: m.to } }); } });
-  bindSeg('bsp', v => upd('botSpeed', v));
-  [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => upd(k, e.target.checked)));
+  // Each change shows itself on the preview board, which then stays that way.
+  const P0 = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+  let demoT = []; const cap = t => { const el = $('#tcap'); if (el) el.innerHTML = t; };
+  const reset = () => { demoT.forEach(clearTimeout); demoT = []; board.select(null); board.set(P0, { animate: false, last: { from: 'f1', to: 'c4' } }); };
+  const play = (fen, u) => { if (view !== 'theme') return fen; const c = new Chess(fen), m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4) }); board.set(c.fen(), { last: { from: m.from, to: m.to } }); moveSound(m, c); return c.fen(); };
+  const ANIM_N = { off: 'Instant', fast: 'Fast', normal: 'Normal', slow: 'Slow', vslow: 'Very slow' }, BSP_N = { fast: 'Quick', normal: 'Normal', slow: 'Relaxed' };
+  bindSeg('anim', v => { upd('anim', v); reset(); demoT.push(setTimeout(() => { play(P0, 'f8c5'); cap(`Piece movement: <b>${ANIM_N[v]}</b>. That's how fast pieces move.`); }, 250)); });
+  bindSeg('bsp', v => {
+    upd('botSpeed', v); reset();
+    const [w0, w1] = BOTWAIT[v] || BOTWAIT.normal, wait = Math.round(w0 + w1 / 2);
+    demoT.push(setTimeout(() => { const f = play(P0, 'g8f6'); cap(`You played Nf6. The bot is thinking…`); demoT.push(setTimeout(() => { play(f, 'd2d3'); cap(`Bot reply speed: <b>${BSP_N[v]}</b>. The bot answered after about ${(wait / 1000).toFixed(1)}s.`); }, wait)); }, 250));
+  });
+  const SW_N = {
+    coords: on => `Coordinates are <b>${on ? 'on' : 'off'}</b>.`,
+    dots: on => { reset(); board.select('f8'); return on ? 'Legal moves are <b>shown</b>: the bishop can go to the dotted squares.' : 'Legal moves are <b>hidden</b>: no dots when you pick up a piece.'; },
+    last: on => `Last move highlight is <b>${on ? 'on' : 'off'}</b>${on ? ': the squares of the last move are coloured' : ''}.`,
+    autoQueen: on => on ? 'A pawn that reaches the end <b>becomes a queen</b> right away.' : 'A pawn that reaches the end <b>lets you pick</b> what it becomes.',
+    coach: on => `The coach is <b>${on ? 'on' : 'off'}</b> in bot games.`,
+    explain: on => `Bot move explanations are <b>${on ? 'on' : 'off'}</b>.`,
+  };
+  [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => { upd(k, e.target.checked); cap(SW_N[k](e.target.checked)); }));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
   $('#getApp2')?.addEventListener('click', appSheet);
