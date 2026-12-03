@@ -712,3 +712,25 @@ a.btn { text-decoration: none; }
 .wopts .btn.bad { border-color: var(--c-blunder, #e06c6c); }
 .wopts .btn:disabled { opacity: 1; cursor: default; }
 .ihalf { width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center; font-size: 19px; font-weight: 700; line-height: 1; }
+/* Tappable chess words: a quiet dotted underline, same colour as the text */
+.wlink { all: unset; cursor: pointer; text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.wlink:hover, .wlink:focus-visible { text-decoration-style: solid; text-decoration-color: currentColor; }
+/* Puzzles */
+.pzhub { display: grid; gap: var(--s3); max-width: 640px; }
+.pzstat { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
+.pzstat > div { display: grid; gap: 2px; }
+.pzstat b { font-size: 24px; letter-spacing: -.01em; }
+.pzline { color: var(--text); font-weight: 600; margin: 6px 0; word-spacing: 2px; }
+.pzideas { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.pzideas .wlink, .pzideas b { color: var(--text); font-weight: 600; }
+.why p + p { margin-top: 6px; }
+/* Endgame goal in the game side panel */
+.goalcard { border: 1px solid var(--line); border-radius: var(--r-in); background: var(--panel); padding: var(--s3); }
+.goalcard summary { cursor: pointer; display: flex; justify-content: space-between; gap: var(--s2); list-style: none; }
+.goalcard summary::-webkit-details-marker { display: none; }
+.goalcard[open] summary .sub::after { content: " ▴"; } .goalcard summary .sub::after { content: " ▾"; }
+.goalcard .steps { margin: var(--s3) 0 0; }
+.goalcard summary .sub { white-space: nowrap; flex: none; }
+.friendrow { margin-bottom: var(--s4); width: 100%; }
+.pgsub { margin: 0 0 var(--s4); }
+.tlink { all: unset; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; } .tlink:hover { color: var(--text); }
