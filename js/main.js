@@ -262,8 +262,9 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
+  $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
 }
 
 // ---------- Bot picker ----------
@@ -455,16 +456,29 @@ function rematchOnline() {
   G.watchers = watchers; drawWatchers();
 }
 
+// Games you watched live are saved here (not counted in your stats), so you can replay them later.
+function saveWatched(m) {
+  if (!m.id || !(m.sans || []).length) return;
+  const list = store.get('watched', []), i = list.findIndex(x => x.id === m.id);
+  const rec = { id: m.id, white: m.white, black: m.black, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, date: Date.now() };
+  if (i >= 0) list[i] = rec; else { list.unshift(rec); if (!W?.savedToast) toast('Game saved to Games › Watched, so you can replay it.'); }
+  if (W) W.savedToast = true;
+  store.set('watched', list.slice(0, 50));
+}
+function watchedList() {
+  const list = store.get('watched', []); if (!list.length) return '';
+  return `<div class="h">Watched</div><div class="list">${list.map(g => `<button class="row" data-wg="${g.id}"><span class="res draw">${I('eye')}</span><span class="grow"><b>${esc(g.white)} vs ${esc(g.black)}</b><small>${g.result === '1/2-1/2' ? 'Draw' : esc(g.result === '1-0' ? g.white : g.black) + ' won'} · ${(n => n + (n === 1 ? ' move' : ' moves'))(Math.ceil(g.sans.length / 2))} · ${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span><span class="sub">Replay</span>${I('next')}</button>`).join('')}</div>`;
+}
 // ---------- Replay a past game: real move timing, speed, step, try your own moves, and possible reasons for each move ----------
 let RP = null;
 const SPEEDS = [['0.5', '0.5x'], ['1', '1x'], ['2', '2x']];
 const secs = ms => ms >= 60000 ? `${Math.floor(ms / 60000)}m ${Math.round(ms % 60000 / 1000)}s` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
-function showReplay(id) {
-  const g = store.get('games', []).find(x => x.id === id); if (!g) return toast('That game is no longer saved.');
+function showReplay(id, watched = false) {
+  const g = store.get(watched ? 'watched' : 'games', []).find(x => x.id === id); if (!g) return toast('That game is no longer saved.');
   const c = new Chess(g.start || undefined), fens = [c.fen()], moves = [];
   for (const s of g.sans) { try { moves.push(c.move(s)); fens.push(c.fen()); } catch { break; } }
   const me = S.name || 'You', opp = oppNameOf(g);
-  const names = g.mode === 'local' ? { w: 'White', b: 'Black' } : { [g.user]: me, [g.user === 'w' ? 'b' : 'w']: opp };
+  const names = watched ? { w: g.white || 'White', b: g.black || 'Black' } : g.mode === 'local' ? { w: 'White', b: 'Black' } : { [g.user]: me, [g.user === 'w' ? 'b' : 'w']: opp };
   RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length };
   screen('replay', `${topbar('Replay', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
@@ -489,7 +503,7 @@ function showReplay(id) {
       RP.ex.n++; moveSound(mv, RP.ex.c); rpDraw(true);
     },
   });
-  board.setFlip(g.mode !== 'local' && g.user === 'b');
+  board.setFlip(!watched && g.mode !== 'local' && g.user === 'b');
   $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
   $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
   bindSeg('rpsp', v => { RP.speed = +v; S.rpSpeed = v; save(); if (RP.playing) rpSchedule(); });
@@ -562,13 +576,14 @@ async function rpInfo() {
 let W = null;
 function watchMsg() {
   if (!G || G.mode !== 'online' || G.code !== link?.code) return null;
-  const me = S.name || 'Host', opp = G.oppName || 'Friend';
-  return { t: 'watch', sans: G.sans, start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null };
+  const me = S.name || (G.user === 'w' ? 'White' : 'Black'), opp = G.oppName && G.oppName !== 'Friend' ? G.oppName : (G.user === 'w' ? 'Black' : 'White');
+  return { t: 'watch', id: G.id, sans: G.sans, mt: G.mt || [], start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null };
 }
 function pushWatch() { if (link?.isHost && link.watchers.size) { const m = watchMsg(); if (m) link.broadcast(m); } }
 function drawWatchers() { const el = $('#wcount'); if (el && G) el.textContent = G.watchers ? ` · ${G.watchers} watching` : ''; }
 function showWatch(m) {
   const first = view !== 'watch';
+  if (m.result) saveWatched(m);
   W = { ...(first ? {} : W), m };
   if (first) {
     history.replaceState(null, '', location.pathname);
