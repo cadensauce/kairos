@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=23';
-import { engine, evaluate } from './engine.js?v=23';
-import { sound } from './sound.js?v=23';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=23';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=23';
-import { Link, newCode } from './net.js?v=23';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=23';
-import { WORDS, WORD_GROUPS } from './words.js?v=23';
-import { PUZZLES } from './puzzles.js?v=23';
-import { ENDGAMES } from './endgames.js?v=23';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=24';
+import { engine, evaluate } from './engine.js?v=24';
+import { sound } from './sound.js?v=24';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=24';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=24';
+import { Link, newCode } from './net.js?v=24';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=24';
+import { WORDS, WORD_GROUPS } from './words.js?v=24';
+import { PUZZLES } from './puzzles.js?v=24';
+import { ENDGAMES } from './endgames.js?v=24';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -797,8 +797,8 @@ function viewPly(p) {
 function drawControls() {
   const el = $('#ctl'); if (!el) return;
   if (G.result) {
-    el.innerHTML = `<button class="btn primary" id="rev">${I('chart')} Review game</button><button class="btn" id="again">${I('retry')} ${G.mode === 'online' ? (G.rematch === 'asked' ? 'Rematch asked…' : 'Rematch') : 'Play again'}</button>`;
-    $('#rev').onclick = () => openReview(G.id); $('#again').onclick = rematch; return;
+    el.innerHTML = `<button class="btn primary" id="rev">${I('chart')} Review</button><button class="btn" id="rpl">${I('play')} Replay</button><button class="btn" id="again">${I('retry')} ${G.mode === 'online' ? (G.rematch === 'asked' ? 'Rematch asked…' : 'Rematch') : 'Play again'}</button>`;
+    $('#rev').onclick = () => openReview(G.id); $('#rpl').onclick = () => showReplay(G.id); $('#again').onclick = rematch; return;
   }
   const busy = thinking === G.id || G.hold;
   if (G.mode === 'bot') {
@@ -916,7 +916,8 @@ function resultSheet() {
     <div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
-    <div class="row2"><button class="btn" id="nw">New game</button><button class="btn" id="ag">${I('retry')} ${G.mode === 'online' ? 'Rematch' : 'Play again'}</button></div></div>`);
+    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">New game</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : 'Play again'}</button></div></div>`);
+  sh.querySelector('#rp').onclick = () => showReplay(G.id);
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); rematch(); };
   sh.querySelector('#nw').onclick = () => { if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };

@@ -767,3 +767,5 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .rgrades > div { display: grid; justify-items: center; gap: 2px; padding: var(--s2); border-radius: var(--r-in); background: var(--panel-2); border: 1px solid var(--line); }
 .rgrades b { font-size: 18px; } .rgrades small { color: var(--muted); font-size: var(--fs-xs); }
 .rcard .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.rcard .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+.rcard .row3 .btn { padding: 0 6px; font-size: var(--fs-sm); min-width: 0; }
