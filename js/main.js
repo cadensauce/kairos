@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=26';
-import { engine, evaluate } from './engine.js?v=26';
-import { sound } from './sound.js?v=26';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=26';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=26';
-import { Link, newCode } from './net.js?v=26';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=26';
-import { WORDS, WORD_GROUPS } from './words.js?v=26';
-import { PUZZLES } from './puzzles.js?v=26';
-import { ENDGAMES } from './endgames.js?v=26';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=27';
+import { engine, evaluate } from './engine.js?v=27';
+import { sound } from './sound.js?v=27';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=27';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=27';
+import { Link, newCode } from './net.js?v=27';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=27';
+import { WORDS, WORD_GROUPS } from './words.js?v=27';
+import { PUZZLES } from './puzzles.js?v=27';
+import { ENDGAMES } from './endgames.js?v=27';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -711,7 +711,7 @@ function showGame() {
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
-        ${G.goal ? goalCard() : ''}<div id="coachBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
+        ${G.goal ? goalCard() : ''}<div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
@@ -992,14 +992,14 @@ function prepCoach() {
 function situationTip() {
   if (!G?.coach || G.result || C.turn() !== G.user || $('#coachBox .coach.warn')) return;
   const me = G.user, them = me === 'w' ? 'b' : 'w', bot = BOTS[G.bot].name, once = (k, f) => { if (G.tipped[k]) return false; G.tipped[k] = 1; f(); return true; };
-  if (!C.inCheck()) { const t = mateThreat(C.fen(), them); if (t) { showCoach({ tone: 'warn', title: 'Danger: mate threat', text: `${bot} threatens checkmate with ${t.san}. Find a move that stops it.`, auto: 9000 }); return; } }
+  if (!C.inCheck()) { const t = mateThreat(C.fen(), them); if (t) { showCoach({ box: "tipBox", tone: 'warn', title: 'Danger: mate threat', text: `${bot} threatens checkmate with ${t.san}. Find a move that stops it.`, auto: 9000 }); return; } }
   const hg = hanging(C, me)[0];
-  if (hg) { const k = 'h' + hg.square + G.sans.length; if (once(k, () => showCoach({ tone: 'info', title: 'Your piece is under attack', text: `Your ${NAME[hg.type]} on ${hg.square} can be taken. Move it, defend it, or trade it. <button class="linkbtn" data-sit="attacked">What to do</button>`, auto: 8000 }))) return; }
+  if (hg) { const k = 'h' + hg.square + G.sans.length; if (once(k, () => showCoach({ box: "tipBox", tone: 'info', title: 'Your piece is under attack', text: `Your ${NAME[hg.type]} on ${hg.square} can be taken. Move it, defend it, or trade it. <button class="linkbtn" data-sit="attacked">What to do</button>`, auto: 8000 }))) return; }
   const m = material(C.fen()), d = me === 'w' ? m.w - m.b : m.b - m.w;
-  if (d >= 3 && once('ahead', () => showCoach({ tone: 'good', title: `You're ahead by ${d}`, text: 'Trade pieces (not pawns) to make your extra material count. <button class="linkbtn" data-sit="ahead">More tips</button>', auto: 8000 }))) return;
-  if (d <= -3 && once('behind', () => showCoach({ tone: 'info', title: `You're behind by ${-d}`, text: 'Avoid trades, keep pieces active and look for threats. <button class="linkbtn" data-sit="behind">More tips</button>', auto: 8000 }))) return;
+  if (d >= 3 && once('ahead', () => showCoach({ box: "tipBox", tone: 'good', title: `You're ahead by ${d}`, text: 'Trade pieces (not pawns) to make your extra material count. <button class="linkbtn" data-sit="ahead">More tips</button>', auto: 8000 }))) return;
+  if (d <= -3 && once('behind', () => showCoach({ box: "tipBox", tone: 'info', title: `You're behind by ${-d}`, text: 'Avoid trades, keep pieces active and look for threats. <button class="linkbtn" data-sit="behind">More tips</button>', auto: 8000 }))) return;
   const npm = (C.fen().split(' ')[0].match(/[nbrqNBRQ]/g) || []).reduce((s, ch) => s + VAL[ch.toLowerCase()], 0);
-  if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
+  if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ box: "tipBox", tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
 }
 async function coachCheck(mv, fenBefore) {
   const id = G.id, fenAfter = C.fen();
@@ -1021,21 +1021,21 @@ async function coachCheck(mv, fenBefore) {
     if (['blunder', 'mistake', 'miss', 'inaccuracy'].includes(cls)) {
       const big = cls === 'blunder' || (cls === 'miss' && loss >= 15);
       if (big) sound.play('warn');
-      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${better}${big ? '<span class="better sub">You can replay this position in the review after the game.</span>' : ''}`, auto: big ? 14000 : 11000 });
+      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${better}${big ? '<span class="better sub">You can replay this position in the review after the game.</span>' : ''}` });
     } else {
-      showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${isBest ? 'The engine\'s first choice. ' : ''}Why it works:${li(whyGood(fenBefore, mv, isBest ? evB : { cp: evA.cp, mate: evA.mate }, ply, 2))}${better}`, auto: 9000 });
+      showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${isBest ? 'The engine\'s first choice. ' : ''}Why it works:${li(whyGood(fenBefore, mv, isBest ? evB : { cp: evA.cp, mate: evA.mate }, ply, 2))}${better}` });
     }
   }
   drawStrips(); drawControls(); maybeBot();
 }
-function showCoach({ tone, title, text, actions = [], auto }) {
-  const el = $('#coachBox'); if (!el) return;
+function showCoach({ tone, title, text, actions = [], auto, box = 'coachBox' }) {
+  const el = $('#' + box); if (!el) return;
   el.innerHTML = `<div class="coach ${tone}"><span class="cav">${KN()}</span><div class="grow"><b>${title}</b><p>${text}</p>${actions.length ? `<div class="cact">${actions.map((a, i) => `<button class="btn sm ${a.primary ? 'primary' : ''}" data-a="${i}">${a.label}</button>`).join('')}</div>` : ''}</div></div>`;
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => actions[+b.dataset.a].fn());
   el.querySelectorAll('[data-sit]').forEach(b => b.onclick = () => { const s = SITUATIONS.find(x => x.id === b.dataset.sit); if (s) sitSheet(s); });
   clearTimeout(el._t); if (auto) el._t = setTimeout(() => { if (el.isConnected) el.innerHTML = ''; }, auto);
 }
-function hideCoach() { const el = $('#coachBox'); if (el) { clearTimeout(el._t); el.innerHTML = ''; } }
+function hideCoach() { for (const id of ['coachBox', 'tipBox']) { const el = $('#' + id); if (el) { clearTimeout(el._t); el.innerHTML = ''; } } }
 async function hint() {
   if (!G || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id || G.hold) return;
   const id = G.id, fen = C.fen(); $('#hint').disabled = true;
@@ -1044,7 +1044,7 @@ async function hint() {
   const m = moveOf(fen, ev.best); if (!m) return;
   G.hints++; G.hintArrow = { from: m.from, to: m.to, color: 'hint' }; board?.setArrows([G.hintArrow]);
   const why = whyGood(fen, m, ev, G.sans.length, 3);
-  showCoach({ tone: 'info', title: `Hint: ${m.san}`, text: `Move your ${NAME[m.piece]} from ${m.from} to ${m.to}. Why:<ul class="why">${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`, auto: 15000 });
+  showCoach({ tone: 'info', title: `Hint: ${m.san}`, text: `Move your ${NAME[m.piece]} from ${m.from} to ${m.to}. Why:<ul class="why">${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` });
   drawControls();
 }
 // Why the bot played its move (no engine needed: read from the position).
@@ -1807,7 +1807,7 @@ const WORD_RX = [
   ['perpetual(?: check)?', 'perpetual'], ['fortress', 'fortress'], ['castl(?:e|es|ed|ing)', 'castle'], ['promot(?:e|es|ed|ing|ion)', 'promotion'], ['gambit', 'gambit'], ['time trouble', 'timetrouble'],
 ];
 const WRX = new RegExp('\\b(?:' + WORD_RX.map(([s]) => `(${s})`).join('|') + ')\\b', 'gi');
-const WORDY = '#coachBox, #whyBox, #cline, #dans, #pzmsg, #lnote, .goalcard, .lside .steps, .pexp';
+const WORDY = '#coachBox, #tipBox, #whyBox, #cline, #dans, #pzmsg, #lnote, .goalcard, .lside .steps, .pexp';
 function wordify(root) {
   const used = new Set([...root.querySelectorAll('.wlink')].map(b => b.dataset.word));
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement?.closest('button, a, input, summary, .tag, .chip, .pzline, h1, h2, h3') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
