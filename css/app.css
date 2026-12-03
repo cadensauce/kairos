@@ -710,3 +710,4 @@ a.btn { text-decoration: none; }
 .wopts .btn.good { background: var(--panel-3); border-color: var(--c-best); }
 .wopts .btn.bad { border-color: var(--c-blunder, #e06c6c); }
 .wopts .btn:disabled { opacity: 1; cursor: default; }
+.ihalf { width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center; font-size: 19px; font-weight: 700; line-height: 1; }

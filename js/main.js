@@ -1,12 +1,12 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=19';
-import { engine, evaluate } from './engine.js?v=19';
-import { sound } from './sound.js?v=19';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=19';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=19';
-import { Link, newCode } from './net.js?v=19';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=19';
-import { WORDS, WORD_GROUPS } from './words.js?v=19';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=20';
+import { engine, evaluate } from './engine.js?v=20';
+import { sound } from './sound.js?v=20';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=20';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=20';
+import { Link, newCode } from './net.js?v=20';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=20';
+import { WORDS, WORD_GROUPS } from './words.js?v=20';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -550,10 +550,10 @@ function drawControls() {
     el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
     $("#hint")?.addEventListener("click", hint);
   } else if (G.mode === 'local') {
-    el.innerHTML = `<button class="btn" id="draw">${I('half')} Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
+    el.innerHTML = `<button class="btn" id="draw"><span class="ihalf" aria-hidden="true">½</span> Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
     $('#draw').onclick = () => confirmSheet('Call it a draw?', 'Both players agree to a draw.', 'Draw', () => finish('1/2-1/2', 'Draw agreed'));
   } else {
-    el.innerHTML = `<button class="btn" id="draw" ${G.netDown ? 'disabled' : ''}>${I('half')} Offer draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
+    el.innerHTML = `<button class="btn" id="draw" ${G.netDown ? 'disabled' : ''}><span class="ihalf" aria-hidden="true">½</span> Offer draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
     $('#draw').onclick = () => { link?.send({ t: 'draw?' }); toast('Draw offered'); };
   }
   $('#resign').onclick = () => {
