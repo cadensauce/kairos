@@ -252,7 +252,8 @@ export function sideAcc(det) {
 // A rough game rating from accuracy (shown as an estimate only).
 export function ratingFromAcc(a) {
   if (a == null) return null;
-  const P = [[0, 100], [40, 400], [55, 700], [65, 1000], [75, 1350], [82, 1650], [88, 1950], [92, 2250], [95, 2500], [97, 2700], [99, 2900], [100, 3000]];
+  // Conservative: easy games against weak opponents give high accuracy, so accuracy alone must not inflate the number.
+  const P = [[0, 200], [50, 350], [60, 500], [70, 750], [78, 1000], [84, 1300], [88, 1600], [92, 1900], [95, 2200], [97, 2500], [99, 2800], [100, 2900]];
   for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; return Math.round((y0 + (a - x0) / (x1 - x0) * (y1 - y0)) / 50) * 50; }
   return 3000;
 }

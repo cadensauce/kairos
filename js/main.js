@@ -1,11 +1,11 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=12';
-import { engine, evaluate } from './engine.js?v=12';
-import { sound } from './sound.js?v=12';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=12';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=12';
-import { Link, newCode } from './net.js?v=12';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=12';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=13';
+import { engine, evaluate } from './engine.js?v=13';
+import { sound } from './sound.js?v=13';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=13';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=13';
+import { Link, newCode } from './net.js?v=13';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=13';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -218,7 +218,7 @@ function showHome() {
       <div class="homeside">
         ${cur ? `<button class="card cont" id="cont"><span class="av me">${KN()}</span><span class="grow"><b>Continue your game</b><small>${curName} · move ${Math.floor(cur.sans.length / 2) + 1}</small></span><span class="btn primary sm">Resume</span></button>` : ''}
         ${games.length ? `<div class="stats"><div><b>${games.length}</b><span>Games</span></div><div><b>${wins}</b><span>Wins</span></div><div><b>${accs.length ? Math.round(Math.max(...accs)) + '%' : '–'}</b><span>Best accuracy</span></div></div>` : ''}
-        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${projectElo(games.slice(0, 15)) ?? "–"}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
+        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${(e => e.elo == null ? "–" : e.elo + (e.n < ELO_STEADY ? "?" : ""))(projectElo(games.slice(0, 15), true))}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
         <div class="card"><div class="ch">Quick practice</div><div class="qgrid">${Object.entries(DRILLS).slice(0, 4).map(([k, d]) => `<button class="qd" data-drill="${k}"><span>${d.icon}</span><b>${d.title}</b><small>${dr[k]?.best ? 'Best streak ' + dr[k].best : d.short}</small></button>`).join('')}</div></div>
       </div>
       <div class="tiles">
@@ -810,7 +810,9 @@ function drawSummary() {
     <div class="card report">
       <div class="rp-row rp-head"><span></span><span>${na}</span><span>${nb}</span></div>
       <div class="rp-row"><span class="rp-l">Accuracy</span><span>${ring(acc[a])}</span><span>${ring(acc[b], 'them')}</span></div>
+      <p class="rp-help">Accuracy is how close the moves were to the best ones. 100 is perfect.</p>
       ${KINDS.map(k => `<div class="rp-row t-${k}${cnt(a, k) + cnt(b, k) ? '' : ' zero'}"><span class="rp-l"><i class="gi">${SYM[k]}</i>${LABEL[k]}</span><span class="n">${cnt(a, k)}</span><span class="n">${cnt(b, k)}</span></div>`).join('')}
+      <details class="rp-key"><summary>What do these mean?</summary>${KINDS.map(k => `<p><b class="t-${k}">${LABEL[k]}:</b> ${GRADE_HELP[k]}</p>`).join('')}</details>
       <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? ratingFromAcc(acc[a]) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? ratingFromAcc(acc[b]) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
@@ -835,6 +837,26 @@ function evalText(e) {
   if (e.mate === 0) return e.cp > 0 ? '1-0' : '0-1';
   if (e.mate != null) return 'M' + Math.abs(e.mate);
   const v = Math.abs(e.cp / 100); return v >= 10 ? Math.round(v) : v.toFixed(1);
+}
+// What each grade means, in plain words (shown under the grade and in the report's key).
+const GRADE_HELP = {
+  great: 'The only good move in a tricky spot.', best: 'The strongest move in the position.', excellent: 'Almost as good as the best move.',
+  good: 'A fine move. There was something a little better.', inaccuracy: 'A small slip that gives away a little.',
+  mistake: 'A clear error that gives away a lot.', miss: 'You missed a chance to win something.', blunder: 'A big error, often losing a piece or the game.',
+  forced: 'The only legal move.',
+};
+// Who is ahead, in words a beginner can read. Numbers are pawns: +1 is about a pawn ahead.
+function standing(e) {
+  if (!e) return '';
+  if (e.mate === 0) return 'checkmate';
+  if (e.mate != null) return `${e.mate > 0 ? 'White' : 'Black'} can force checkmate`;
+  const v = e.cp / 100, a = Math.abs(v), side = v > 0 ? 'White' : 'Black';
+  if (a < .3) return 'the game is about equal';
+  return `${side} is ${a < 1 ? 'a little better' : a < 2.5 ? 'better' : a < 5 ? 'clearly winning' : 'winning easily'} (${v > 0 ? '+' : '−'}${a >= 10 ? Math.round(a) : a.toFixed(1)})`;
+}
+function evalPlain(b, a) {
+  const sb = standing(b), sa = standing(a);
+  return sb === sa ? `Before and after this move ${sa}.` : `Before: ${sb}. After: ${sa}.`;
 }
 function evalWord(e) {
   if (!e) return '';
@@ -922,15 +944,17 @@ function drawCline() {
   const weak = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(d.cls);
   const who = my ? (g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
   const list = a => `<ul>${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const idea = d.idea || d.goodWhy;
-  let body = `<div class="why"><b>${who === 'You' ? 'Why you played' : `Why ${who} played`} ${esc(m.san)}</b>${list(idea)}</div>`;
-  if (weak) body += `<div class="why bad"><b>The problem</b><p>${esc(d.bad)}</p>${d.replyLine.length ? `<p class="line">Likely next: ${esc(lineText(R.fens[i + 1], d.replyLine))}</p>` : ''}</div>`;
+  const idea = (d.idea || d.goodWhy || []).slice(0, 2);
+  // Written for beginners: plain headings, the score in words, one idea per line.
+  let body = `<div class="why"><b>What ${who === 'You' ? 'your' : `${who}'s`} move does</b>${list(idea)}</div>`;
+  if (weak) body += `<div class="why bad"><b>Why it's a ${LABEL[d.cls].toLowerCase()}</b><p>${esc(d.bad)}</p>${d.replyLine.length ? `<p class="line">What could happen next: ${esc(lineText(R.fens[i + 1], d.replyLine))}</p>` : ''}</div>`;
   if (!d.isBest && d.bestSan && d.cls !== 'forced') {
-    body += `<div class="why good"><b>${weak ? 'Better' : 'Engine\'s first choice'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why this is better:' : `Just as good or slightly better. Why:`}</p>${list(d.goodWhy)}${d.bestLine.length > 1 ? `<p class="line">Best line: ${esc(lineText(R.fens[i], d.bestLine))}</p>` : ''}
-      <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show me</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
+    body += `<div class="why good"><b>${weak ? 'A better move' : 'Even better'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why it\'s better:' : 'Your move was fine. This one was a little stronger, because:'}</p>${list(d.goodWhy.slice(0, 2))}
+      <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show it on the board</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
   }
   el.innerHTML = `<div class="mcard t-${d.cls}"><div class="clh"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${no}</b><span class="sub">${who}</span></div>
-    <p class="evch">${esc(evalWord(ev0))} → <b>${esc(evalWord(ev1))}</b></p>${body}</div>`;
+    <p class="gradeline">${esc(GRADE_HELP[d.cls] || '')}</p>
+    <p class="evch">${esc(evalPlain(ev0, ev1))}</p>${body}</div>`;
   $('#tryIt')?.addEventListener('click', () => startRetry(i));
   $('#showMe')?.addEventListener('click', () => showLine(i));
 }
@@ -1042,17 +1066,25 @@ function ensureSummaries(games) {
   if (changed) store.set('games', games);
 }
 // Projected Elo from recent games: results against bots of known strength, blended with how accurately you played.
-function projectElo(list) {
-  const rated = list.filter(g => g.mode !== 'local'), bot = rated.filter(g => g.mode === 'bot' && BOTS[g.bot]);
-  let perf = null;
-  if (bot.length >= 3) {
-    let opp = 0, s = 0;
-    for (const g of bot) { opp += BOTS[g.bot].elo || 3200; const o = outcome(g); s += o === 'win' ? 1 : o === 'draw' ? 0 : -1; }
-    perf = opp / bot.length + 400 * s / bot.length;
+// Each game gives a guess: against a bot mostly its rating ±400 for a win/loss, plus a little from accuracy
+// (accuracy alone is easy to inflate against weak opponents). Everyone starts near 800 (worth 4 games, fading out
+// over the first 10), so a few games can't jump the number far. Below 5 rated games the number is marked provisional.
+const ELO_START = 800, ELO_START_WEIGHT = 4, ELO_STEADY = 5;
+function gameElo(g) {
+  const accE = g.sum && g.sum.n >= 10 ? ratingFromAcc(g.sum.acc) : null;
+  if (g.mode === 'bot' && BOTS[g.bot]) {
+    const o = outcome(g), perf = (BOTS[g.bot].elo || 3200) + (o === 'win' ? 400 : o === 'loss' ? -400 : 0);
+    return accE != null ? .8 * perf + .2 * accE : perf;
   }
-  const ar = rated.map(g => g.sum?.rating).filter(x => x != null), accR = ar.length ? ar.reduce((a, b) => a + b, 0) / ar.length : null;
-  const v = perf != null && accR != null ? .6 * perf + .4 * accR : perf ?? accR;
-  return v == null ? null : Math.round(clamp(v, 100, 3200) / 25) * 25;
+  return accE;
+}
+function projectElo(list, withInfo) {
+  const vals = list.filter(g => g.mode !== 'local').map(gameElo).filter(v => v != null);
+  if (!vals.length) return withInfo ? { elo: null, n: 0 } : null;
+  const w = Math.max(0, ELO_START_WEIGHT - vals.length * .4);
+  const v = (ELO_START * w + vals.reduce((a, b) => a + b, 0)) / (w + vals.length);
+  const elo = Math.round(clamp(v, 100, 3200) / 25) * 25;
+  return withInfo ? { elo, n: vals.length } : elo;
 }
 function eloTrend(games) {
   const chron = [...games].reverse(), pts = [];
@@ -1100,8 +1132,8 @@ function weakAreas(list) {
     if (v.length >= 2) { const a = avg(v); out.push({ k: p, score: (overall - a) + (a < 70 ? (70 - a) / 2 : 0), stat: `${LABEL_PH[p]} accuracy ${Math.round(a)}% (overall ${Math.round(overall)}%)` }); }
   }
   for (const k of ['hang', 'missedWin', 'missedMate', 'missedFork', 'allowedMate']) {
-    const n = ss.reduce((x, s) => x + (s.kinds?.[k] || 0), 0); if (!n) continue;
-    out.push({ k, score: n / ss.length * 12 * (k === 'missedMate' || k === 'allowedMate' ? 1.5 : 1), stat: `${n} time${n > 1 ? 's' : ''} in your last ${ss.length} checked game${ss.length > 1 ? 's' : ''}` });
+    const n = ss.reduce((x, s) => x + Math.min(2, s.kinds?.[k] || 0), 0), games = ss.filter(s => s.kinds?.[k]).length; if (!n) continue;
+    out.push({ k, score: n / ss.length * 12 * (k === 'missedMate' || k === 'allowedMate' ? 1.5 : 1), stat: `In ${games} of your last ${ss.length} checked game${ss.length > 1 ? 's' : ''}` });
   }
   return out.filter(a => a.score > 2).sort((a, b) => b.score - a.score).slice(0, 3);
 }
@@ -1124,7 +1156,7 @@ function showProgress() {
     screen('progress', `${pageHead('Progress')}<div class="card center narrow"><h2>No games yet</h2><p class="sub">Play a few games and your projected Elo, graphs and what to work on show up here.</p><div style="width:100%;margin-top:12px"><button class="btn primary big" id="pp">${I('play')} Play a bot</button></div></div>`, { wide: true });
     $('#pp').onclick = showBots; return;
   }
-  const recent = games.slice(0, 15), est = projectElo(recent), trend = eloTrend(games.slice(0, 40));
+  const recent = games.slice(0, 15), info = projectElo(recent, true), est = info.elo, prov = info.n < ELO_STEADY, trend = eloTrend(games.slice(0, 40));
   const prev = trend.length > 5 ? trend[trend.length - 6].v : null, delta = est != null && prev != null ? est - prev : null;
   const sums = games.map(g => g.sum).filter(Boolean), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const accAvg = avg(sums.slice(0, 15).map(s => s.acc)), wins = games.filter(g => outcome(g) === 'win').length;
@@ -1133,8 +1165,8 @@ function showProgress() {
   const ph = p => { const v = sums.slice(0, 15).map(s => s.ph?.[p]).filter(x => x != null); return v.length ? avg(v) : null; };
   screen('progress', `${pageHead('Progress', 'How you are doing and what to work on next.')}
     <div class="pgrid">
-      <div class="card elo"><div class="sub">Projected Elo</div><div class="elo-n">${est ?? '–'}</div>
-        <div class="sub">${est == null ? 'Play and check a few games to get a number.' : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
+      <div class="card elo"><div class="sub">Projected Elo${prov && est != null ? ' <span class="chip">Provisional</span>' : ''}</div><div class="elo-n">${est ?? '–'}${prov && est != null ? '<span class="q">?</span>' : ''}</div>
+        <div class="sub">${est == null ? 'Play a few games to get a number.' : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
