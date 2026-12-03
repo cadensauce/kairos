@@ -198,6 +198,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .cb-sq > div::before { content: ""; position: absolute; inset: 0; background: transparent; transition: background var(--t-fast); }
 .cb-sq > .lm::before { background: var(--lm); }
 .cb-sq > .sel::before { background: rgba(255,213,79,.62); }
+.cb-sq > .pre::before { background: rgba(110,150,235,.55); }
 .cb-sq > .hov::before { box-shadow: inset 0 0 0 4px rgba(255,255,255,.75); }
 .cb-sq > .chk::before { background: radial-gradient(circle, rgba(255,60,60,.95) 0, rgba(255,60,60,.55) 40%, transparent 72%); animation: fade .3s; }
 .cb-sq > .dst::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; margin: -15% 0 0 -15%; border-radius: 50%; background: rgba(0,0,0,.2); z-index: 1; animation: dot .18s var(--ease); }

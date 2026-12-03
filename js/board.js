@@ -82,7 +82,7 @@ export class Board {
     f = !!f; if (f === this.flip) return;
     this.flip = f; this.pieces.forEach((el, sq) => this.place(el, sq, false)); this.paint();
   }
-  refresh() { const f = this.fen; this.pieces.forEach(el => el.remove()); this.pieces = new Map(); this.fen = null; if (f) this.set(f, { last: this.last, check: this.check, animate: false }); }
+  refresh() { const f = this.fen, sel = this.sel; this.pieces.forEach(el => el.remove()); this.pieces = new Map(); this.fen = null; if (f) this.set(f, { last: this.last, check: this.check, animate: false }); if (sel && this.canPick(this.pieces.get(sel)?.dataset.p)) this.select(sel); }
   deal() { let i = 0; this.pieces.forEach(el => { el.style.animationDelay = (i++ * 14) + 'ms'; this.fx(el, 'deal', 900); }); }
   set(fen, { last = null, check = null, animate = true } = {}) {
     // Your drawn arrows and circles stay when the position changes (e.g. the bot replies); a left click on the board clears them.
@@ -113,6 +113,7 @@ export class Board {
       let c = (f + r) % 2 ? 'd' : 'l'; // a1 (f0 + r1 = odd) is a dark square
       if (PREFS.last && this.last && (this.last.from === sq || this.last.to === sq)) c += ' lm';
       if (this.sel === sq) c += ' sel';
+      if (this.pre && (this.pre.from === sq || this.pre.to === sq)) c += ' pre';
       if (this.check === sq) c += ' chk';
       if (this.hover === sq) c += ' hov';
       if (PREFS.dots && this.dests.some(d => d.to === sq)) c += this.pieces.has(sq) ? ' dst cap' : ' dst';
@@ -162,7 +163,10 @@ export class Board {
     el.addEventListener('pointerup', e => this.up(e));
     el.addEventListener('pointercancel', () => this.cancel());
   }
-  canPick(p) { const m = this.o.movable?.(); return !!p && !!m && (m === 'both' || p[0] === m); }
+  // Premove: while it's the other side's turn you can queue one move (opts.premovable() gives your colour).
+  preMode() { return !this.o.movable?.() && this.o.premovable?.() || null; }
+  canPick(p) { const m = this.o.movable?.() || this.preMode(); return !!p && !!m && (m === 'both' || p[0] === m); }
+  setPremove(pm) { this.pre = pm || null; this.paint(); }
   down(sq, e) {
     const p = this.pieces.get(sq)?.dataset.p;
     if (this.sel && this.dests.some(d => d.to === sq)) { this.tryMove(this.sel, sq, false); return; }
@@ -170,11 +174,11 @@ export class Board {
       const was = this.sel === sq;
       if (!was) this.select(sq);
       this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, moved: false, was };
-      this.el.setPointerCapture(e.pointerId);
-    } else this.select(null);
+      try { this.el.setPointerCapture(e.pointerId); } catch {}
+    } else { if (this.pre && !this.sel) this.o.onPremove?.(null); this.select(null); }
   }
   select(sq) {
-    this.sel = sq; this.dests = sq ? [...(this.o.dests?.(sq) || [])] : [];
+    this.sel = sq; this.dests = sq ? [...((this.preMode() ? this.o.preDests : this.o.dests)?.(sq) || [])] : [];
     // A king that can castle may also be dropped on its own rook (a1/h1/a8/h8), like on most chess sites.
     const p = sq && this.pieces.get(sq)?.dataset.p;
     if (p && p[1] === 'k') for (const d of [...this.dests]) {
@@ -227,6 +231,13 @@ export class Board {
     if (!ds.length || !el) return;
     // Castling by moving the king onto its own rook: play it as the normal two-square king move.
     if (ds[0].alias) { to = ds[0].alias; ds = this.dests.filter(x => x.to === to && !x.alias); }
+    if (this.preMode()) {
+      // Queue it: the piece stays put until it's your turn. Pawns reaching the end become queens.
+      if (dropped) this.place(el, from, false);
+      this.sel = null; this.dests = [];
+      this.o.onPremove?.({ from, to, promotion: ds.some(x => x.promotion) ? 'q' : undefined });
+      this.paint(); return;
+    }
     if (dropped) {
       const cap = this.pieces.get(to);
       if (cap && cap !== el) { cap.classList.add('cap'); setTimeout(() => cap.remove(), 380); }

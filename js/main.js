@@ -1,12 +1,12 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=20';
-import { engine, evaluate } from './engine.js?v=20';
-import { sound } from './sound.js?v=20';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=20';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=20';
-import { Link, newCode } from './net.js?v=20';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=20';
-import { WORDS, WORD_GROUPS } from './words.js?v=20';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=21';
+import { engine, evaluate } from './engine.js?v=21';
+import { sound } from './sound.js?v=21';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=21';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=21';
+import { Link, newCode } from './net.js?v=21';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=21';
+import { WORDS, WORD_GROUPS } from './words.js?v=21';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -460,10 +460,13 @@ function showGame() {
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}</span></div>
         <div id="coachBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
-        <p class="tiny pc-only">Right-click and drag to draw arrows. ← → to look back through moves. F for full screen.</p>
+        <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
-  board = new Board($('#board'), { movable: gameMovable, dests: sq => C.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: userMove });
+  G.premove = null;
+  board = new Board($('#board'), { movable: gameMovable, dests: sq => C.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: userMove,
+    premovable: () => G && !G.result && G.viewPly == null && view === 'game' && G.mode !== 'local' && C.turn() !== G.user ? G.user : null,
+    preDests, onPremove: pm => { G.premove = pm; board.setPremove(pm); } });
   board.setFlip(orient()); syncBoard(false);
   $('#flipb').onclick = () => { if (G.mode === 'local') { S.flip = !board.flip; G.autoFlip = false; } else S.flip = !S.flip; board.setFlip(G.mode === 'local' ? S.flip : orient()); drawStrips(); };
   $$('[data-gv]').forEach(b => b.onclick = () => { const p = G.viewPly ?? G.sans.length, k = b.dataset.gv; viewPly(k === 'first' ? 0 : k === 'prev' ? p - 1 : k === 'next' ? p + 1 : G.sans.length); });
@@ -569,6 +572,20 @@ function confirmSheet(title, text, yes, fn) {
   const sh = openSheet(`<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn primary big" id="y">${yes}</button><button class="btn big" id="n">Keep playing</button></div>`);
   sh.querySelector('#n').onclick = closeSheet; sh.querySelector('#y').onclick = () => { closeSheet(); fn(); };
 }
+// Premoves: where your piece could go if it were your turn now (the other side's move may still change that).
+function preDests(sq) {
+  const f = C.fen().split(' '); f[1] = G.user; f[3] = '-';
+  try { return new Chess(f.join(' ')).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })); } catch { return []; }
+}
+// After the other side moves: play your queued move if it's still legal, otherwise drop it.
+function playPremove() {
+  const pm = G?.premove; if (!pm) return;
+  G.premove = null; board?.setPremove(null);
+  if (!gameMovable() || C.turn() !== G.user) return;
+  const ok = C.moves({ square: pm.from, verbose: true }).find(m => m.to === pm.to && (!m.promotion || m.promotion === (pm.promotion || 'q')));
+  if (ok) setTimeout(() => { if (G && !G.result && C.turn() === G.user && view === 'game') userMove(pm.from, pm.to, ok.promotion); }, 60);
+  else toast("Premove canceled: that move isn't legal anymore");
+}
 function userMove(from, to, promotion) {
   if (!gameMovable()) { syncBoard(); return; }
   const fenBefore = C.fen();
@@ -585,7 +602,7 @@ function afterMove(mv, byUser, fenBefore) {
   moveSound(mv, C); if (byUser) hideCoach();
   syncBoard(true);
   if (G.mode === 'online' && byUser) link?.send({ t: 'move', san: mv.san, clock: G.clock });
-  if (C.isGameOver()) return endByRules();
+  if (C.isGameOver()) { G.premove = null; board?.setPremove(null); return endByRules(); }
   saveCurrent();
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board && G && !G.result) { board.setFlip(orient()); drawStrips(); } }, 450);
   if (G.mode === 'bot') {
@@ -598,6 +615,7 @@ function afterMove(mv, byUser, fenBefore) {
       prepCoach(); explainBot(mv); situationTip();
     }
   }
+  if (!byUser) playPremove();
 }
 function endByRules() {
   if (C.isCheckmate()) return finish(C.turn() === 'w' ? '0-1' : '1-0', 'Checkmate');
@@ -1636,9 +1654,9 @@ function showTheme(tab = S.ttab || 'board') {
   board.set('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3', { animate: false, last: { from: 'f1', to: 'c4' } });
   $$('[data-tab]').forEach(b => b.onclick = () => showTheme(b.dataset.tab));
   const upd = (k, v) => { S[k] = v; save(); apply(); };
-  $$('[data-t]').forEach(b => b.onclick = () => { upd('theme', b.dataset.t); $$('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
-  $$('[data-p]').forEach(b => b.onclick = () => { upd('set', b.dataset.p); $$('[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.deal(); sound.play('pop'); });
-  $$('[data-bg]').forEach(b => b.onclick = () => { upd('bg', b.dataset.bg); $$('[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $$('.swb[data-t]').forEach(b => b.onclick = () => { upd('theme', b.dataset.t); $$('.swb[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
+  $$('.swp[data-p]').forEach(b => b.onclick = () => { upd('set', b.dataset.p); $$('.swp[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.deal(); sound.play('pop'); });
+  $$('.swb[data-bg]').forEach(b => b.onclick = () => { upd('bg', b.dataset.bg); $$('.swb[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#snd')?.addEventListener('change', e => upd('soundOn', e.target.checked));
   bindSeg('sndt', v => { upd('snd', v); sound.play('move'); });
   $('#vol')?.addEventListener('input', e => upd('vol', +e.target.value));
