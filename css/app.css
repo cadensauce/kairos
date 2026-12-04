@@ -828,3 +828,5 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .pzgoal .lead { margin: 4px 0 6px; }
 .pzgoal p.sub { margin: 0 0 4px; line-height: 1.45; }
 .pzgoal p.tiny { margin: 0; }
+.ctime { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: end; }
+.ctime[hidden] { display: none; }

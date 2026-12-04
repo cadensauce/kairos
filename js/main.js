@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=32';
-import { engine, evaluate } from './engine.js?v=32';
-import { sound, SOUND_THEMES } from './sound.js?v=32';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=32';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=32';
-import { Link, newCode } from './net.js?v=32';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=32';
-import { WORDS, WORD_GROUPS } from './words.js?v=32';
-import { PUZZLES } from './puzzles.js?v=32';
-import { ENDGAMES } from './endgames.js?v=32';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=33';
+import { engine, evaluate } from './engine.js?v=33';
+import { sound, SOUND_THEMES } from './sound.js?v=33';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=33';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=33';
+import { Link, newCode } from './net.js?v=33';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=33';
+import { WORDS, WORD_GROUPS } from './words.js?v=33';
+import { PUZZLES } from './puzzles.js?v=33';
+import { ENDGAMES } from './endgames.js?v=33';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -79,7 +79,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme' };
+const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -136,7 +136,10 @@ function appSheet() {
 
 const TIMES = { none: null, '1+0': { base: 60000, inc: 0 }, '2+1': { base: 120000, inc: 1000 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
 const TIME_LABEL = { none: 'No clock', '1+0': '1 min', '2+1': '2 | 1', '3+2': '3 | 2', '5+0': '5 min', '10+0': '10 min' };
-const BCLOCK = [['none', 'Off'], ['1+0', '1 min'], ['2+1', '2 | 1'], ['3+2', '3 | 2'], ['10+0', '10 min']];
+const BCLOCK = [['none', 'Off'], ['1+0', '1 min'], ['2+1', '2 | 1'], ['3+2', '3 | 2'], ['10+0', '10 min'], ['custom', 'Custom']];
+// The clock for a bot game: a preset, or your own minutes + seconds added per move.
+const botTime = () => S.btime === 'custom' ? { base: Math.round(S.bcm * 60000), inc: Math.round(S.bci * 1000) } : TIMES[S.btime] || null;
+const speedName = t => { const s = t.base / 1000 + 40 * t.inc / 1000; return s < 180 ? 'Bullet' : s < 480 ? 'Blitz' : s < 1500 ? 'Rapid' : 'Classical'; };
 const DEMO = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+', 'Nc3', 'Nxe4', 'O-O'];
 let view = 'home', G = null, C = null, board = null, R = null, link = null, timers = [], thinking = null, D = null, L = null;
 
@@ -255,7 +258,7 @@ function showHome() {
     const m = c.move(DEMO[i++]); hb.set(c.fen(), { last: { from: m.from, to: m.to }, check: checkOf(c) });
   }, 1300));
   $$('[data-nav2]').forEach(el => el.onclick = () => go(el.dataset.nav2));
-  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: TIMES[S.btime] || null });
+  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
@@ -283,7 +286,7 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<p class="sub gtnote" id="btnote"></p>
+        <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
@@ -299,15 +302,17 @@ function showBots() {
   stage();
   $$('[data-bot]').forEach(el => el.onclick = () => { S.bot = +el.dataset.bot; save(); $$('[data-bot]').forEach(x => x.setAttribute('aria-pressed', x === el)); sound.play('pop'); stage(); if (innerWidth < 1000) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   bindSeg("color", v => { S.color = v; save(); });
-  const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || 'No clock: take as long as you like.'; };
+  const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
   bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); });
+  const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); });
+  num('bcm', 'bcm', .5, 180); num('bci', 'bci', 0, 60);
   const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
   gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
   $('#play').onclick = () => {
     const cur = store.get('current', null);
     if (cur && cur.sans.length > 1 && !confirm('Start a new game? Your unfinished game will be lost.')) return;
-    startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: TIMES[S.btime] || null });
+    startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
   };
 }
 
@@ -840,10 +845,23 @@ function confirmSheet(title, text, yes, fn) {
   const sh = openSheet(`<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn primary big" id="y">${yes}</button><button class="btn big" id="n">Keep playing</button></div>`);
   sh.querySelector('#n').onclick = closeSheet; sh.querySelector('#y').onclick = () => { closeSheet(); fn(); };
 }
-// Premoves: where your piece could go if it were your turn now (the other side's move may still change that).
+// Premoves: every square your piece could reach by how it moves, like on big chess sites. The other side's
+// move can still open or close lines, so blockers are ignored; it's checked for real when it's your turn.
 function preDests(sq) {
-  const f = C.fen().split(' '); f[1] = G.user; f[3] = '-';
-  try { return new Chess(f.join(' ')).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })); } catch { return []; }
+  const p = C.get(sq); if (!p || p.color !== G.user) return [];
+  const F = 'abcdefgh', x = F.indexOf(sq[0]), y = +sq[1], out = [], up = p.color === 'w' ? 1 : -1, last = p.color === 'w' ? 8 : 1;
+  const add = (i, j) => { if (i < 0 || i > 7 || j < 1 || j > 8) return; const to = F[i] + j, q = C.get(to); if (q && q.color === p.color && q.type === 'k') return; out.push({ to, promotion: p.type === 'p' && j === last ? 'q' : undefined }); };
+  const ray = dirs => dirs.forEach(([dx, dy]) => { for (let k = 1; k < 8; k++) add(x + dx * k, y + dy * k); });
+  const D = [[1, 1], [1, -1], [-1, 1], [-1, -1]], O = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (p.type === 'p') { add(x, y + up); if (y === (p.color === 'w' ? 2 : 7)) add(x, y + 2 * up); add(x - 1, y + up); add(x + 1, y + up); }
+  if (p.type === 'n') [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]].forEach(([a, b]) => add(x + a, y + b));
+  if (p.type === 'b') ray(D); if (p.type === 'r') ray(O); if (p.type === 'q') ray([...D, ...O]);
+  if (p.type === 'k') {
+    [...D, ...O].forEach(([a, b]) => add(x + a, y + b));
+    const cr = C.fen().split(' ')[2], home = p.color === 'w' ? 1 : 8;
+    if (y === home && x === 4) { if (cr.includes(p.color === 'w' ? 'K' : 'k')) add(6, home); if (cr.includes(p.color === 'w' ? 'Q' : 'q')) add(2, home); }
+  }
+  return out;
 }
 // After the other side moves: play your queued move if it's still legal, otherwise drop it.
 function playPremove() {
