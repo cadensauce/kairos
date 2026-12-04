@@ -1,6 +1,7 @@
 // Learning content: openings, situation guides, and practice drill generators.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { VAL, material } from './coach.js?v=30';
+import { VAL, material } from './coach.js?v=32';
+import { NEW_OPENINGS, MORE } from './openings-more.js?v=32';
 
 // ---------- Openings ----------
 // side = the side you learn to play. notes[i] explains move i.
@@ -185,4 +186,37 @@ export function checksDrill() {
     for (const x of shuffle([n + 1, n - 1, n + 2, n + 3, 0, 1, 2])) { if (opts.size >= 4) break; if (x >= 0) opts.add(x); }
     return { fen: c.fen(), answer: String(n), options: shuffle([...opts]).map(String), checks: checks.map(m => ({ from: m.from, to: m.to, san: m.san })) };
   }
+}
+
+// ---------- More openings, variations, plans and the bots' opening book ----------
+for (const o of NEW_OPENINGS) OPENINGS.push(o);
+for (const o of OPENINGS) Object.assign(o, MORE[o.id] || {});
+// Check every line once: an illegal move drops that line (or the whole opening), so a typo can never break a lesson.
+const legalLine = sans => { try { const c = new Chess(); for (const s of sans) c.move(s); return true; } catch { return false; } };
+for (let i = OPENINGS.length - 1; i >= 0; i--) {
+  const o = OPENINGS[i];
+  if (!legalLine(o.moves)) { console.warn('Opening dropped:', o.id); OPENINGS.splice(i, 1); continue; }
+  o.vars = (o.vars || []).filter(v => { const ok = v.at <= o.moves.length && legalLine([...o.moves.slice(0, v.at), ...v.moves]); if (!ok) console.warn('Line dropped:', o.id, v.name); return ok; });
+  o.vars.forEach(v => { v.full = [...o.moves.slice(0, v.at), ...v.moves]; v.fullNotes = [...o.notes.slice(0, v.at), ...v.notes]; });
+}
+// Every known line, main lines and variations. Bots pick from these at random while the game is still "in book".
+export const BOOK_LINES = OPENINGS.flatMap(o => [o.moves, ...o.vars.map(v => v.full)]);
+// The curated opening (and variation) a game is following: the line that matches the most moves from the start.
+// When several openings share those moves (1.e4 e5 starts a dozen of them), the opening's real name (from the
+// opening list) decides; if it still isn't clear, there is no match yet.
+export function matchOpening(sans, fullName = '', side = null) {
+  const all = [];
+  for (const o of OPENINGS) for (const [line, v] of [[o.moves, null], ...o.vars.map(x => [x.full, x])]) {
+    let k = 0; while (k < sans.length && k < line.length && line[k] === sans[k]) k++;
+    if (k >= Math.min(sans.length, 4) && k >= 2 && !(v && k <= v.at)) all.push({ o, v, k, out: k < sans.length });
+  }
+  if (!all.length) return null;
+  const top = Math.max(...all.map(x => x.k)), best = all.filter(x => x.k === top);
+  const words = s => [...new Set(s.toLowerCase().replace(/[^a-z\- ]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !['game', 'opening', 'attack', 'variation', 'system', 'king', 'queen', 'pawn'].includes(w)))];
+  const fn = fullName.toLowerCase(), score = x => { const w = words(x.o.name + ' ' + (x.v?.name || '')); return w.length ? w.filter(t => fn.includes(t)).length / w.length : 0; };
+  const sm = x => x.o.side === side ? 1 : 0;
+  best.sort((a, b) => score(b) - score(a) || sm(b) - sm(a) || (a.v ? 1 : 0) - (b.v ? 1 : 0));
+  const rival = best.find(x => x.o.id !== best[0].o.id);
+  if (rival && (!fn || score(best[0]) === 0 || (score(best[0]) === score(rival) && sm(best[0]) === sm(rival)))) return null;
+  return best[0];
 }

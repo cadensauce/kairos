@@ -5,7 +5,7 @@ export const PIECE_SETS = {
   mpchess: 'Bold', kiwen: 'Kiwen', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
   fantasy: 'Fantasy', celtic: 'Celtic', rhosgfx: 'Toy', shapes: 'Shapes',
 };
-export const PREFS = { set: 'mpchess', coords: true, dots: true, last: true, autoQueen: false, ms: 220 };
+export const PREFS = { set: 'cburnett', coords: true, dots: true, last: true, autoQueen: false, ms: 220 };
 export const pieceSvg = (t, c, cls = 'pc', set = PREFS.set) => `<img class="${cls} ${c}" src="pieces/${set}/${c}${t.toUpperCase()}.svg" alt="" draggable="false">`;
 const COLORS = {
   mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',

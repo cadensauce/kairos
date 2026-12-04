@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=30';
-import { engine, evaluate } from './engine.js?v=30';
-import { sound } from './sound.js?v=30';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=30';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=30';
-import { Link, newCode } from './net.js?v=30';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=30';
-import { WORDS, WORD_GROUPS } from './words.js?v=30';
-import { PUZZLES } from './puzzles.js?v=30';
-import { ENDGAMES } from './endgames.js?v=30';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=32';
+import { engine, evaluate } from './engine.js?v=32';
+import { sound, SOUND_THEMES } from './sound.js?v=32';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=32';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=32';
+import { Link, newCode } from './net.js?v=32';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=32';
+import { WORDS, WORD_GROUPS } from './words.js?v=32';
+import { PUZZLES } from './puzzles.js?v=32';
+import { ENDGAMES } from './endgames.js?v=32';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -79,7 +79,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'mpchess', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'classic', vol: 80, soundOn: true };
+const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme' };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -88,13 +88,15 @@ if (store.get('botsV', 1) < 2) {
   store.set('botsV', 2);
 }
 const S = { ...DEF, ...store.get('prefs', {}), flip: false };
+// 0.26: the old default piece set looked blocky on phones; move people who never picked a set to Classic (once).
+if (!store.get('setMig', 0)) { const p = store.get('prefs', {}); if (S.set === 'mpchess') { S.set = p.set = 'cburnett'; store.set('prefs', p); } store.set('setMig', 1); }
 if (!(S.bot >= 0 && S.bot < BOTS.length)) S.bot = DEF.bot;
 if (!BOARDS[S.theme]) S.theme = DEF.theme;
 if (!PIECE_SETS[S.set]) S.set = DEF.set;
 function save() { const o = {}; for (const k of Object.keys(DEF)) o[k] = S[k]; store.set('prefs', o); }
 function apply() {
   const h = document.documentElement;
-  h.dataset.theme = S.theme; h.dataset.bg = S.bg;
+  h.dataset.theme = S.theme; h.dataset.bg = S.bg; h.dataset.ts = S.ts; h.dataset.hl = S.hl; h.toggleAttribute('data-hc', !!S.hc);
   Object.assign(PREFS, { set: S.set, coords: S.coords, dots: S.dots, last: S.last, autoQueen: S.autoQueen, ms: ANIM[S.anim] ?? 220 });
   h.style.setProperty('--move-ms', PREFS.ms + 'ms'); h.style.setProperty('--bscale', S.size / 100);
   sound.config(S.snd, S.vol / 100, S.soundOn);
@@ -132,8 +134,9 @@ function appSheet() {
 }
 
 
-const TIMES = { none: null, '1+0': { base: 60000, inc: 0 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
-const TIME_LABEL = { none: 'No clock', '1+0': '1 min', '3+2': '3 | 2', '5+0': '5 min', '10+0': '10 min' };
+const TIMES = { none: null, '1+0': { base: 60000, inc: 0 }, '2+1': { base: 120000, inc: 1000 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
+const TIME_LABEL = { none: 'No clock', '1+0': '1 min', '2+1': '2 | 1', '3+2': '3 | 2', '5+0': '5 min', '10+0': '10 min' };
+const BCLOCK = [['none', 'Off'], ['1+0', '1 min'], ['2+1', '2 | 1'], ['3+2', '3 | 2'], ['10+0', '10 min']];
 const DEMO = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+', 'Nc3', 'Nxe4', 'O-O'];
 let view = 'home', G = null, C = null, board = null, R = null, link = null, timers = [], thinking = null, D = null, L = null;
 
@@ -224,6 +227,7 @@ function showHome() {
   screen('home', `
     <header class="top phone-only"><div class="logo grow"><span class="mark">${KN()}</span>Kairos</div><button class="ib" data-sound></button></header>
     ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, on your home screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
+    ${showWinApp() && !store.get('winDismissed', 0) ? `<div class="card getapp winapp"><span class="mark">${KN()}</span><span class="grow"><b>Kairos for Windows</b><small>Its own window, updates itself. Free.</small></span><a class="btn sm" href="get.html?windows">Download</a><button class="ib" id="noWin" aria-label="Don't show again">${I('x')}</button></div>` : ''}
     <div class="homegrid">
       <section class="hero card">
         <div class="hero-copy"><p class="eyebrow">${hi}${S.name ? ', ' + esc(S.name) : ''}</p><h1>Ready for a game?</h1><p class="sub">Play, look back, get better. Every game teaches you something.</p>
@@ -251,13 +255,14 @@ function showHome() {
     const m = c.move(DEMO[i++]); hb.set(c.fen(), { last: { from: m.from, to: m.to }, check: checkOf(c) });
   }, 1300));
   $$('[data-nav2]').forEach(el => el.onclick = () => go(el.dataset.nav2));
-  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color });
+  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: TIMES[S.btime] || null });
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
   $("#toProg")?.addEventListener("click", showProgress);
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp')?.remove(); });
+  $('#noWin')?.addEventListener('click', () => { store.set('winDismissed', 1); $('.winapp')?.remove(); toast('Hidden. You can still get it in Theme > More.'); });
   $$('[data-drill]').forEach(el => el.onclick = () => startDrill(el.dataset.drill));
   bindGames();
 }
@@ -278,6 +283,7 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
+        <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
@@ -287,19 +293,21 @@ function showBots() {
   $('#toFriend').onclick = showFriend;
   const stage = () => {
     const b = BOTS[S.bot];
-    $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo ? 'Rating ' + eloText(b) : 'Full strength'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
+    $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
     $('#play').textContent = 'Play ' + b.name;
   };
   stage();
   $$('[data-bot]').forEach(el => el.onclick = () => { S.bot = +el.dataset.bot; save(); $$('[data-bot]').forEach(x => x.setAttribute('aria-pressed', x === el)); sound.play('pop'); stage(); if (innerWidth < 1000) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   bindSeg("color", v => { S.color = v; save(); });
+  const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || 'No clock: take as long as you like.'; };
+  bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); });
   const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
   gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
   $('#play').onclick = () => {
     const cur = store.get('current', null);
     if (cur && cur.sans.length > 1 && !confirm('Start a new game? Your unfinished game will be lost.')) return;
-    startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color });
+    startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: TIMES[S.btime] || null });
   };
 }
 
@@ -714,7 +722,7 @@ function showGame() {
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
-        ${G.goal ? goalCard() : ''}<div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
+        ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
@@ -735,6 +743,7 @@ function syncBoard(animate = true) {
   board.set(C.fen(), { last: lastOf(C), check: checkOf(C), animate });
   board.setArrows(G.hintArrow ? [G.hintArrow] : []);
   drawStrips(); drawMoves(); drawControls();
+  if (G.mode === 'bot') showOpening();
 }
 function stripHtml(color) {
   const me = G.mode !== 'local' && color === G.user;
@@ -944,12 +953,31 @@ function say(text) {
   G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, 6000);
   drawStrips();
 }
+// Opening variety: while the game is still in a known opening, bots pick one of the book continuations at random,
+// so they don't play the same opening every game. Weaker bots leave the book sooner.
+function bookMove(b) {
+  if (G.start || G.sans.length >= 24) return null;
+  if (b.t && Math.random() < Math.min(.7, b.t / 400)) return null;
+  const n = G.sans.length, next = [];
+  for (const line of BOOK_LINES) if (line.length > n && G.sans.every((s, i) => line[i] === s)) next.push(line[n]);
+  if (!next.length) return null;
+  try { const m = new Chess(C.fen()).move(next[Math.floor(Math.random() * next.length)]); return { from: m.from, to: m.to, promotion: m.promotion }; } catch { return null; }
+}
+// How long the bot may think with a clock running (ms): a share of its time left plus most of the increment.
+function botBudget() {
+  if (!G.clock) return null;
+  const left = G.clock[C.turn()], inc = G.time.inc || 0;
+  return Math.round(clamp(left / 40 + inc * .7, 60, 4000));
+}
+const capGo = (go, ms) => ms == null ? go : /movetime \d+/.test(go) ? go.replace(/movetime (\d+)/, (_, t) => `movetime ${Math.min(+t, ms)}`) : `${go} movetime ${ms}`;
 async function botMove(b) {
   const legal = C.moves({ verbose: true }), rand = () => { const m = legal[Math.floor(Math.random() * legal.length)]; return { from: m.from, to: m.to, promotion: m.promotion }; };
+  const bk = bookMove(b); if (bk) return bk;
+  const budget = botBudget();
   if (b.t) {
     // Human-like: the engine ranks the moves, then the bot picks one. A move t centipawns worse than the best is
     // picked e times less often, so weaker bots slip more, but at the same steady rate every game.
-    const wide = b.t >= 100, r = await engine.search(C.fen(), wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700',
+    const wide = b.t >= 100, r = await engine.search(C.fen(), capGo(wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700', budget),
       { MultiPV: Math.min(wide ? 40 : 12, legal.length), UCI_LimitStrength: 'false', 'Skill Level': 20 });
     const ls = (r?.all || []).filter(x => x.pv?.length), cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
     if (!ls.length) return rand();
@@ -958,13 +986,14 @@ async function botMove(b) {
     while (i < w.length - 1 && (k -= w[i]) > 0) i++;
     const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
   }
-  const r = await engine.search(C.fen(), b.go, b.opts), u = r?.best;
+  const r = await engine.search(C.fen(), capGo(b.go, budget), b.opts), u = r?.best;
   if (!u || u === '(none)') return rand();
   return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
 }
 async function maybeBot() {
   if (!G || G.mode !== 'bot' || G.result || C.turn() === G.user || thinking === G.id || G.hold) return;
   const id = G.id, fen0 = C.fen(), t0 = Date.now();
+  if (G.clock && G.sans.length) G.turnStart = t0; // the coach's own thinking doesn't count against the bot
   thinking = id; drawStrips(); drawControls();
   let m;
   try { m = await botMove(BOTS[G.bot]); }
@@ -973,7 +1002,7 @@ async function maybeBot() {
     if (G && G.id === id) { G.engineError = true; drawStrips(); drawControls(); toast("The chess engine didn't load. Check your connection, then tap Try again."); }
     return;
   }
-  { const [w0, w1] = BOTWAIT[S.botSpeed] || BOTWAIT.normal; await sleep(Math.max(0, w0 + Math.random() * w1 - (Date.now() - t0))); }
+  { const [w0, w1] = BOTWAIT[S.botSpeed] || BOTWAIT.normal, cap = G.clock ? Math.min(1, botBudget() / 2500) : 1; await sleep(Math.max(0, (w0 + Math.random() * w1) * cap - (Date.now() - t0))); }
   if (thinking === id) thinking = null;
   if (!G || G.id !== id || C.fen() !== fen0) { if (G && G.mode === 'bot' && !G.result) maybeBot(); return; }
   let mv; try { mv = C.move(m); } catch { drawStrips(); return; }
@@ -988,9 +1017,25 @@ function takeBack(n) {
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board) { board.setFlip(orient()); drawStrips(); } }, 350);
   if (G.mode === 'bot') { prepCoach(); maybeBot(); }
 }
+// The coach's look at the position before your move: two best moves, deep enough to trust. Runs while you think.
+const COACH_GO = 'depth 14 movetime 900';
 function prepCoach() {
-  if (G?.mode === 'bot' && G.coach && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), 'depth 11 movetime 300').catch(() => null) };
+  if (G?.mode === 'bot' && (G.coach || G.help) && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), COACH_GO, null, 2).catch(() => null) };
 }
+const preEval = fen => G.pre && G.pre.fen === fen ? G.pre.p : evaluate(fen, COACH_GO, null, 2);
+// What the other side would do if it were their move again (their threat), when it gains them something real.
+async function threatOf(fen, ev0) {
+  const c = new Chess(fen); if (c.inCheck()) return null;
+  const f = fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+  let c2; try { c2 = new Chess(f.join(' ')); } catch { return null; }
+  if (c2.inCheck()) return null;
+  const e = await evaluate(c2.fen(), 'depth 10 movetime 300').catch(() => null); if (!e?.best) return null;
+  const s = f[1] === 'w' ? 1 : -1, gain = (e.cp - ev0.cp) * s;
+  if (gain < 150 && !(e.mate != null && e.mate * s > 0)) return null;
+  const m = moveOf(c2.fen(), e.best); if (!m) return null;
+  return { m, why: whyGood(c2.fen(), m, e, 30, 1)[0] || '', mate: e.mate != null && e.mate * s > 0 ? Math.abs(e.mate) : null };
+}
+const pawnsTxt = cp => (cp / 100).toFixed(1);
 // Situational tips during a bot game (coach on): mate threats, pieces under attack, material, endgame.
 function situationTip() {
   if (!G?.coach || G.result || C.turn() !== G.user || $('#coachBox .coach.warn')) return;
@@ -1005,28 +1050,43 @@ function situationTip() {
   if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ box: "tipBox", tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
 }
 async function coachCheck(mv, fenBefore) {
-  const id = G.id, fenAfter = C.fen();
+  const id = G.id, fenAfter = C.fen(), uci = uciOf(mv);
   thinking = id; drawStrips(); drawControls();
-  let evB = null, evA = null;
-  try { evB = await (G.pre && G.pre.fen === fenBefore ? G.pre.p : evaluate(fenBefore, 'depth 11 movetime 300')); evA = await evaluate(fenAfter, 'depth 11 movetime 300'); } catch {}
+  // Your move and the best move are scored in the same search from the same position (searchmoves), so the
+  // difference is real and not noise between two separate searches.
+  let evB = null, evP = null;
+  try {
+    evB = await preEval(fenBefore);
+    evP = !evB ? null : evB.best === uci ? evB : await evaluate(fenBefore, `${COACH_GO} searchmoves ${uci}`);
+  } catch {}
   if (thinking === id) thinking = null;
   if (!G || G.id !== id || C.fen() !== fenAfter) return;
-  if (evB && evA) {
-    const loss = lossFor(evB, evA, mv.color), bad = whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply: G.sans.length - 1, opp: BOTS[G.bot].name });
-    // Feedback on every move (the move always stands: no takebacks). Good moves say why they work;
-    // weaker ones say what went wrong and why the better move is better.
-    const cls = classify(loss, uciOf(mv), evB.best, new Chess(fenBefore).moves().length, 0, bad.kind), ply = G.sans.length - 1;
-    const bm = moveOf(fenBefore, evB.best), isBest = uciOf(mv) === evB.best;
+  if (evB && evP) {
+    const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
+    if (evA.mate != null && evA.mate === 0) evA.mate = null;
+    const ply = G.sans.length - 1, opp = BOTS[G.bot].name, legal = new Chess(fenBefore).moves().length;
+    const loss = lossFor(evB, evA, mv.color);
+    const bad = uci === evB.best ? { text: '', kind: null } : whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply, opp });
+    const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
+    const gap = evB.second ? Math.max(0, winPct(evB.cp * (mv.color === 'w' ? 1 : -1)) - winPct(evB.second.cp * (mv.color === 'w' ? 1 : -1))) : 0;
+    const cls = classify(loss, uci, evB.best, legal, gap, bad.kind, { recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
+    const bm = moveOf(fenBefore, evB.best), isBest = uci === evB.best || cls === 'best' || cls === 'great';
     const li = a => `<ul class="why">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>.</span>${li(whyGood(fenBefore, bm, evB, ply, 2))}` : '';
+    const bestLine = playLine(fenBefore, evB.pv || [], 5).sans;
+    const lineP = s => s.length > 1 ? `<p class="line">The idea: ${esc(lineText(fenBefore, s))}</p>` : '';
+    const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
-    if (['blunder', 'mistake', 'miss', 'inaccuracy'].includes(cls)) {
-      const big = cls === 'blunder' || (cls === 'miss' && loss >= 15);
+    const canUndo = G.help !== false && G.coach && !G.goal;
+    const show = bm && canUndo ? [{ label: `Take back and see ${esc(bm.san)}`, fn: () => { if (thinking === G.id || C.fen() === fenBefore) return; const n = C.turn() === G.user ? 2 : 1; takeBack(n); if (C.fen() === fenBefore) { G.hintArrow = { from: bm.from, to: bm.to, color: 'hint' }; board?.setArrows([G.hintArrow]); } } }] : [];
+    if (BAD.includes(cls)) {
+      const big = cls === 'blunder' || (cls === 'miss' && loss >= 20);
       if (big) sound.play('warn');
-      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${better}${big ? '<span class="better sub">You can replay this position in the review after the game.</span>' : ''}` });
+      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}`, actions: show });
     } else {
-      showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${isBest ? 'The engine\'s first choice. ' : ''}Why it works:${li(whyGood(fenBefore, mv, isBest ? evB : { cp: evA.cp, mate: evA.mate }, ply, 2))}${better}` });
+      const why = whyGood(fenBefore, mv, uci === evB.best ? evB : { cp: evA.cp, mate: evA.mate, pv: evP.pv }, ply, 3);
+      const intro = cls === 'great' ? 'The only good move here: the others lose a lot. ' : cls === 'forced' ? 'Your only legal move. ' : uci === evB.best ? "The engine's first choice. " : cls === 'best' ? 'As good as the engine\'s first choice. ' : '';
+      showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${intro}Why it works:${li(why)}${better}` });
     }
   }
   drawStrips(); drawControls(); maybeBot();
@@ -1042,14 +1102,24 @@ function hideCoach() { for (const id of ['coachBox', 'tipBox']) { const el = $('
 async function hint() {
   if (!G || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id || G.hold) return;
   const id = G.id, fen = C.fen(); $('#hint').disabled = true;
-  let ev; try { ev = await evaluate(fen, 'depth 13 movetime 700'); } catch { toast("The engine didn't load. Check your connection."); drawControls(); return; }
+  let ev, th = null; try { ev = await preEval(fen); th = await threatOf(fen, ev); } catch { toast("The engine didn't load. Check your connection."); drawControls(); return; }
   if (!G || G.id !== id || C.fen() !== fen || !ev?.best) return;
   const m = moveOf(fen, ev.best); if (!m) return;
   G.hints++; G.hintArrow = { from: m.from, to: m.to, color: 'hint' }; board?.setArrows([G.hintArrow]);
-  const why = whyGood(fen, m, ev, G.sans.length, 3);
-  showCoach({ tone: 'info', title: `Hint: ${m.san}`, text: `Move your ${NAME[m.piece]} from ${m.from} to ${m.to}. Why:<ul class="why">${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` });
+  const me = G.user, s = me === 'w' ? 1 : -1, bot = BOTS[G.bot].name;
+  const why = whyGood(fen, m, ev, G.sans.length, 3), line = playLine(fen, ev.pv || [], 5).sans;
+  let extra = '';
+  if (th) extra += `<p><b>What ${esc(bot)} wants to do if you ignore it:</b> ${esc(th.m.san)}${th.mate ? `, which leads to checkmate in ${th.mate}` : th.why ? ` (${esc(th.why.replace(/^It /, 'it ').replace(/\.$/, ''))})` : ''}. The hint move takes that into account.</p>`;
+  if (line.length > 1) extra += `<p class="line">The plan: ${esc(lineText(fen, line))}</p>`;
+  if (ev.second) {
+    const diff = (ev.cp - ev.second.cp) * s;
+    extra += `<p class="sub">${diff >= 150 ? `This is clearly the best move: every other move is at least ${pawnsTxt(diff)} pawns worse.` : diff >= 40 ? `The next best move is about ${pawnsTxt(diff)} pawns worse.` : 'Other moves are almost as good here, so it\'s more about the plan than one exact move.'}</p>`;
+  }
+  const where = ev.mate != null ? (ev.mate * s > 0 ? `You can force checkmate in ${Math.abs(ev.mate)}.` : `${bot} has a forced checkmate; this move makes it as hard as possible.`) : `With this move the position is ${evalWords(ev.cp * s)}.`;
+  showCoach({ tone: 'info', title: `Hint: ${m.san}`, text: `Move your ${NAME[m.piece]} from ${m.from} to ${m.to}. ${esc(where)} Why it's the best choice:<ul class="why">${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${extra}` });
   drawControls();
 }
+const evalWords = cp => cp >= 300 ? 'winning for you' : cp >= 120 ? 'clearly better for you' : cp >= 40 ? 'a little better for you' : cp > -40 ? 'about equal' : cp > -120 ? 'a little worse for you' : cp > -300 ? 'clearly worse for you' : 'very hard for you';
 // Why the bot played its move (no engine needed: read from the position).
 function explainBot(mv) {
   const el = $('#whyBox'); if (!el || !G || G.mode !== 'bot') return;
@@ -1058,6 +1128,30 @@ function explainBot(mv) {
   el.innerHTML = `<div class="whyb"><div class="whyh">${avatar(b, 'sm')}<span>Why ${b.name} played <b>${esc(mv.san)}</b></span></div><ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
 
+// ---------- Opening names during a game ----------
+// Names come from the free Lichess opening list (public domain, data/openings.json, loaded once when needed).
+let ECO_DB = null, ecoLoading = null;
+function loadEco() { return ecoLoading ||= fetch('data/openings.json').then(r => r.json()).then(d => (ECO_DB = d)).catch(() => { ecoLoading = null; return null; }); }
+function ecoName(sans) {
+  if (!ECO_DB) return null;
+  for (let k = Math.min(sans.length, 30); k > 0; k--) { const hit = ECO_DB[sans.slice(0, k).join(' ')]; if (hit) return { eco: hit[0], name: hit[1], k }; }
+  return null;
+}
+async function showOpening() {
+  const el = $('#openBox'); if (!el || !G || G.mode !== 'bot' || G.start) { if (el) el.innerHTML = ''; return; }
+  const sans = G.sans; if (!sans.length) { el.innerHTML = ''; return; }
+  if (!ECO_DB) { await loadEco(); if (!G || G.sans !== sans || !$('#openBox')) return; }
+  const nm = ecoName(sans), cur = matchOpening(sans, nm?.name || '', G.user), bot = BOTS[G.bot].name;
+  if (!nm && !cur) { el.innerHTML = ''; return; }
+  const name = nm?.name || cur.o.name;
+  let tip = '';
+  if (G.help !== false && cur && sans.length <= 30) {
+    const mine = cur.o.side === G.user, v = cur.v, last = sans.length - 1;
+    const varNow = v && !cur.out && last >= v.at ? `<p><b>${esc(v.when)}:</b> ${esc(v.fullNotes[last] || '')}</p>` : '';
+    tip = `${varNow}<p><b>${mine ? 'Your plan' : `How to play against it`}:</b> ${esc(mine ? cur.o.plan || cur.o.blurb : cur.o.face || cur.o.blurb)}</p>${cur.out ? `<p class="sub">${(cur.k % 2 === 0 ? 'w' : 'b') === G.user ? 'You' : esc(bot)} left the known line at move ${Math.floor(cur.k / 2) + 1}. From here, use the plan above and check every threat.</p>` : ''}`;
+  }
+  el.innerHTML = `<div class="opbox"><div class="oph"><span class="opl">Opening</span><b>${esc(name)}</b>${nm ? `<span class="chip">${nm.eco}</span>` : ''}</div>${tip}</div>`;
+}
 // ---------- Review ----------
 const mine = g => g.mode === 'local' ? new Set(['w', 'b']) : new Set([g.user]);
 const nameOf = (g, color) => g.mode === 'local' ? (color === 'w' ? 'White' : 'Black') : color === g.user ? (g.mode === "import" ? g.myName : S.name || "You") : oppNameOf(g);
@@ -1273,9 +1367,9 @@ function drawCline() {
   const idea = (d.idea || d.goodWhy || []).slice(0, 2);
   // Written for beginners: plain headings, the score in words, one idea per line.
   let body = `<div class="why"><b>What ${who === 'You' ? 'your' : `${who}'s`} move does</b>${list(idea)}</div>`;
-  if (weak) body += `<div class="why bad"><b>Why it's a ${LABEL[d.cls].toLowerCase()}</b><p>${esc(d.bad)}</p>${d.replyLine.length ? `<p class="line">What could happen next: ${esc(lineText(R.fens[i + 1], d.replyLine))}</p>` : ''}</div>`;
-  if (!d.isBest && d.bestSan && d.cls !== 'forced') {
-    body += `<div class="why good"><b>${weak ? 'A better move' : 'Even better'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why it\'s better:' : 'Your move was fine. This one was a little stronger, because:'}</p>${list(d.goodWhy.slice(0, 2))}
+  if (weak) body += `<div class="why bad"><b>Why it's a ${LABEL[d.cls].toLowerCase()}</b><p>${esc(d.bad)}</p>${d.rule ? `<p class="sub"><b>Rule of thumb:</b> ${esc(d.rule)}</p>` : ''}</div>`;
+  if (!d.isBest && d.bestSan && !['forced', 'best', 'great'].includes(d.cls)) {
+    body += `<div class="why good"><b>${weak ? 'A better move' : 'Even better'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why it\'s better:' : 'Your move was fine. This one was a little stronger, because:'}</p>${list(d.goodWhy.slice(0, 3))}${d.bestLine?.length > 1 ? `<p class="line">The idea: ${esc(lineText(R.fens[i], d.bestLine))}</p>` : ''}
       <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show it on the board</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
   }
   el.innerHTML = `<div class="mcard t-${d.cls}"><div class="clh"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${no}</b><span class="sub">${who}</span></div>
@@ -1404,7 +1498,7 @@ function projectElo(list, withInfo) {
   list.filter(g => g.mode !== 'local').forEach((g, i) => {
     const w = .92 ** i * (g.hints || g.undos ? .5 : 1), accE = g.sum && g.sum.n >= 10 ? ratingFromAcc(g.sum.acc) : null;
     const res = g.mode === 'bot' && BOTS[g.bot] ? { win: 1, loss: 0, draw: .5 }[outcome(g)] : undefined;
-    if (res != null) obs.push({ w, opp: BOTS[g.bot].elo || 3300, res });
+    if (res != null) obs.push({ w, opp: BOTS[g.bot].elo || parseInt(BOTS[g.bot].tag) || 3500, res });
     if (accE != null) obs.push({ w: w * .35, acc: accE });
   });
   const n = list.filter(g => g.mode === 'bot' && BOTS[g.bot] || g.sum && g.sum.n >= 10).filter(g => g.mode !== 'local').length;
@@ -1704,13 +1798,41 @@ function showPuzzles() {
   $('#pzDaily').onclick = () => { const a = PUZZLES.find(x => x[0] === dl.id); if (a) solvePuzzle(pzObj(a), true); };
   $('#pzGo').onclick = () => solvePuzzle(pickPuzzle());
 }
+// What a puzzle asks you to find, in plain words, from its themes: the goal, and what kind of move to look for.
+function pzGoal(pz) {
+  const t = new Set(pz.themes), n = Math.ceil((pz.moves.length - 1) / 2), mv = n === 1 ? 'one move' : `${n} moves`;
+  const mate = pz.themes.find(x => /^mateIn\d$/.test(x));
+  if (mate) { const k = +mate.slice(6); return { goal: `Checkmate in ${k === 5 ? '5 or more' : k}.`, look: t.has('backRankMate') ? 'The king is stuck behind its own pawns. Look at the back row.' : t.has('smotheredMate') ? 'The king is boxed in by its own pieces. A knight check can finish it.' : t.has('sacrifice') ? 'Every check, even ones that give up material. A sacrifice opens the king.' : k === 1 ? 'Every check you can give. One of them is mate.' : 'Checks first: forcing moves leave the other side no time.' }; }
+  const pick = [
+    ['defensiveMove', 'Save your position: stop the threat.', 'What is your opponent threatening? Find the move that deals with it.'],
+    ['equality', 'Hold the game: find the move that saves you.', 'Look for checks, trades or a defence that stops the attack.'],
+    ['promotion', 'Get a pawn to the last row.', 'Clear the way for your most advanced pawn, or stop the piece guarding its square.'],
+    ['underPromotion', 'Promote a pawn, maybe not to a queen.', 'Check what each promotion piece would do here.'],
+    ['fork', 'Win material with a fork.', 'A square where one piece attacks two things at once (often a knight or queen, often with check).'],
+    ['pin', 'Win material with a pin.', 'A piece that can\'t move because something bigger stands behind it.'],
+    ['skewer', 'Win material with a skewer.', 'Attack a big piece so that, when it moves, the one behind it falls.'],
+    ['discoveredAttack', 'Win material with a discovered attack.', 'Move one piece out of the way so another one attacks too.'],
+    ['doubleCheck', 'Attack with a double check.', 'Moving one piece can give check with two pieces at once.'],
+    ['hangingPiece', 'Win a free piece.', 'A piece with no defender, or with fewer defenders than attackers.'],
+    ['trappedPiece', 'Trap and win a piece.', 'An enemy piece with no safe squares left.'],
+    ['capturingDefender', 'Win material by removing a defender.', 'Which piece is guarding everything? Take it first.'],
+    ['deflection', 'Win material by pulling a defender away.', 'A defender with two jobs. Make it choose.'],
+    ['attraction', 'Lure a piece onto a bad square.', 'A sacrifice that drags the king or queen into a trap.'],
+    ['zugzwang', 'Put your opponent in zugzwang.', 'A quiet move that leaves the other side only bad moves.'],
+    ['quietMove', 'Find the winning quiet move.', 'The answer is not a check or a capture. Look for a move that creates an unstoppable threat.'],
+    ['advancedPawn', 'Use your advanced pawn.', 'A pawn close to promoting. Push it or clear its path.'],
+    ['exposedKing', 'Attack the open king.', 'Checks and threats near the king with few defenders.'],
+  ].find(([k]) => t.has(k));
+  if (pick) return { goal: pick[1], look: pick[2] };
+  return { goal: t.has('endgame') ? 'Win the endgame: find the strongest move.' : 'Win material or a big advantage.', look: 'Checks, captures and threats, in that order.' };
+}
 let PZS = null;
 function solvePuzzle(pz, daily = false, review = false) {
   const c = new Chess(pz.fen), user = c.turn() === 'w' ? 'b' : 'w';
   PZS = { pz, daily, review, c, i: 0, user, failed: false, done: false, busy: true, hint: 0, last: null };
   screen('puzzle', `${topbar(daily ? 'Daily puzzle' : 'Puzzle')}
     <div class="lesson"><div class="lboard"><div id="board"></div></div>
-      <div class="lside"><p class="lead" id="pzq">${user === 'w' ? 'White' : 'Black'} to move. Find the best move.</p>
+      <div class="lside"><div class="pzgoal" id="pzq"><span class="opl">${user === 'w' ? 'White' : 'Black'} to move</span><p class="lead"><b>Goal:</b> ${esc(pzGoal(pz).goal)}</p><p class="sub"><b>Look for:</b> ${esc(pzGoal(pz).look)}</p><p class="tiny">${(n => n === 1 ? 'You need one move.' : `You need ${n} moves; the other side answers in between.`)(Math.ceil((pz.moves.length - 1) / 2))}</p></div>
       <div id="pzmsg"></div><div class="controls" id="pzctl"></div></div></div>`, { wide: true, focus: true, nav: 'puzzles' });
   board = new Board($('#board'), { movable: () => PZS && !PZS.busy && !PZS.done ? PZS.user : null, dests: sq => PZS.c.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: pzMove });
   board.setFlip(user === 'b'); board.set(pz.fen, { animate: false }); board.deal();
@@ -2145,26 +2267,37 @@ function showOpenings() {
 }
 function showLesson(id, quiz = false, review = false) {
   const o = OPENINGS.find(x => x.id === id); if (!o) return;
-  const c = new Chess(), fens = [c.fen()], moves = [];
-  for (const s of o.moves) { moves.push(c.move(s)); fens.push(c.fen()); }
-  L = { o, fens, moves, ply: 0, mode: quiz ? 'quiz' : 'learn', review };
+  L = { o, line: -1, ply: 0, mode: quiz ? 'quiz' : 'learn', review };
   screen('lesson', `${topbar(o.name)}
     <div class="lesson"><div class="lboard"><div id="board"></div></div>
       <div class="lside"><div class="seg2">${seg('lmode', [['learn', 'Learn the moves'], ['quiz', 'Quiz me']], quiz ? 'quiz' : 'learn')}</div>
+        <div id="llines" class="llines"></div>
         <div id="lnote" class="mcard"></div>
         <div class="nav" id="lnav"><button class="btn" data-l="first" aria-label="Start">${I('first')}</button><button class="btn" data-l="prev" aria-label="Back">${I('back')}</button><button class="btn" data-l="next" aria-label="Next">${I('next')}</button><button class="btn" data-l="last" aria-label="End">${I('last')}</button></div>
         <div class="lmoves" id="lmoves"></div>
+        ${o.plan || o.face ? `<div class="card lplan">${o.plan ? `<p><b>Plan after the opening:</b> ${esc(o.plan)}</p>` : ''}${o.face ? `<p><b>If someone plays it against you:</b> ${esc(o.face)}</p>` : ''}</div>` : ''}
         <div class="stack"><button class="btn" id="lplay">${I('play')} Play from here vs ${BOTS[S.bot].name}</button></div></div></div>`, { wide: true, focus: true, nav: 'openings' });
   board = new Board($('#board'), { movable: () => L && !L.busy && L.ply < L.moves.length && new Chess(L.fens[L.ply]).turn() === L.o.side ? L.o.side : null, dests: sq => new Chess(L.fens[L.ply]).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: lessonMove });
-  board.setFlip(o.side === 'b'); board.set(fens[0], { animate: false }); board.deal();
+  board.setFlip(o.side === 'b');
+  setLine(quiz ? randomLine() : -1, 0);
+  board.set(L.fens[0], { animate: false }); board.deal();
   $$('[data-l]').forEach(b => b.onclick = () => lessonGo(b.dataset.l));
-  bindSeg('lmode', v => { L.mode = v; L.ply = 0; L.wrong = 0; L.msg = ''; L.showHint = false; lessonDraw(false); lessonAuto(900); });
+  bindSeg('lmode', v => { L.mode = v; setLine(v === 'quiz' ? randomLine() : -1, 0); L.wrong = 0; L.msg = ''; L.showHint = false; lessonDraw(false); lessonAuto(900); });
   $('#lplay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: o.side, fen: L.fens[L.ply] });
   lessonDraw(false); lessonAuto(1200);
 }
+// Which line the lesson follows: -1 = main line, otherwise a variation. Quizzes pick one at random, so the other side
+// doesn't always answer the same way.
+function randomLine() { const n = L.o.vars?.length || 0; return n && Math.random() < .55 ? Math.floor(Math.random() * n) : -1; }
+function setLine(k, ply) {
+  const o = L.o, v = k >= 0 ? o.vars[k] : null, sans = v ? v.full : o.moves;
+  const c = new Chess(), fens = [c.fen()], moves = [];
+  for (const s of sans) { moves.push(c.move(s)); fens.push(c.fen()); }
+  Object.assign(L, { line: k, v, fens, moves, notes: v ? v.fullNotes : o.notes, ply: clamp(ply, 0, moves.length) });
+}
 function lessonGo(k) {
   if (!L) return;
-  if (L.mode === 'quiz') { if (k === 'first' || k === 'prev') { L.ply = 0; L.wrong = 0; lessonDraw(); lessonAuto(); } return; }
+  if (L.mode === 'quiz') { if (k === 'first' || k === 'prev') { setLine(randomLine(), 0); L.wrong = 0; L.msg = ''; lessonDraw(); lessonAuto(); } return; }
   const n = L.moves.length, b = L.ply;
   L.ply = k === 'first' ? 0 : k === 'last' ? n : clamp(L.ply + (k === 'next' ? 1 : -1), 0, n);
   L.msg = '';
@@ -2173,38 +2306,47 @@ function lessonGo(k) {
 }
 function lessonDraw(animate = true) {
   if (view !== 'lesson' || !L) return;
-  const { o, fens, moves, ply } = L, m = moves[ply - 1];
+  const { o, fens, moves, ply, v } = L, m = moves[ply - 1];
   board.set(fens[ply], { last: m ? { from: m.from, to: m.to } : null, check: checkOf(new Chess(fens[ply])), animate });
   const nextM = moves[ply];
   board.setArrows(L.mode === 'learn' && nextM ? [{ from: nextM.from, to: nextM.to, color: 'green' }] : L.mode === 'quiz' && L.showHint && nextM ? [{ from: nextM.from, to: nextM.to, color: 'hint' }] : []);
-  const note = $('#lnote');
+  // line picker (learn mode): the main line and every variation, each with its condition
+  const ll = $('#llines');
+  if (ll) {
+    ll.innerHTML = L.mode === 'learn' && o.vars?.length ? `<div class="h">Lines</div><div class="lchips"><button class="lchip${L.line < 0 ? ' on' : ''}" data-line="-1">Main line</button>${o.vars.map((x, i) => `<button class="lchip${L.line === i ? ' on' : ''}" data-line="${i}">${esc(x.name)}</button>`).join('')}</div>` : '';
+    ll.querySelectorAll('[data-line]').forEach(b => b.onclick = () => { const k = +b.dataset.line; setLine(k, k >= 0 ? o.vars[k].at : 0); L.msg = ''; sound.play('pop'); lessonDraw(false); lessonAuto(700); });
+  }
+  const note = $('#lnote'), cond = i => v && i === v.at ? `<p class="lwhen">${esc(v.when)}:</p>` : '';
   if (L.mode === 'learn') {
-    const item = i => { const mm = moves[i]; return `<div class="lnote-i"><div class="clh"><span class="tag ${mm.color === o.side ? 't-best' : 't-good'}">${mm.color === o.side ? 'Your move' : 'Their move'}</span><b>${plyNo(fens[0], i)} ${esc(mm.san)}</b></div><p>${esc(o.notes[i] || '')}</p></div>`; };
+    const item = i => { const mm = moves[i]; return `<div class="lnote-i">${cond(i)}<div class="clh"><span class="tag ${mm.color === o.side ? 't-best' : 't-good'}">${mm.color === o.side ? 'Your move' : 'Their move'}</span><b>${plyNo(fens[0], i)} ${esc(mm.san)}</b></div><p>${esc(L.notes[i] || '')}</p></div>`; };
     const yourTurn = ply < moves.length && moves[ply].color === o.side;
-    note.innerHTML = (ply === 0 ? `<div class="clh"><span class="tag t-explore">${o.side === 'w' ? 'You play White' : 'You play Black'}</span></div><p><b>${o.name}.</b> ${o.blurb}</p>` : (ply >= 2 && moves[ply - 2].color === o.side ? item(ply - 2) : '') + item(ply - 1))
+    const head = v && ply === v.at ? `<div class="clh"><span class="tag t-explore">${esc(v.name)}</span></div><p class="lwhen">${esc(v.when)}.</p><p class="sub">The moves before this are the same as the main line.</p>` : `<div class="clh"><span class="tag t-explore">${o.side === 'w' ? 'You play White' : 'You play Black'}</span></div><p><b>${o.name}${v ? ': ' + esc(v.name) : ''}.</b> ${o.blurb}</p>`;
+    note.innerHTML = (ply === 0 || (v && ply === v.at) ? head : (ply >= 2 && moves[ply - 2].color === o.side ? item(ply - 2) : '') + item(ply - 1))
       + (L.msg ? `<p class="lmsg">${L.msg}</p>` : '')
-      + (ply >= moves.length ? '<p class="sub">That is the main line. Now try <b>Quiz me</b>.</p>' : yourTurn ? '<p class="sub">Your move: play the green arrow on the board.</p>' : '');
+      + (ply >= moves.length ? `<p class="sub">That is the end of this line.${o.vars?.length ? ' Pick another line above, or' : ' Now'} try <b>Quiz me</b>.</p>` : yourTurn ? '<p class="sub">Your move: play the green arrow on the board.</p>' : '');
   } else {
-    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p><div class="cact"><button class="btn sm primary" id="again">Again</button>${L.review && srsDue().length ? `<button class="btn sm" id="nextRev">Next review (${srsDue().length})</button>` : ''}</div>`
-      : `<div class="clh"><span class="tag t-retry">Quiz</span><b>Move ${plyNo(fens[0], ply)}</b></div><p>${L.msg || `Play the next move for ${o.side === 'w' ? 'White' : 'Black'}.`}</p>${L.wrong ? `<div class="cact"><button class="btn sm" id="qhint">${I('bulb')} Show me</button></div>` : ''}`;
-    $('#again')?.addEventListener('click', () => { L.ply = 0; L.wrong = 0; L.msg = ''; lessonDraw(); lessonAuto(); });
+    const lastOpp = ply > 0 && moves[ply - 1].color !== o.side && v && ply - 1 >= v.at ? `${cond(ply - 1)}<p><b>${esc(moves[ply - 1].san)}:</b> ${esc(L.notes[ply - 1] || '')}</p>` : '';
+    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}${v ? `: ${esc(v.name)}` : ''}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p>${o.vars?.length ? '<p class="sub">Each quiz picks a line at random, so the other side may answer differently next time.</p>' : ''}<div class="cact"><button class="btn sm primary" id="again">Again</button>${L.review && srsDue().length ? `<button class="btn sm" id="nextRev">Next review (${srsDue().length})</button>` : ''}</div>`
+      : `<div class="clh"><span class="tag t-retry">Quiz</span><b>Move ${plyNo(fens[0], ply)}</b></div>${lastOpp}<p>${L.msg || `Play the next move for ${o.side === 'w' ? 'White' : 'Black'}.`}</p>${L.wrong ? `<div class="cact"><button class="btn sm" id="qhint">${I('bulb')} Show me</button></div>` : ''}`;
+    $('#again')?.addEventListener('click', () => { setLine(randomLine(), 0); L.wrong = 0; L.msg = ''; lessonDraw(); lessonAuto(); });
     $('#nextRev')?.addEventListener('click', runReview);
     $('#qhint')?.addEventListener('click', () => { L.showHint = true; lessonDraw(false); });
   }
   $('#lnav').style.display = L.mode === 'learn' ? '' : 'none';
-  $('#lmoves').innerHTML = moves.map((mm, i) => `<span class="${i < ply ? 'done' : ''} ${mm.color === o.side ? 'mine' : ''}">${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${esc(mm.san)}</span>`).join(' ');
+  const n0 = v ? v.at : -1;
+  $('#lmoves').innerHTML = moves.map((mm, i) => `<span class="${i < ply ? 'done' : ''} ${mm.color === o.side ? 'mine' : ''}${i === n0 ? ' vstart' : ''}">${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${esc(mm.san)}</span>`).join(' ');
 }
 async function lessonAuto(wait = 600) {
   if (!L) return;
-  const mode = L.mode;
-  while (L && L.mode === mode && L.ply < L.moves.length && L.moves[L.ply].color !== L.o.side) {
-    L.busy = true; await sleep(wait); wait = 600; if (!L || L.mode !== mode) { if (L) L.busy = false; return; }
+  const mode = L.mode, line = L.line;
+  while (L && L.mode === mode && L.line === line && L.ply < L.moves.length && L.moves[L.ply].color !== L.o.side) {
+    L.busy = true; await sleep(wait); wait = 600; if (!L || L.mode !== mode || L.line !== line) { if (L) L.busy = false; return; }
     L.ply++; moveSound(L.moves[L.ply - 1], new Chess(L.fens[L.ply])); lessonDraw();
   }
   if (L) L.busy = false;
   if (L && L.mode === 'quiz' && L.ply >= L.moves.length) lessonDone();
 }
-function lessonMove(from, to) {
+async function lessonMove(from, to, promotion) {
   if (!L) return;
   const want = L.moves[L.ply];
   if (L.mode === 'learn') {
@@ -2213,12 +2355,30 @@ function lessonMove(from, to) {
     return;
   }
   if (want.from === from && want.to === to) {
-    L.ply++; L.msg = pick(['Correct!', 'Right!', 'Yes!']) + ' ' + (L.o.notes[L.ply - 1] || ''); L.showHint = false;
+    L.ply++; L.msg = pick(['Correct!', 'Right!', 'Yes!']) + ' ' + (L.notes[L.ply - 1] || ''); L.showHint = false;
     moveSound(want, new Chess(L.fens[L.ply])); lessonDraw(); lessonAuto();
-  } else {
-    L.wrong++; L.msg = 'Not the book move. Think about the idea of this opening and try again.'; sound.play('bad');
-    lessonDraw(false);
+    return;
   }
+  // Not this line's move. Another known line of this opening from the same position counts as right.
+  const fen = L.fens[L.ply], ply = L.ply, c = new Chess(fen);
+  let mv; try { mv = c.move({ from, to, promotion: promotion || 'q' }); } catch { return lessonDraw(false); }
+  const sameStart = k => { const line = k < 0 ? L.o.moves : L.o.vars[k].full; return line.length > ply && L.moves.slice(0, ply).every((m, i) => line[i] === m.san) && line[ply] === mv.san; };
+  const other = [-1, ...L.o.vars.map((_, i) => i)].find(k => k !== L.line && sameStart(k));
+  if (other !== undefined) {
+    setLine(other, ply + 1); L.showHint = false;
+    L.msg = `Also a book move${other >= 0 ? ` (${esc(L.o.vars[other].name)})` : ' (the main line)'}. ${esc(L.notes[ply] || '')} The quiz follows this line now.`;
+    moveSound(mv, c); lessonDraw(); lessonAuto(); return;
+  }
+  // Not in the book: ask the engine whether it is still a good move, so a fine move isn't called wrong.
+  L.busy = true; L.msg = 'Checking your move…'; lessonDraw(false); board.set(c.fen(), { last: { from, to }, animate: true });
+  let ok = false, loss = null;
+  try { const e0 = await evaluate(fen, 'depth 12 movetime 500'), e1 = await evaluate(c.fen(), 'depth 12 movetime 500'); loss = lossFor(e0, e1, mv.color); ok = loss < 4; } catch {}
+  if (!L || L.fens[L.ply] !== fen) return;
+  L.busy = false;
+  const book = `The book move is <b>${esc(want.san)}</b>: ${esc(L.notes[ply] || '')}`;
+  if (ok) { L.msg = `<b>${esc(mv.san)}</b> is a good move too, but it isn't the line you're learning. ${book} Play the book move to go on.`; L.showHint = true; sound.play('move'); }
+  else { L.wrong++; L.msg = loss != null && loss >= 10 ? `<b>${esc(mv.san)}</b> loses ground here (the engine says it costs about ${Math.round(loss)}% of your winning chances). Think about the idea of this opening and try again.` : 'Not the book move. Think about the idea of this opening and try again.'; sound.play('bad'); }
+  lessonDraw(false);
 }
 function lessonDone() {
   const done = store.get('openingsDone', {}); done[L.o.id] = Date.now(); store.set('openingsDone', done);
@@ -2234,14 +2394,17 @@ function showTheme(tab = S.ttab || 'board') {
   if (tab === 'board') body = `<div class="swgrid">${Object.entries(BOARDS).map(([k, [n, a, b]]) => `<button class="swb" data-t="${k}" aria-pressed="${S.theme === k}"><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'pieces') body = `<div class="swgrid">${Object.entries(PIECE_SETS).map(([k, n]) => `<button class="swp" data-p="${k}" aria-pressed="${S.set === k}"><span class="pp">${pieceSvg('n', 'w', '', k)}${pieceSvg('q', 'b', '', k)}</span><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'bg') body = `<div class="swgrid">${Object.entries(BGS).map(([k, [n, c]]) => `<button class="swb" data-bg="${k}" aria-pressed="${S.bg === k}"><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`;
-  if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', [['classic', 'Classic'], ['wood', 'Wood'], ['soft', 'Soft']], S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>`;
+  if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', SOUND_THEMES, S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>`;
   if (tab === 'more') body = `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>
+    <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
+    ${sw('hc', 'High contrast', 'Brighter text, clearer lines and bolder pieces', S.hc)}
+    <div class="h">Highlight colour</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
     <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="100" value="${S.size}">
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div><p class="tiny tcap" id="tcap" aria-live="polite"></p></div>
       <div class="tside"><div class="ttabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tbody">${body}</div></div></div>`, { wide: true });
@@ -2263,6 +2426,9 @@ function showTheme(tab = S.ttab || 'board') {
   const reset = () => { demoT.forEach(clearTimeout); demoT = []; board.select(null); board.set(P0, { animate: false, last: { from: 'f1', to: 'c4' } }); };
   const play = (fen, u) => { if (view !== 'theme') return fen; const c = new Chess(fen), m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4) }); board.set(c.fen(), { last: { from: m.from, to: m.to } }); moveSound(m, c); return c.fen(); };
   const ANIM_N = { off: 'Instant', fast: 'Fast', normal: 'Normal', slow: 'Slow', vslow: 'Very slow' }, BSP_N = { fast: 'Quick', normal: 'Normal', slow: 'Relaxed' };
+  bindSeg('ts', v => upd('ts', v));
+  $('#hc')?.addEventListener('change', e => upd('hc', e.target.checked));
+  bindSeg('hl', v => { upd('hl', v); cap('Highlight colour changed. It shows on the last move and selected piece.'); });
   bindSeg('anim', v => { upd('anim', v); reset(); demoT.push(setTimeout(() => { play(P0, 'f8c5'); cap(`Piece movement: <b>${ANIM_N[v]}</b>. That's how fast pieces move.`); }, 250)); });
   bindSeg('bsp', v => {
     upd('botSpeed', v); reset();

@@ -27,6 +27,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "windows": { "nsis": { "installMode": "currentUser" } },
     "publisher": "Kairos",
     "shortDescription": "Chess practice",
     "icon": [

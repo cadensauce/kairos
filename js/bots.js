@@ -2,7 +2,7 @@
 const LIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStrength: 'true', UCI_Elo: elo });
 const FULL = { MultiPV: 1, UCI_LimitStrength: 'false', 'Skill Level': 20 };
 
-export const LEVELS = ['Beginner', 'Casual', 'Club', 'Expert', 'Master'];
+export const LEVELS = ['Beginner', 'Casual', 'Club', 'Expert', 'Master', 'Bosses'];
 export const BOTS = [
   { name: 'Io', elo: 250, lvl: 0, hue: 200, blurb: 'Just learned how the pieces move', greet: 'Hi! I just learned how the horse moves. Go easy on me!', t: 260 },
   { name: 'Echo', elo: 400, lvl: 0, hue: 280, blurb: 'Knows the rules, misses a lot', greet: "Echo here. Let's have a fun game!", t: 170 },
@@ -19,9 +19,11 @@ export const BOTS = [
   { name: 'Hyperion', elo: 2600, lvl: 4, hue: 20, blurb: 'Grandmaster strength', greet: 'Few people beat me. Try anyway.', opts: LIM(2600), go: 'movetime 1200' },
   { name: 'Zeus', elo: 2850, lvl: 4, hue: 265, blurb: 'World-class', greet: 'Thunder is coming.', opts: LIM(2850), go: 'movetime 1500' },
   { name: 'Kronos', elo: 3100, lvl: 4, hue: 0, blurb: 'Beyond human', greet: 'Time is on my side.', opts: LIM(3100), go: 'movetime 2000' },
-  { name: 'Titan', elo: 0, lvl: 4, hue: 45, blurb: 'The engine at full strength', greet: "I don't make mistakes. Show me yours.", opts: FULL, go: 'movetime 3000' },
+  { name: 'Titan', elo: 0, tag: '3300+', lvl: 5, hue: 45, blurb: 'Boss: the engine at full strength', greet: "I don't make mistakes. Show me yours.", opts: FULL, go: 'movetime 2000' },
+  { name: 'Ouranos', elo: 0, tag: '3400+', lvl: 5, hue: 225, blurb: 'Boss: full strength, thinks twice as long', greet: 'The sky has no weak squares.', opts: FULL, go: 'movetime 4500' },
+  { name: 'Chaos', elo: 0, tag: 'Max', lvl: 5, hue: 300, blurb: 'Final boss: the strongest it gets. Almost unbeatable', greet: 'Before everything, there was me.', opts: FULL, go: 'depth 40 movetime 9000', max: true },
 ];
-export const eloText = b => b.elo ? '~' + b.elo : 'Max';
+export const eloText = b => b.elo ? '~' + b.elo : b.tag || 'Max';
 
 export const LINES = {
   botWins: ['Good game! The review shows where it turned.', 'That was fun. Want a rematch?', 'Good game! Check the review to see what to fix.'],

@@ -18,3 +18,7 @@
 
 Piece files (apart from the change noted for Kiwen) were taken from the open-source Lichess project (lila, `public/piece/`), whose COPYING.md lists the authors and licences above.
 Everything else (code, sounds, bots, lessons, situations) was made for Kairos.
+
+## Opening names
+
+`data/openings.json` is built from the Lichess chess-openings list (https://github.com/lichess-org/chess-openings), released under CC0 1.0 (public domain). Kairos only reformats it (move list to name and ECO code).

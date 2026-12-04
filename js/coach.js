@@ -166,7 +166,7 @@ export function whyGood(fen, m, ev, ply, max = 3) {
     const d = s => Math.abs(FILES.indexOf(s[0]) - 3.5) + Math.abs(+s[1] - 4.5);
     if (d(m.to) < d(m.from)) R.push('In the endgame the king is a strong piece; it walks toward the center to help.');
   }
-  if (m.piece === 'n' && ['c3', 'f3', 'c6', 'f6', 'd4', 'e4', 'd5', 'e5'].includes(m.to) && !R.some(x => x.startsWith('It develops'))) R.push('The knight is strongest near the center, where it reaches the most squares.');
+  if (m.piece === 'n' && (me === 'w' ? ['c3', 'f3', 'd4', 'e4', 'd5', 'e5'] : ['c6', 'f6', 'd5', 'e5', 'd4', 'e4']).includes(m.to) && !R.some(x => x.startsWith('It develops'))) R.push('The knight is strongest near the center, where it reaches the most squares.');
   if (m.piece === 'b' && ['g2', 'b2', 'g7', 'b7'].includes(m.to)) R.push('The bishop sits on the long diagonal, aiming across the whole board.');
   if (m.captured && !R.length) { const d = bal(fen, me); if (d >= 2) R.push('Trading pieces helps when you are ahead in material.'); }
   // mobility as a last, still specific, reason
@@ -188,35 +188,62 @@ export function whyGood(fen, m, ev, ply, max = 3) {
   return [...new Set(R)].slice(0, max);
 }
 
-// Why the played move was a problem (and a "kind" for the game tips).
-export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, cls, loss, ply, opp }) {
+// Why the played move was a problem (and a "kind" for the game tips). Compares where the played move leads with
+// where the best move leads (material at the end of both engine lines), names the reply that punishes it, says what
+// that reply does, and how much the winning chances dropped.
+const RULE = {
+  hang: 'Before every move, ask: "After this, what can they take?" Check each piece your move leaves without a guard.',
+  missedWin: 'Every turn, look at every capture you can make. A piece with no defender is free.',
+  missedMate: 'Look at every check first. Checks are the moves that can end the game.',
+  allowedMate: 'Before you move, look at the checks your opponent will have, especially near your king.',
+  missedFork: 'Knights and queens can hit two things at once. Look for squares that attack two pieces or the king.',
+  opening: 'In the opening: develop a new piece each move, fight for the center, castle early, and don\'t grab pawns if it costs time.',
+  middle: 'Look at your opponent\'s best reply before you move, not only at your own plan.',
+  endgame: 'In the endgame, every pawn and every tempo counts. Activate your king and count the moves in pawn races.',
+};
+export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, loss, ply, opp }) {
   const me = move.color, sign = me === 'w' ? 1 : -1;
   const mv = e => e.mate == null ? null : (e.cp * sign > 0 ? 1 : -1) * Math.abs(e.mate);
   const mateB = mv(evB), mateA = mv(evA), bm = moveOf(fen, best), rm = moveOf(fenAfter, reply);
-  if (mateB > 0 && !(mateA > 0)) return { text: `You had checkmate in ${mateB} and missed it. Always look at every check first.`, kind: 'missedMate' };
-  if (mateA != null && mateA < 0 && !(mateB != null && mateB < 0)) return { text: `This lets ${opp} checkmate you in ${-mateA}${rm ? `, starting with ${rm.san}` : ''}. Watch the squares around your king.`, kind: 'allowedMate' };
-  // material lost over the opponent's best line
-  let lost = 0;
-  if (evA.pv?.length) lost = bal(fenAfter, me) - bal(playLine(fenAfter, evA.pv, 5).fen, me);
-  if (rm && rm.captured && VAL[rm.captured] >= 3 && loss >= 10) return { text: `It leaves your ${NAME[rm.captured]} on ${rm.to} open. ${cap(opp)} can take it with ${rm.san}${lost >= 3 ? ` and you lose about ${lost} points` : ''}.`, kind: 'hang' };
-  if (bm && bm.captured && VAL[bm.captured] >= 3 && !move.captured && loss >= 5) return { text: `You missed a free ${NAME[bm.captured]}: ${bm.san} would have won it.`, kind: 'missedWin' };
-  if (bm && loss >= 5) { const f = forkOf(fen, bm); if (f) return { text: `You missed a fork: ${bm.san} would have attacked the ${NAME[f[0]]} and ${NAME[f[1]]} together.`, kind: 'missedFork' }; }
-  if (lost >= 2 && loss >= 10) return { text: `After this, ${opp} can win about ${lost} points of material${rm ? `, starting with ${rm.san}` : ''}.`, kind: 'hang' };
+  const bestL = playLine(fen, evB.pv?.length ? evB.pv : best ? [best] : [], 7), playL = playLine(fenAfter, evA.pv || [], 6);
+  const lost = bal(bestL.fen, me) - bal(playL.fen, me);
+  const won = bal(bestL.fen, me) - bal(fen, me);
+  const replyTxt = playL.sans.length ? lineText(fenAfter, playL.sans.slice(0, 4)) : '';
+  const bestTxt = bestL.sans.length ? lineText(fen, bestL.sans.slice(0, 4)) : '';
+  const pB = Math.round(forMover(evB.cp, me)), pA = Math.round(forMover(evA.cp, me));
+  const chances = loss >= 8 && pB !== pA ? ` Your winning chances drop from ${pB}% to ${pA}%.` : '';
+  const rWhy = rm ? whyGood(fenAfter, rm, { cp: evA.cp, mate: evA.mate, pv: evA.pv }, ply + 1, 2).filter(t => !/^It (develops|grabs|makes room|moves the)/.test(t)) : [];
+  const answer = rm ? ` ${cap(opp)}'s best answer is ${rm.san}${rWhy.length ? ': ' + rWhy[0].replace(/^It /, 'it ').replace(/\.$/, '') : ''}.` : '';
+  const out = (head, kind, tail = answer) => ({ text: `${head}${tail}${replyTxt && !tail.includes(replyTxt) ? ` A likely line: ${replyTxt}.` : ''}${chances}`, kind, rule: RULE[kind] || '' });
+  if (mateB > 0 && !(mateA > 0)) return out(`You had checkmate in ${mateB}${bestTxt ? `: ${bestTxt}` : ''}, and this move misses it.`, 'missedMate', '');
+  if (mateA != null && mateA < 0 && !(mateB != null && mateB < 0)) return out(`This lets ${opp} checkmate you in ${-mateA}${rm ? `, starting with ${rm.san}` : ''}.`, 'allowedMate', '');
+  // material the move gives away (compared with the best move, not just this turn)
+  if (lost >= 2 && rm?.captured && VAL[rm.captured] >= 3 && !move.captured)
+    return out(`It leaves your ${NAME[rm.captured]} on ${rm.to} without enough protection. ${cap(opp)} takes it with ${rm.san}${lost >= 3 ? `, and you end up about ${lost} points worse off than after ${bm ? bm.san : 'the best move'}` : ''}.`, 'hang', '');
+  if (bm && won >= 2 && lost >= 2 && (bm.captured || bm.san.includes('+')))
+    return out(`You missed winning material: ${bm.san} wins about ${won} point${won > 1 ? 's' : ''}${bestTxt ? ` (${bestTxt})` : ''}.`, 'missedWin');
+  if (bm && loss >= 5) { const f = forkOf(fen, bm); if (f) return out(`You missed a fork: ${bm.san} attacks the ${NAME[f[0]]} and the ${NAME[f[1]]} at the same time, and one of them falls.`, 'missedFork'); }
+  if (lost >= 2) return out(`After this, ${opp} comes out about ${lost} points of material ahead of where the best move would leave you${rm ? `, starting with ${rm.san}` : ''}.`, 'hang', rWhy.length ? ` ${rm.san}: ${rWhy[0].replace(/^It /, 'it ')}` : '');
+  if (lost >= 1 && rm?.captured && !move.captured && loss >= 5) return out(`It leaves your ${NAME[rm.captured]} on ${rm.to} unprotected: ${opp} can take it with ${rm.san}.`, loss >= 10 ? 'hang' : null, rWhy.length > 1 ? ` Then ${rWhy[1].replace(/^It /, 'it ').replace(/\.$/, '')}.` : '');
   const pieces = (fen.split(' ')[0].match(/[nbrqNBRQ]/g) || []).length;
   const kind = loss >= 10 ? (ply < 20 ? 'opening' : pieces <= 6 ? 'endgame' : 'middle') : null;
-  if (rm && loss >= 5) return { text: `It gives ${opp} a strong reply: ${rm.san}.`, kind };
-  return { text: cls === 'good' ? 'A fine move, just not the most accurate.' : 'It lets your position slip a little.', kind };
+  if (rm && loss >= 5) return out(lost <= 0 ? `No material is lost right away, but it gives ${opp} a strong reply.` : `It gives ${opp} a strong reply.`, kind);
+  return out(loss >= 2 ? 'A playable move, but it lets your position slip a little.' : 'A fine move, just not the most accurate.', kind, '');
 }
 
-export function classify(loss, uci, best, legal, gap, kind) {
+// Move labels, by how much the move lowered your chances to win (win% points, like the big chess sites):
+// best = the engine's move (or as good), excellent < 2, good < 5, inaccuracy < 10, mistake < 20, blunder 20+.
+// "Great" = the only good move in a position where the rest lose clearly (not a plain recapture or a check escape).
+export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (legal === 1) return 'forced';
-  if (uci === best) return gap >= 10 ? 'great' : 'best';
+  if (uci === best || loss < 0.5) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
   if (loss < 2) return 'excellent';
   if (loss < 5) return 'good';
   if (loss < 10) return 'inaccuracy';
   if (['missedWin', 'missedMate', 'missedFork'].includes(kind)) return 'miss';
-  return loss < 15 ? 'mistake' : 'blunder';
+  return loss < 20 ? 'mistake' : 'blunder';
 }
+export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
 const phaseOf = (fen, ply) => {
   const npm = (fen.split(' ')[0].match(/[nbrqNBRQ]/g) || []).reduce((s, ch) => s + VAL[ch.toLowerCase()], 0);
@@ -229,7 +256,8 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0) {
     const loss = lossFor(ev[i], ev[i + 1], m.color), uci = uciOf(m), ply = firstPly + i;
     const gap = ev[i].second ? Math.max(0, forMover(ev[i].cp, m.color) - forMover(ev[i].second.cp, m.color)) : 0;
     const bad = uci === ev[i].best ? { text: '', kind: null } : whyBad({ fen: fens[i], fenAfter: fens[i + 1], move: m, best: ev[i].best, reply: ev[i + 1].best, evB: ev[i], evA: ev[i + 1], loss, ply, opp });
-    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind);
+    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
+    if (!BAD.includes(cls)) bad.kind = null;
     const bm = moveOf(fens[i], ev[i].best);
     const bestLine = playLine(fens[i], ev[i].pv?.length ? ev[i].pv : ev[i].best ? [ev[i].best] : [], 5);
     const replyLine = playLine(fens[i + 1], ev[i + 1].pv, 4);
@@ -238,7 +266,7 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0) {
     const idea = isBest ? whyGood(fens[i], m, ev[i], ply) : whyGood(fens[i], m, { cp: ev[i + 1].cp, mate: ev[i + 1].mate }, ply);
     return {
       mover: m.color, loss, cls, acc: accOf(loss, cls), kind: bad.kind, phase: phaseOf(fens[i], ply),
-      bad: bad.text, bestSan: bm?.san || '', bestUci: ev[i].best, isBest, idea,
+      bad: bad.text, rule: bad.rule || "", bestSan: bm?.san || '', bestUci: ev[i].best, isBest, idea,
       goodWhy: isBest ? idea : whyGood(fens[i], bm, ev[i], ply),
       bestLine: bestLine.sans, replyLine: replyLine.sans,
     };
