@@ -235,7 +235,8 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .pw.deal img { animation: deal .5s var(--ease) both; animation-delay: inherit; }
 @keyframes deal { from { opacity: 0; transform: translateY(-50%) scale(.6); } }
 .pw.in img { animation: pop .4s var(--ease); }
-.mini { width: 16px; height: 16px; margin-right: -4px; }
+.mini { width: 20px; height: 20px; margin-right: -5px; }
+.mini.b { filter: drop-shadow(0 0 .7px rgba(255,255,255,.75)) drop-shadow(0 0 .7px rgba(255,255,255,.5)); }
 .cb-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .cb-svg polygon, .cb-svg circle { animation: none; }
 .cb-badge { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
@@ -252,7 +253,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .pstrip { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: 6px 0; position: relative; }
 .pstrip .av { width: 36px; height: 36px; font-size: var(--fs-sm); }
 .pname { font-weight: 650; font-size: var(--fs-sm); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.caps { display: flex; align-items: center; min-height: 16px; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+.caps { display: flex; align-items: center; min-height: 20px; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
 .adv { margin-left: 8px; font-weight: 600; }
 .warn { color: var(--bad); }
 .dots { display: inline-flex; gap: 3px; margin-left: 4px; }
@@ -854,3 +855,6 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 }
 .hnav .ti { width: 40px; height: 40px; border-radius: 12px; background: var(--panel-3); display: grid; place-items: center; flex: none; }
 .hnav .ti svg.i { width: 22px; height: 22px; }
+.top .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top > :not(.title) { flex-shrink: 0; }
+@media (max-width: 350px) { .top .title:has(+ #rpSave) { visibility: hidden; } }

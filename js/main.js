@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=34';
-import { engine, evaluate } from './engine.js?v=34';
-import { sound, SOUND_THEMES } from './sound.js?v=34';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=34';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=34';
-import { Link, newCode } from './net.js?v=34';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=34';
-import { WORDS, WORD_GROUPS } from './words.js?v=34';
-import { PUZZLES } from './puzzles.js?v=34';
-import { ENDGAMES } from './endgames.js?v=34';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=36';
+import { engine, evaluate } from './engine.js?v=36';
+import { sound, SOUND_THEMES } from './sound.js?v=36';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=36';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=36';
+import { Link, newCode } from './net.js?v=36';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=36';
+import { WORDS, WORD_GROUPS } from './words.js?v=36';
+import { PUZZLES } from './puzzles.js?v=36';
+import { ENDGAMES } from './endgames.js?v=36';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -21,7 +21,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kairos:' + k, JSON.stringify(v)); } catch {} },
 };
 const P = {
-  back: 'M15 18l-6-6 6-6', next: 'M9 18l6-6-6-6', first: 'M18 18l-6-6 6-6M6 6v12', last: 'M6 18l6-6-6-6M18 6v12',
+  back: 'M15 18l-6-6 6-6', save: 'M6 3h12v18l-6-4-6 4V3z', next: 'M9 18l6-6-6-6', first: 'M18 18l-6-6 6-6M6 6v12', last: 'M6 18l6-6-6-6M18 6v12',
   sound: 'M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14', mute: 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
   expand: 'M8 3H3v5M21 8V3h-5M3 16v5h5M16 21h5v-5', shrink: 'M3 8h5V3M16 3v5h5M8 21v-5H3M21 16h-5v5',
   flip: 'M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4', info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01',
@@ -525,7 +525,7 @@ function rematchOnline() {
 function saveWatched(m) {
   if (!m.id || !(m.sans || []).length) return;
   const list = store.get('watched', []), i = list.findIndex(x => x.id === m.id);
-  const rec = { id: m.id, white: m.white, black: m.black, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, date: Date.now() };
+  const rec = { id: m.id, white: m.white, black: m.black, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, tc: m.tc || null, date: Date.now() };
   if (i >= 0) list[i] = rec; else { list.unshift(rec); if (!W?.savedToast) toast('Game saved to Games › Watched, so you can replay it.'); }
   if (W) W.savedToast = true;
   store.set('watched', list.slice(0, 50));
@@ -543,8 +543,9 @@ function showReplay(id, watched = false, given = null) {
   const c = new Chess(g.start || undefined), fens = [c.fen()], moves = [];
   for (const s of g.sans) { try { moves.push(c.move(s)); fens.push(c.fen()); } catch { break; } }
   const names = gameNames(g, watched);
-  RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length };
-  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary" id="rpSave">Save</button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length, badges: {} };
+  RP.clocked = RP.timed && !!g.tc?.base;
+  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div>
         <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
@@ -575,7 +576,19 @@ function showReplay(id, watched = false, given = null) {
   bindSeg('rpsp', v => { RP.speed = +v; S.rpSpeed = v; save(); if (RP.playing) rpSchedule(); });
   rpDraw(false); board.deal();
 }
+// Each player's clock at the current point of a replay, rebuilt from the time control and the time each move took.
+// "spent" is how long the player to move has been thinking so far (while the replay plays).
+function rpClocks(spent) {
+  const r = RP; if (!r?.clocked || view !== 'replay') return;
+  const tc = r.g.tc, mt = r.g.mt, n = r.moves.length, t = { w: tc.base, b: tc.base };
+  for (let i = tc.all ? 0 : 1; i < r.ply; i++) t[r.moves[i].color] += tc.inc - mt[i];
+  const turn = r.ply < n ? r.moves[r.ply].color : (r.fens[r.ply].split(' ')[1]);
+  if (r.ply < n && spent) t[turn] -= spent;
+  if (r.ply === n && /time/i.test(r.g.reason || '') && r.g.result !== '1/2-1/2') t[r.g.result === '1-0' ? 'b' : 'w'] = 0;
+  $$('[data-rpc]').forEach(el => { const c = el.dataset.rpc; el.textContent = fmt(t[c]); el.classList.toggle('on', r.ply < n && c === turn); el.classList.toggle('low', t[c] < 20000 && c === turn); });
+}
 function rpGo(k) {
+
   if (!RP) return;
   if (k === 'play') { if (RP.playing) { rpPause(); return rpDraw(false); } RP.ex = null; if (RP.ply >= RP.moves.length) RP.ply = 0; RP.playing = true; rpDraw(true); return rpSchedule(); }
   rpPause(); RP.ex = null;
@@ -590,7 +603,8 @@ function rpSchedule() {
   if (!RP.playing || RP.ex || view !== 'replay') return;
   if (RP.ply >= RP.moves.length) { RP.playing = false; return rpDraw(false); }
   const r = RP, raw = r.timed ? r.g.mt[r.ply] : 1000, need = Math.max(250, raw / r.speed), t0 = Date.now();
-  const think = () => { const el = $('#rpthink'); if (el) el.textContent = `${(n => n + (n === 'You' ? ' are' : ' is'))(r.names[r.moves[r.ply]?.color] || '')} thinking… ${secs(Math.min(raw, (Date.now() - t0) * r.speed))}${r.timed ? ` of ${secs(raw)}` : ''}`; };
+  let think = () => { const el = $('#rpthink'); if (el) el.textContent = `${(n => n + (n === 'You' ? ' are' : ' is'))(r.names[r.moves[r.ply]?.color] || '')} thinking… ${secs(Math.min(raw, (Date.now() - t0) * r.speed))}${r.timed ? ` of ${secs(raw)}` : ''}`; };
+  const think0 = think; think = () => { think0(); rpClocks(Math.min(raw, (Date.now() - t0) * r.speed)); };
   r.iv = setInterval(think, 200); timers.push(r.iv); rpDraw(false); think();
   r.to = setTimeout(() => {
     if (RP !== r || !r.playing || view !== 'replay') return;
@@ -602,8 +616,9 @@ function rpDraw(animate) {
   const r = RP, c = r.ex ? r.ex.c : new Chess(r.fens[r.ply]);
   const h = r.ex ? c.history({ verbose: true }) : [], lm = r.ex ? h[h.length - 1] : r.moves[r.ply - 1];
   board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
-  const top = board.flip ? 'w' : 'b', strip = col => `<span class="av friend">${esc(r.names[col][0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>`;
-  $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w');
+  board.setBadge(!r.ex && r.ply > 0 && r.badges[r.ply - 1] ? { sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] } : null);
+  const top = board.flip ? 'w' : 'b', strip = col => `<span class="av friend">${esc(r.names[col][0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${r.clocked && !r.ex ? `<div class="clock" data-rpc="${col}"></div>` : ''}`;
+  $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w'); rpClocks(0);
   $('#rpPlay').innerHTML = r.playing ? `${I('pause')} Pause` : `${I('play')} Play`;
   $('#rpbar').innerHTML = r.ex ? `<div class="why"><b>Trying your own moves</b><p>The replay is paused at move ${Math.ceil(r.ply / 2) || 1}.</p><div class="cact"><button class="btn sm primary" id="rpBack">Back to the game</button><button class="btn sm" id="rpUndo">${I('undo')} Undo</button></div></div>` : (r.playing ? '<p class="tiny" id="rpthink"></p>' : '');
   $('#rpBack')?.addEventListener('click', () => { r.ex = null; rpDraw(true); });
@@ -632,6 +647,8 @@ async function rpInfo() {
     const b = await get(i), a = await get(i + 1); if (b && a) loss = lossFor(b, a, m.color);
   } catch {}
   if (RP !== r || r.ply - 1 !== i || r.ex) return;
+  const bc = loss == null ? null : loss >= 20 ? 'blunder' : loss >= 10 ? 'mistake' : loss >= 5 ? 'inaccuracy' : null;
+  if (bc) { r.badges[i] = bc; board.setBadge({ sq: m.to, cls: bc }); }
   const why = whyGood(r.fens[i], m, null, i, 3);
   const txt = loss != null && loss >= 20 ? '<b>No clear reason.</b> This was a blunder: it gave away a big part of the game.'
     : `Possible reasons: ${why.length ? why.join(' ') : (ideaOf(m, i) || 'a quiet move that keeps the position steady.')}${loss != null && loss >= 10 ? ' It was a mistake, though: there was a clearly better move.' : ''}`;
@@ -643,7 +660,7 @@ let W = null;
 function watchMsg() {
   if (!G || G.mode !== 'online' || G.code !== link?.code) return null;
   const me = S.name || (G.user === 'w' ? 'White' : 'Black'), opp = G.oppName && G.oppName !== 'Friend' ? G.oppName : (G.user === 'w' ? 'Black' : 'White');
-  return { t: 'watch', id: G.id, sans: G.sans, mt: G.mt || [], start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null };
+  return { t: 'watch', id: G.id, sans: G.sans, mt: G.mt || [], start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null, tc: G.time || null };
 }
 function pushWatch() { if (link?.isHost && link.watchers.size) { const m = watchMsg(); if (m) link.broadcast(m); } }
 function drawWatchers() { const el = $('#wcount'); if (el && G) el.textContent = G.watchers ? ` · ${G.watchers} watching` : ''; }
@@ -746,11 +763,17 @@ function showGame() {
   drawWatchers();
   if (G.clock) timers.push(setInterval(tick, 200));
 }
+// The coach's verdict sits on the piece you just moved; it stays after the bot replies unless that piece was taken.
+function gameBadge() {
+  const n = G?.sans.length || 0, b = G?.badges; if (!b || !n) return null;
+  if (b[n - 1]) return b[n - 1];
+  return b[n - 2] && lastOf(C)?.to !== b[n - 2].sq ? b[n - 2] : null;
+}
 function syncBoard(animate = true) {
   if (view !== 'game' || !board) return;
   G.viewPly = null;
   board.set(C.fen(), { last: lastOf(C), check: checkOf(C), animate });
-  board.setArrows(G.hintArrow ? [G.hintArrow] : []);
+  board.setArrows(G.hintArrow ? [G.hintArrow] : []); board.setBadge(gameBadge());
   drawStrips(); drawMoves(); drawControls();
   if (G.mode === 'bot') showOpening();
 }
@@ -812,7 +835,7 @@ function viewPly(p) {
   G.viewPly = p;
   const c = new Chess(G.fens[p]);
   let last = null; if (p > 0) { const m = moveOf(G.fens[p - 1], null) || null; try { const mm = new Chess(G.fens[p - 1]).move(G.sans[p - 1]); last = { from: mm.from, to: mm.to }; } catch {} void m; }
-  board.set(G.fens[p], { last, check: checkOf(c) }); board.setArrows([]);
+  board.set(G.fens[p], { last, check: checkOf(c) }); board.setArrows([]); board.setBadge(p > 0 && G.badges?.[p - 1] ? G.badges[p - 1] : null);
   sound.play('move'); drawStrips(); drawMoves();
 }
 function drawControls() {
@@ -918,7 +941,7 @@ function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false;
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') pushWatch();
@@ -1035,6 +1058,7 @@ function takeBack(n) {
   for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); G.mt?.pop(); }
   G.undos = (G.undos || 0) + 1;
   G.lastT = Date.now();
+  for (const k in G.badges || {}) if (+k >= G.sans.length) delete G.badges[k];
   G.hold = false; G.hintArrow = null; hideCoach(); if ($("#whyBox")) $("#whyBox").innerHTML = ""; saveCurrent(); sound.play('move'); syncBoard(true);
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board) { board.setFlip(orient()); drawStrips(); } }, 350);
   if (G.mode === 'bot') { prepCoach(); maybeBot(); }
@@ -1097,6 +1121,7 @@ async function coachCheck(mv, fenBefore) {
     const bestLine = playLine(fenBefore, evB.pv || [], 5).sans;
     const lineP = s => s.length > 1 ? `<p class="line">The idea: ${esc(lineText(fenBefore, s))}</p>` : '';
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
+    (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
     const canUndo = G.help !== false && G.coach && !G.goal;
@@ -2517,7 +2542,7 @@ async function fetchLichess(name) {
     const sans = x.moves.split(' '), left = (x.clocks || []).slice(0, x.moves.split(" ").length).map(c => c * 10), base = (x.clock?.initial || 0) * 1000, inc = (x.clock?.increment || 0) * 1000;
     out.push({ ext: 'li:' + x.id, src: 'lichess', user: me, myName: me === 'w' ? wn : bn, oppName: me === 'w' ? bn : wn, sans, start: x.initialFen || null,
       result: x.winner ? (x.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2', reason: LI_REASON[x.status] || 'Game over', date: x.createdAt,
-      mt: left.length === sans.length && base ? spentMs(left, base, inc) : [] });
+      mt: left.length === sans.length && base ? spentMs(left, base, inc) : [], tc: base ? { base, inc, all: 1 } : null });
   }
   return out;
 }
@@ -2541,7 +2566,7 @@ async function fetchChesscom(name) {
       const tc = String(x.time_control || ''), left = [...x.pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(k => ((+k[1] * 60 + +k[2]) * 60 + +k[3]) * 1000);
       const timed = !tc.includes('/') && left.length === sans.length, base = parseFloat(tc) * 1000, inc = (parseFloat(tc.split('+')[1]) || 0) * 1000;
       out.push({ ext: 'cc:' + (x.uuid || x.url), src: 'chesscom', user: me, myName: me === 'w' ? x.white.username : x.black.username, oppName: me === 'w' ? x.black.username : x.white.username,
-        sans, start, result, reason, date: (x.end_time || 0) * 1000, mt: timed && base ? spentMs(left, base, inc) : [] });
+        sans, start, result, reason, date: (x.end_time || 0) * 1000, mt: timed && base ? spentMs(left, base, inc) : [], tc: timed && base ? { base, inc, all: 1 } : null });
     }
   }
   return out;
@@ -2549,7 +2574,7 @@ async function fetchChesscom(name) {
 function addImported(list) {
   const games = store.get('games', []), have = new Set(games.map(g => g.ext).filter(Boolean)), ids = new Set(games.map(g => g.id));
   let n = 0, id = Date.now();
-  for (const x of list) { if (have.has(x.ext)) continue; while (ids.has(id)) id++; ids.add(id); games.push({ id, mode: 'import', hints: 0, ...x }); n++; }
+  for (const x of list) { if (have.has(x.ext)) { const o = games.find(g => g.ext === x.ext); if (o && !o.tc && x.tc) Object.assign(o, { tc: x.tc, mt: x.mt }); continue; } while (ids.has(id)) id++; ids.add(id); games.push({ id, mode: 'import', hints: 0, ...x }); n++; }
   games.sort((a, b) => (b.date || 0) - (a.date || 0));
   store.set('games', games.slice(0, 150));
   return n;
@@ -2793,11 +2818,45 @@ function pgnOf(g, names) {
   out.push(g.result || '*');
   return Object.entries(head).map(([k, v]) => `[${k} "${String(v).replace(/["\\]/g, '')}"]`).join('\n') + '\n\n' + out.join(' ') + '\n';
 }
+// Short game links: each move is stored as its number among the legal moves (1-2 characters), move times as
+// tenths of a second in a compact number code, plus names, result, date and clock. Old long links still open.
+const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const REASONS = ['Checkmate', 'Resigned', 'Time', 'Out of time', 'Stalemate', 'Repetition', 'Not enough pieces', '50-move rule', 'Draw agreed', 'Draw', 'Left the game', 'Game over', 'Lost'];
+const vEnc = v => { v = Math.max(0, Math.round(+v || 0)); let s = ''; while (v >= 32) { s += A64[32 + (v % 32)]; v = Math.floor(v / 32); } return s + A64[v]; };
+function vDec(s, at) { let v = 0, mul = 1; for (;;) { const d = A64.indexOf(s[at.i++]); if (d < 0) throw new Error('bad'); if (d < 32) return v + d * mul; v += (d - 32) * mul; mul *= 32; } }
+const vAll = s => { const at = { i: 0 }, out = []; while (at.i < s.length) out.push(vDec(s, at)); return out; };
+const encF = s => encodeURIComponent(s).replace(/\./g, '%2E');
 function shareLink(g, names) {
-  const p = { w: names.w, b: names.b, s: g.sans.join(' '), r: g.result, t: g.reason, d: g.date };
-  if (g.start) p.f = g.start;
-  if ((g.mt || []).length === g.sans.length) p.m = g.mt.map(x => Math.round(x / 100));
-  return location.origin + location.pathname + '#g=' + b64e(JSON.stringify(p));
+  try { return shortLink(g, names); } catch {
+    const p = { w: names.w, b: names.b, s: g.sans.join(" "), r: g.result, t: g.reason, d: g.date };
+    if (g.start) p.f = g.start;
+    if ((g.mt || []).length === g.sans.length) p.m = g.mt.map(x => Math.round(x / 100));
+    return location.origin + location.pathname + "#g=" + b64e(JSON.stringify(p));
+  }
+}
+function shortLink(g, names) {
+  const c = new Chess(g.start || undefined); let mv = '';
+  for (const s of g.sans) { const list = c.moves(), i = list.indexOf(c.move(s).san); if (i < 0) throw new Error("move");mv += i < 62 ? A64[i] : '_' + vEnc(i - 62); }
+  const tc = g.tc?.base && (g.mt || []).length === g.sans.length ? vEnc(g.tc.base / 1000) + vEnc(g.tc.inc / 1000) + vEnc(g.tc.all ? 1 : 0) : '';
+  const ri = REASONS.indexOf(g.reason);
+  const f = ['2', encF(String(names.w).slice(0, 30)), encF(String(names.b).slice(0, 30)), mv,
+    (g.mt || []).length === g.sans.length ? g.mt.map(x => vEnc(x / 100)).join('') : '',
+    { '1-0': 'w', '0-1': 'b', '1/2-1/2': 'd' }[g.result] || 'u', ri >= 0 ? A64[ri] : encF(String(g.reason || '').slice(0, 30)),
+    vEnc((g.date || Date.now()) / 60000), tc, g.start ? encF(g.start) : ''];
+  while (!f[f.length - 1]) f.pop();
+  return location.origin + location.pathname + '#g=' + f.join('.');
+}
+function readShort(code) {
+  const f = code.split('.'), dec = s => decodeURIComponent(s || '');
+  const start = f[9] ? dec(f[9]) : null, c = new Chess(start || undefined), sans = [], ms = f[3] || '';
+  for (let k = 0; k < ms.length && sans.length < 600;) {
+    let i; if (ms[k] === '_') { const at = { i: k + 1 }; i = 62 + vDec(ms, at); k = at.i; } else { i = A64.indexOf(ms[k]); k++; }
+    const list = c.moves(); if (i < 0 || i >= list.length) break; sans.push(c.move(list[i]).san);
+  }
+  const t = f[8] ? vAll(f[8]) : null, rc = f[6] || '';
+  return { w: dec(f[1]), b: dec(f[2]), s: sans.join(' '), m: f[4] ? vAll(f[4]) : null, r: { w: '1-0', b: '0-1', d: '1/2-1/2' }[f[5]] || '*',
+    t: rc.length === 1 && A64.indexOf(rc) < REASONS.length ? REASONS[A64.indexOf(rc)] : dec(rc), d: f[7] ? vAll(f[7])[0] * 60000 : Date.now(), f: start,
+    c: t && t[0] ? { base: t[0] * 1000, inc: (t[1] || 0) * 1000, all: t[2] ? 1 : undefined } : null };
 }
 function shareSheet(g, watched = false) {
   const names = gameNames(g, watched), url = shareLink(g, names);
@@ -2810,10 +2869,10 @@ function shareSheet(g, watched = false) {
 }
 // Opening a shared link: show the replay. "Save" keeps it under Games › Watched.
 function openShared(code) {
-  let p; try { p = JSON.parse(b64d(code)); } catch { return false; }
+  let p; try { p = code.startsWith('2.') ? readShort(code) : JSON.parse(b64d(code)); } catch { return false; }
   if (!p || typeof p.s !== 'string') return false;
   const g = { id: 0, shared: true, white: cleanName(p.w || 'White'), black: cleanName(p.b || 'Black'), sans: p.s ? p.s.split(' ').slice(0, 600) : [], start: p.f || null,
-    result: ['1-0', '0-1', '1/2-1/2'].includes(p.r) ? p.r : '*', reason: String(p.t || '').slice(0, 40), date: +p.d || Date.now(), mt: Array.isArray(p.m) ? p.m.map(x => +x * 100) : [] };
+    result: ['1-0', '0-1', '1/2-1/2'].includes(p.r) ? p.r : '*', reason: String(p.t || '').slice(0, 40), date: +p.d || Date.now(), mt: Array.isArray(p.m) ? p.m.map(x => +x * 100) : [], tc: p.c?.base > 0 ? { base: +p.c.base, inc: +p.c.inc || 0, all: p.c.all ? 1 : undefined } : null };
   showReplay(0, true, g); return true;
 }
 function saveShared(g) {
