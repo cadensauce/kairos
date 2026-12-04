@@ -861,3 +861,5 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .getapp .grow { min-width: 0; }
 .getapp b { display: block; }
 @media (max-width: 400px) { .getapp { gap: var(--s2); padding: var(--s3); } .getapp .mark { display: none; } }
+.linked { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 var(--s3); }
+.linked svg.i { width: 14px; height: 14px; }

@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=37';
-import { engine, evaluate } from './engine.js?v=37';
-import { sound, SOUND_THEMES } from './sound.js?v=37';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=37';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=37';
-import { Link, newCode } from './net.js?v=37';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=37';
-import { WORDS, WORD_GROUPS } from './words.js?v=37';
-import { PUZZLES } from './puzzles.js?v=37';
-import { ENDGAMES } from './endgames.js?v=37';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=39';
+import { engine, evaluate } from './engine.js?v=39';
+import { sound, SOUND_THEMES } from './sound.js?v=39';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=39';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=39';
+import { Link, newCode } from './net.js?v=39';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=39';
+import { WORDS, WORD_GROUPS } from './words.js?v=39';
+import { PUZZLES } from './puzzles.js?v=39';
+import { ENDGAMES } from './endgames.js?v=39';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -275,10 +275,12 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button></div><div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
   $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis();
+  $$('[data-unlink]').forEach(b => b.onclick = () => { linkAccount(b.dataset.unlink, '', false); toast('Stopped. Import again any time to turn it back on.'); showGames(); });
+  autoImport();
 }
 
 // ---------- Bot picker ----------
@@ -751,14 +753,25 @@ function gameMovable() {
   if (G.mode === 'online' && G.netDown) return null;
   return G.user;
 }
+// Friend games: the share icon gives the link for people to watch live (they can't move; they see the clocks too).
+function watchShareSheet() {
+  if (!G?.code) return;
+  const url = location.origin + location.pathname + '?join=' + G.code;
+  const sh = openSheet(`<h2>Let people watch</h2><p class="sub">Anyone who opens this link sees the game live, with both clocks. They can't make moves.</p>
+    <div class="stack"><button class="btn primary big" id="wsCopy">${I('copy')} Copy link</button>${navigator.share ? `<button class="btn big" id="wsShare">${I('share')} Share…</button>` : ''}<button class="btn big" id="wsX">Close</button></div>`);
+  sh.querySelector('#wsCopy').onclick = () => { copyText(url, 'Watch link'); closeSheet(); };
+  sh.querySelector('#wsShare')?.addEventListener('click', () => { navigator.share({ title: 'Watch my Kairos game', url }).catch(() => {}); closeSheet(); });
+  sh.querySelector('#wsX').onclick = closeSheet;
+}
 function showGame() {
+
   const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
-  screen('game', `${topbar(title, `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
-        ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
+        ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, up to three moves ahead (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
@@ -769,7 +782,7 @@ function showGame() {
   board.setFlip(orient()); syncBoard(false);
   $('#flipb').onclick = () => { if (G.mode === 'local') { S.flip = !board.flip; G.autoFlip = false; } else S.flip = !S.flip; board.setFlip(G.mode === 'local' ? S.flip : orient()); drawStrips(); };
   $$('[data-gv]').forEach(b => b.onclick = () => { const p = G.viewPly ?? G.sans.length, k = b.dataset.gv; viewPly(k === 'first' ? 0 : k === 'prev' ? p - 1 : k === 'next' ? p + 1 : G.sans.length); });
-  $('#watchLink')?.addEventListener('click', () => { const url = location.origin + location.pathname + '?join=' + G.code; navigator.clipboard?.writeText(url).then(() => toast('Link copied. Anyone who opens it can watch.'), () => toast(url)); });
+  $('#watchShare')?.addEventListener('click', watchShareSheet);
   drawWatchers();
   if (G.clock) timers.push(setInterval(tick, 200));
 }
@@ -2562,8 +2575,8 @@ const CC_LOSS = { checkmated: 'Checkmate', resigned: 'Resigned', timeout: 'Out o
 const CC_DRAW = { agreed: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', insufficient: 'Not enough pieces', '50move': '50-move rule', timevsinsufficient: 'Draw' };
 // Time each move took, from the clock left after every move (ms), the starting time and the increment.
 const spentMs = (left, base, inc) => left.map((c, i) => Math.max(100, Math.round((i >= 2 ? left[i - 2] : base) - c + inc)));
-async function fetchLichess(name) {
-  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=25&clocks=true&moves=true&finished=true`, { headers: { Accept: 'application/x-ndjson' } });
+async function fetchLichess(name, max = 25) {
+  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=${max}&clocks=true&moves=true&finished=true`, { headers: { Accept: 'application/x-ndjson' } });
   if (r.status === 404) throw new Error('nouser');
   if (!r.ok) throw new Error('net');
   const out = [], me0 = name.toLowerCase();
@@ -2580,11 +2593,11 @@ async function fetchLichess(name) {
   }
   return out;
 }
-async function fetchChesscom(name) {
+async function fetchChesscom(name, nMonths = 3) {
   const me0 = name.toLowerCase(), a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(me0)}/games/archives`);
   if (a.status === 404) throw new Error('nouser');
   if (!a.ok) throw new Error('net');
-  const months = ((await a.json()).archives || []).slice(-3).reverse(), out = [];
+  const months = ((await a.json()).archives || []).slice(-nMonths).reverse(), out = [];
   for (const m of months) {
     if (out.length >= 25) break;
     const r = await fetch(m); if (!r.ok) continue;
@@ -2613,12 +2626,41 @@ function addImported(list) {
   store.set('games', games.slice(0, 150));
   return n;
 }
+// Auto-import: accounts you imported from are checked for newly finished games when Kairos opens, when you come back
+// to it, and every two minutes while it's open. Only public game lists are read, same as a manual import.
+// Anyone who imported before this existed gets their last account checked automatically too.
+if (store.get('linked', null) === null) { const u = store.get('importUser', null); store.set('linked', u?.name ? { [u.site]: u.name } : {}); }
+const linkedAccounts = () => store.get('linked', {});
+function linkAccount(site, name, on) { const l = linkedAccounts(); if (on && name) l[site] = name; else delete l[site]; store.set('linked', l); }
+function linkedHtml() {
+  const l = Object.entries(linkedAccounts()); if (!l.length) return '';
+  return `<p class="tiny linked">${I('retry')} New games come in by themselves from ${l.map(([s, n]) => `<b>${esc(n)}</b> on ${SRC[s]} <button class="tlink" data-unlink="${s}">Stop</button>`).join(' · ')}</p>`;
+}
+let autoBusy = false;
+async function autoImport(force = false) {
+  const l = Object.entries(linkedAccounts());
+  if (!l.length || autoBusy || !navigator.onLine || document.hidden) return;
+  if (!force && Date.now() - (store.get('lastSync', 0) || 0) < 90000) return;
+  autoBusy = true; store.set('lastSync', Date.now());
+  try {
+    for (const [site, name] of l) {
+      let list; try { list = site === 'lichess' ? await fetchLichess(name, 10) : await fetchChesscom(name, new Date().getDate() <= 2 ? 2 : 1); } catch { continue; }
+      const n = addImported(list);
+      if (n) { toast(`${n} new game${n > 1 ? 's' : ''} from ${SRC[site]}. Find ${n > 1 ? 'them' : 'it'} in Games.`); if (view === 'games') showGames(); else if (view === 'home') showHome(); }
+    }
+  } finally { autoBusy = false; }
+}
+setTimeout(autoImport, 4000);
+setInterval(autoImport, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoImport(); });
 function importSheet() {
+
   const last = store.get('importUser', { site: 'lichess', name: '' });
   let site = last.site;
   const sh = openSheet(`<h2>Import your games</h2><p class="sub">Bring in your recent games from another site and review them here with the coach. Only your public games are read.</p>
     ${seg('isite', [['lichess', 'Lichess'], ['chesscom', 'Chess.com']], site)}
     <label class="field" style="margin-top:12px"><span>Your username there</span><input id="iuser" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(last.name)}"></label>
+    ${sw('iauto', 'Keep importing new games', 'Games you finish there show up here by themselves while Kairos is open', true)}
     <p class="sub" id="imsg" aria-live="polite"></p>
     <div class="stack"><button class="btn primary big" id="igo">Import recent games</button><button class="btn big" id="icl">Cancel</button></div>`);
   bindSeg('isite', v => { site = v; });
@@ -2630,6 +2672,7 @@ function importSheet() {
     try {
       const list = await (site === 'lichess' ? fetchLichess(name) : fetchChesscom(name));
       store.set('importUser', { site, name });
+      linkAccount(site, name, sh.querySelector('#iauto').checked);
       const n = addImported(list); closeSheet();
       toast(n ? `Imported ${n} game${n > 1 ? 's' : ''} from ${SRC[site]}. Tap one to review it.` : list.length ? 'No new games. You already have these.' : `No finished games found for ${name}.`);
       if (view === 'games') showGames();
