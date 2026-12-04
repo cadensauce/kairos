@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=39';
-import { engine, evaluate } from './engine.js?v=39';
-import { sound, SOUND_THEMES } from './sound.js?v=39';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=39';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=39';
-import { Link, newCode } from './net.js?v=39';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=39';
-import { WORDS, WORD_GROUPS } from './words.js?v=39';
-import { PUZZLES } from './puzzles.js?v=39';
-import { ENDGAMES } from './endgames.js?v=39';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=40';
+import { engine, evaluate } from './engine.js?v=40';
+import { sound, SOUND_THEMES } from './sound.js?v=40';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=40';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=40';
+import { Link, newCode } from './net.js?v=40';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=40';
+import { WORDS, WORD_GROUPS } from './words.js?v=40';
+import { PUZZLES } from './puzzles.js?v=40';
+import { ENDGAMES } from './endgames.js?v=40';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -275,10 +275,10 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
-  $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis();
+  $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis(); $('#toLookup').onclick = () => showLookup();
   $$('[data-unlink]').forEach(b => b.onclick = () => { linkAccount(b.dataset.unlink, '', false); toast('Stopped. Import again any time to turn it back on.'); showGames(); });
   autoImport();
 }
@@ -2653,7 +2653,75 @@ async function autoImport(force = false) {
 setTimeout(autoImport, 4000);
 setInterval(autoImport, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoImport(); });
+// ---------- Player lookup: anyone's public profile on Chess.com or Lichess, their ratings and recent games ----------
+const fmtDay = t => t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+const ago = t => { if (!t) return '–'; const m = (Date.now() - t) / 60000; return m < 5 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 43200 ? `${Math.round(m / 1440)} days ago` : fmtDay(t); };
+async function lookupChesscom(name) {
+  const u = encodeURIComponent(name.toLowerCase()), [p, s] = await Promise.all([fetch(`https://api.chess.com/pub/player/${u}`), fetch(`https://api.chess.com/pub/player/${u}/stats`)]);
+  if (p.status === 404) throw new Error('nouser');
+  if (!p.ok || !s.ok) throw new Error('net');
+  const pj = await p.json(), sj = await s.json(), rec = { win: 0, loss: 0, draw: 0 };
+  const R = [['chess_bullet', 'Bullet'], ['chess_blitz', 'Blitz'], ['chess_rapid', 'Rapid'], ['chess_daily', 'Daily']].filter(([k]) => sj[k]?.last).map(([k, l]) => {
+    const r = sj[k].record || {}; rec.win += r.win || 0; rec.loss += r.loss || 0; rec.draw += r.draw || 0;
+    return { l, r: sj[k].last.rating, best: sj[k].best?.rating, n: (r.win || 0) + (r.loss || 0) + (r.draw || 0) };
+  });
+  if (sj.tactics?.highest?.rating) R.push({ l: 'Puzzles', r: sj.tactics.highest.rating, best: null, n: null, peak: true });
+  return { site: 'chesscom', name: pj.username || name, title: pj.title || '', joined: (pj.joined || 0) * 1000, seen: (pj.last_online || 0) * 1000, closed: /closed/.test(pj.status || ''), R, rec };
+}
+async function lookupLichess(name) {
+  const r = await fetch(`https://lichess.org/api/user/${encodeURIComponent(name)}`);
+  if (r.status === 404) throw new Error('nouser');
+  if (!r.ok) throw new Error('net');
+  const j = await r.json(), P = j.perfs || {};
+  const R = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid'], ['classical', 'Classical'], ['puzzle', 'Puzzles']].filter(([k]) => P[k]?.games).map(([k, l]) => ({ l, r: P[k].rating, best: null, n: P[k].games, prov: P[k].prov }));
+  return { site: 'lichess', name: j.username || name, title: j.title || '', joined: j.createdAt, seen: j.seenAt, closed: !!(j.disabled || j.tosViolation), R, rec: { win: j.count?.win || 0, loss: j.count?.loss || 0, draw: j.count?.draw || 0 } };
+}
+let LOOK = null; // the last search, so Back from a replay shows the same results again
+function showLookup(site, name) {
+  if (site === undefined) { site = LOOK?.site || store.get('lookSite', 'chesscom'); name = LOOK?.name || ''; }
+  const recent = store.get('lookRecent', []);
+  screen('lookup', `${topbar('Look up a player')}
+    <div class="narrow lookup">
+      ${seg('lsite', [['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site)}
+      <form class="lform" id="lform"><input id="lname" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(name)}" aria-label="Username"><button class="btn primary" type="submit">Search</button></form>
+      ${recent.length ? `<div class="lchips">${recent.map(r => `<button class="lchip" data-look="${r.site}:${esc(r.name)}">${esc(r.name)} <span class="sub">${SRC[r.site]}</span></button>`).join('')}</div>` : ''}
+      <div id="lout"><p class="sub">See anyone's ratings and recent games. Only public profiles are read, and nothing is saved except your recent searches on this device.</p></div>
+    </div>`, { nav: 'games' });
+  let cur = site;
+  bindSeg('lsite', v => { cur = v; store.set('lookSite', v); });
+  const run = async (s, n) => {
+    const out = $('#lout');
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(n)) { out.innerHTML = '<p class="sub">Type a username (letters, numbers, - and _ only).</p>'; return; }
+    out.innerHTML = `<div class="card center"><div class="spinner"></div><p class="sub">Looking up ${esc(n)} on ${SRC[s]}…</p></div>`;
+    let p, games = [];
+    try { [p, games] = await Promise.all([s === 'lichess' ? lookupLichess(n) : lookupChesscom(n), (s === 'lichess' ? fetchLichess(n, 10) : fetchChesscom(n, new Date().getDate() <= 3 ? 2 : 1)).catch(() => [])]); }
+    catch (e) { if (view === 'lookup') out.innerHTML = `<p class="sub">${e.message === 'nouser' ? `There's no player called <b>${esc(n)}</b> on ${SRC[s]}.` : `Couldn't reach ${SRC[s]}. Check your connection and try again.`}</p>`; return; }
+    if (view !== 'lookup') return;
+    LOOK = { site: s, name: p.name };
+    store.set('lookRecent', [{ site: s, name: p.name }, ...store.get('lookRecent', []).filter(r => !(r.site === s && r.name.toLowerCase() === p.name.toLowerCase()))].slice(0, 6));
+    games = games.slice(0, 10);
+    const tot = p.rec.win + p.rec.loss + p.rec.draw, pc = k => tot ? Math.round(p.rec[k] / tot * 100) : 0;
+    out.innerHTML = `<div class="card lcard">
+        <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${p.title ? `<span class="chip">${esc(p.title)}</span> ` : ''}${esc(p.name)}</b><small>${SRC[s]} · joined ${fmtDay(p.joined)} · online ${ago(p.seen)}</small></div></div>
+        ${p.closed ? '<p class="sub">This account is closed.</p>' : ''}
+        ${p.R.length ? `<div class="lrates">${p.R.map(x => `<div><span>${x.l}</span><b>${x.r}${x.prov ? '?' : ''}</b><small>${x.peak ? 'highest' : x.best ? `best ${x.best}` : x.n != null ? `${x.n.toLocaleString()} games` : ''}</small></div>`).join('')}</div>` : '<p class="sub">No rated games yet.</p>'}
+        ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${p.rec.win.toLocaleString()} won · ${p.rec.draw.toLocaleString()} drawn · ${p.rec.loss.toLocaleString()} lost</small></div>` : ''}
+      </div>
+      <div class="h">Recent games</div>
+      <div class="list">${games.length ? games.map((g, i) => { const o = g.result === '1/2-1/2' ? 'draw' : (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
+        return `<button class="row" data-lg="${i}"><span class="res ${o}">${{ win: 'W', loss: 'L', draw: '½' }[o]}</span><span class="grow"><b>${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.oppName)}</b><small>${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${ago(g.date)}</small></span>${I('next')}</button>`; }).join('') : '<p class="sub">No recent games found.</p>'}</div>
+      ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Games › Watched.</p>' : ''}`;
+    $$('[data-lg]').forEach(b => b.onclick = () => {
+      const g = games[+b.dataset.lg];
+      showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc });
+    });
+  };
+  $('#lform').onsubmit = e => { e.preventDefault(); run(cur, $('#lname').value.trim()); };
+  $$('[data-look]').forEach(b => b.onclick = () => { const [s, n] = b.dataset.look.split(':'); cur = s; store.set('lookSite', s); $$('[data-seg="lsite"] [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s)); $('#lname').value = n; run(s, n); });
+  if (name) run(site, name);
+}
 function importSheet() {
+
 
   const last = store.get('importUser', { site: 'lichess', name: '' });
   let site = last.site;
@@ -2976,7 +3044,7 @@ showHome = routed(showHome); showGames = routed(showGames); showBots = routed(sh
 openReview = routed(openReview); showProgress = routed(showProgress); showLearn = routed(showLearn); showEndgame = routed(showEndgame);
 showPuzzles = routed(showPuzzles); solvePuzzle = routed(solvePuzzle); showWords = routed(showWords); showWord = routed(showWord); wordQuiz = routed(wordQuiz);
 showReplay = routed(showReplay); showSituation = routed(showSituation); startDrill = routed(startDrill); showOpenings = routed(showOpenings); showLesson = routed(showLesson); showTheme = routed(showTheme);
-showAnalysis = routed(showAnalysis); showCoords = routed(showCoords);
+showAnalysis = routed(showAnalysis); showLookup = routed(showLookup); showCoords = routed(showCoords);
 addEventListener('popstate', () => {
   if ($('.scrim')) { closeSheet(); history.pushState({}, ''); return; }
   if (view === 'game' && G?.mode === 'online' && !G.result) { history.pushState({}, ''); return goBack(); }
