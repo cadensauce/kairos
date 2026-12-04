@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=29';
-import { engine, evaluate } from './engine.js?v=29';
-import { sound } from './sound.js?v=29';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=29';
-import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=29';
-import { Link, newCode } from './net.js?v=29';
-import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=29';
-import { WORDS, WORD_GROUPS } from './words.js?v=29';
-import { PUZZLES } from './puzzles.js?v=29';
-import { ENDGAMES } from './endgames.js?v=29';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=30';
+import { engine, evaluate } from './engine.js?v=30';
+import { sound } from './sound.js?v=30';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=30';
+import { winPct, lossFor, classify, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=30';
+import { Link, newCode } from './net.js?v=30';
+import { OPENINGS, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=30';
+import { WORDS, WORD_GROUPS } from './words.js?v=30';
+import { PUZZLES } from './puzzles.js?v=30';
+import { ENDGAMES } from './endgames.js?v=30';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -189,6 +189,7 @@ function goBack(after) {
   if (view === 'watch') { W = null; closeLink(); return showHome(); }
   if (view === 'invite') closeLink();
   if (view === 'lesson') return showOpenings();
+  if (view === "analysis" || view === "coords") return showLearn();
   if (view === 'situation' || view === 'drill' || view === 'words' || view === 'endgame') return showLearn();
   if (view === 'puzzle') return showPuzzles();
   if (view === 'replay') return showGames();
@@ -205,12 +206,12 @@ function outcome(g) {
   if (g.mode === 'local') return g.result === '1-0' ? 'white' : 'black';
   return (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
 }
-const oppNameOf = g => g.mode === 'bot' ? BOTS[g.bot]?.name || 'Bot' : g.mode === 'online' ? cleanName(g.oppName) : 'Two players';
+const oppNameOf = g => g.mode === "import" ? String(g.oppName || "Opponent").replace(/[<>]/g, "").slice(0, 30) : g.mode === 'bot' ? BOTS[g.bot]?.name || 'Bot' : g.mode === 'online' ? cleanName(g.oppName) : 'Two players';
 function gameRow(g) {
   const o = outcome(g), acc = g.acc && (g.mode === 'local' ? null : g.acc[g.user]);
   const word = { win: 'W', loss: 'L', draw: '½', white: 'W', black: 'B' }[o];
   const title = g.mode === 'local' ? `${o === 'draw' ? 'Draw' : o === 'white' ? 'White won' : 'Black won'} · two players` : `${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(oppNameOf(g))}`;
-  return `<button class="row" data-game="${g.id}"><span class="res ${o}">${word}</span><span class="grow"><b>${title}</b><small>${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>${acc != null ? `<span class="acc-pill">${Math.round(acc)}%</span>` : `<span class="sub">Review</span>`}${I('next')}</button>`;
+  return `<button class="row" data-game="${g.id}"><span class="res ${o}">${word}</span><span class="grow"><b>${title}</b><small>${g.src ? SRC[g.src] + " · " : ""}${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>${acc != null ? `<span class="acc-pill">${Math.round(acc)}%</span>` : `<span class="sub">Review</span>`}${I('next')}</button>`;
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
@@ -232,7 +233,7 @@ function showHome() {
       <div class="homeside">
         ${cur ? `<button class="card cont" id="cont"><span class="av me">${KN()}</span><span class="grow"><b>Continue your game</b><small>${curName} · move ${Math.floor(cur.sans.length / 2) + 1}</small></span><span class="btn primary sm">Resume</span></button>` : ''}
         ${games.length ? `<div class="stats"><div><b>${games.length}</b><span>Games</span></div><div><b>${wins}</b><span>Wins</span></div><div><b>${accs.length ? Math.round(Math.max(...accs)) + '%' : '–'}</b><span>Best accuracy</span></div></div>` : ''}
-        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${(e => e.elo == null ? "–" : e.elo + (e.n < ELO_STEADY ? "?" : ""))(projectElo(games.slice(0, 15), true))}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
+        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${(e => e.elo == null ? "–" : e.elo + (e.n < ELO_STEADY ? "?" : ""))(projectElo(ownGames(games).slice(0, 15), true))}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
         <div class="card"><div class="ch">Quick practice</div><div class="qgrid">${Object.entries(DRILLS).slice(0, 4).map(([k, d]) => `<button class="qd" data-drill="${k}"><span>${d.icon}</span><b>${d.title}</b><small>${dr[k]?.best ? 'Best streak ' + dr[k].best : d.short}</small></button>`).join('')}</div></div>
       </div>
       <div class="tiles">
@@ -262,9 +263,10 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button></div><div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
+  $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis();
 }
 
 // ---------- Bot picker ----------
@@ -519,14 +521,13 @@ function watchedList() {
 let RP = null;
 const SPEEDS = [['0.5', '0.5x'], ['1', '1x'], ['2', '2x']];
 const secs = ms => ms >= 60000 ? `${Math.floor(ms / 60000)}m ${Math.round(ms % 60000 / 1000)}s` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
-function showReplay(id, watched = false) {
-  const g = store.get(watched ? 'watched' : 'games', []).find(x => x.id === id); if (!g) return toast('That game is no longer saved.');
+function showReplay(id, watched = false, given = null) {
+  const g = given || store.get(watched ? "watched" : "games", []).find(x => x.id === id); if (!g) return toast("That game is no longer saved.");
   const c = new Chess(g.start || undefined), fens = [c.fen()], moves = [];
   for (const s of g.sans) { try { moves.push(c.move(s)); fens.push(c.fen()); } catch { break; } }
-  const me = S.name || 'You', opp = oppNameOf(g);
-  const names = watched ? { w: g.white || 'White', b: g.black || 'Black' } : g.mode === 'local' ? { w: 'White', b: 'Black' } : { [g.user]: me, [g.user === 'w' ? 'b' : 'w']: opp };
+  const names = gameNames(g, watched);
   RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length };
-  screen('replay', `${topbar('Replay', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary" id="rpSave">Save</button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div>
         <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
@@ -551,6 +552,8 @@ function showReplay(id, watched = false) {
   });
   board.setFlip(!watched && g.mode !== 'local' && g.user === 'b');
   $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
+  $("#rpShare").onclick = () => shareSheet(g, watched); $("#rpAna").onclick = () => { rpPause(); RP.ex ? showAnalysis(RP.ex.c.fen(), [], 0, board.flip) : showAnalysis(g.start, g.sans, RP.ply, board.flip); };
+  $("#rpSave")?.addEventListener("click", () => saveShared(g));
   $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
   bindSeg('rpsp', v => { RP.speed = +v; S.rpSpeed = v; save(); if (RP.playing) rpSchedule(); });
   rpDraw(false); board.deal();
@@ -885,7 +888,7 @@ function finish(result, reason, quiet) {
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false;
   const rec = { id: G.id, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
-  const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 100));
+  const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') pushWatch();
   sound.play('end'); hideCoach();
@@ -901,7 +904,7 @@ function resultSheet() {
   const why = { 'Opponent left': 'your friend left the game', Inactive: 'no move for 30 minutes, so whoever was ahead on points wins', Checkmate: 'by checkmate', Resigned: 'by resignation', Time: 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
   // Result card: the result, your Projected Elo and its change, a coach comment, how many strong moves you found, and what next.
   const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal;
-  const eAfter = mine ? projectElo(games.slice(0, 15), true) : null, eBefore = mine ? projectElo(games.slice(1, 16), true) : null;
+  const eAfter = mine ? projectElo(ownGames(games).slice(0, 15), true) : null, eBefore = mine ? projectElo(ownGames(games).slice(1, 16), true) : null;
   const delta = eAfter?.elo != null && eBefore?.elo != null ? eAfter.elo - eBefore.elo : null;
   let streak = 0; for (const g of games) { if (g.mode === 'local') continue; if (outcome(g) === 'win') streak++; else break; }
   const n = Math.ceil(G.sans.length / 2);
@@ -1057,7 +1060,7 @@ function explainBot(mv) {
 
 // ---------- Review ----------
 const mine = g => g.mode === 'local' ? new Set(['w', 'b']) : new Set([g.user]);
-const nameOf = (g, color) => g.mode === 'local' ? (color === 'w' ? 'White' : 'Black') : color === g.user ? (S.name || 'You') : oppNameOf(g);
+const nameOf = (g, color) => g.mode === 'local' ? (color === 'w' ? 'White' : 'Black') : color === g.user ? (g.mode === "import" ? g.myName : S.name || "You") : oppNameOf(g);
 const plyNo = (fen0, i) => { const [, side, , , , n] = (fen0 || 'x w - - 0 1').split(' '); const k = i + (side === 'b' ? 1 : 0); return `${(+n || 1) + Math.floor(k / 2)}${k % 2 ? '…' : '.'}`; };
 function openReview(id) {
   const g = store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
@@ -1068,7 +1071,7 @@ function openReview(id) {
   if (!R.det) runAnalysis(R);
 }
 function showReview() {
-  screen('review', `${topbar('Game review', `<button class="btn sm" id="toReplay">${I('play')} Replay</button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('review', `${topbar('Game review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
         <div class="pstrip" id="sTop"></div>
@@ -1086,6 +1089,7 @@ function showReview() {
   board.setFlip((R.g.user === 'b') !== S.flip);
   $('#flipb').onclick = () => { S.flip = !S.flip; board.setFlip((R.g.user === 'b') !== S.flip); drawPly(false); };
   $('#toReplay').onclick = () => showReplay(R.g.id);
+  $("#rvShare").onclick = () => shareSheet(R.g); $("#rvAna").onclick = () => R.explore || R.retry ? showAnalysis(curFen(), [], 0, board.flip) : showAnalysis(R.g.start, R.g.sans, R.ply, board.flip);
   $$('[data-go]').forEach(b => b.onclick = () => rv(b.dataset.go));
   drawSummary(); drawPly(false);
 }
@@ -1393,6 +1397,8 @@ function ensureSummaries(games) {
 // Newer games count more, games where you used hints or Undo count half, accuracy adds a small nudge,
 // and everyone starts near 800 so the first few games can't swing it far. Below 5 rated games it's provisional.
 const ELO_START = 800, ELO_STEADY = 5;
+// Games played on other sites (imported) don't change your Kairos Elo: their opponents' ratings are on a different scale.
+const ownGames = gs => gs.filter(g => g.mode !== 'import');
 function projectElo(list, withInfo) {
   const obs = [];
   list.filter(g => g.mode !== 'local').forEach((g, i) => {
@@ -1420,7 +1426,7 @@ function eloTrend(games) {
 }
 const nearBot = elo => elo == null ? S.bot : BOTS.reduce((b, x, i) => x.elo && Math.abs(x.elo - elo) < Math.abs((BOTS[b].elo || 9999) - elo) ? i : b, S.bot);
 function practiceFen(fen, label, user) {
-  const est = projectElo(store.get('games', []).slice(0, 10)), bot = nearBot(est);
+  const est = projectElo(ownGames(store.get('games', [])).slice(0, 10)), bot = nearBot(est);
   startGame({ mode: "bot", bot, user: user || fen.split(" ")[1], fen, help: true });
   if (label) toast(`${label} vs ${BOTS[bot].name}`);
 }
@@ -1483,7 +1489,7 @@ function showProgress() {
     screen('progress', `${pageHead('Progress')}<div class="card center narrow"><h2>No games yet</h2><p class="sub">Play a few games and your projected Elo, graphs and what to work on show up here.</p><div style="width:100%;margin-top:12px"><button class="btn primary big" id="pp">${I('play')} Play a bot</button></div></div>`, { wide: true });
     $('#pp').onclick = showBots; return;
   }
-  const recent = games.slice(0, 15), info = projectElo(recent, true), est = info.elo, prov = info.n < ELO_STEADY, trend = eloTrend(games.slice(0, 40));
+  const recent = ownGames(games).slice(0, 15), info = projectElo(recent, true), est = info.elo, prov = info.n < ELO_STEADY, trend = eloTrend(ownGames(games).slice(0, 40));
   const prev = trend.length > 5 ? trend[trend.length - 6].v : null, delta = est != null && prev != null ? est - prev : null;
   const sums = games.map(g => g.sum).filter(Boolean), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const accAvg = avg(sums.slice(0, 15).map(s => s.acc)), wins = games.filter(g => outcome(g) === 'win').length;
@@ -1549,6 +1555,8 @@ function showLearn() {
       <button class="tile" id="toPuz"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''} · ${dl.done ? 'Daily puzzle done' : 'Daily puzzle waiting'}</small></span>${I('next')}</button>
       <button class="tile" id="toOpen"><span class="ti">${I('open')}</span><span class="grow"><b>Openings</b><small>${Object.keys(done).length} of ${OPENINGS.length} learned. Step through the moves, then quiz yourself.</small></span>${I('next')}</button>
       <button class="tile" id="toWords"><span class="ti">${I('book')}</span><span class="grow"><b>Chess words</b><small>${WORDS.length} words strong players use, like fork, pin and zugzwang.</small></span>${I('next')}</button>
+      <button class="tile" id="toAna"><span class="ti">${I("target")}</span><span class="grow"><b>Analysis board</b><small>Set up any position or paste a game, then see what the engine thinks and why.</small></span>${I("next")}</button>
+      <button class="tile" id="toCoords"><span class="ti">${I("eye")}</span><span class="grow"><b>Coordinates</b><small>${(b => b.w || b.b ? `Best ${b.w ?? "–"} as White · ${b.b ?? "–"} as Black` : "Learn the square names, so you can follow games and lessons.")(store.get("coordBest", {}))}</small></span>${I("next")}</button>
     </div>
     <div class="h">Practice drills</div>
     <div class="drillgrid">${Object.entries(DRILLS).map(([k, d]) => `<button class="dcard" data-drill="${k}"><span class="di">${d.icon}</span><b>${d.title}</b><small>${d.desc}</small><span class="chip">${dr[k] ? `Best streak ${dr[k].best} · ${dr[k].right}/${dr[k].total}` : 'Not tried yet'}</span></button>`).join('')}</div>
@@ -1562,6 +1570,7 @@ function showLearn() {
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
   $('#toOpen').onclick = showOpenings;
   $('#toWords').onclick = () => showWords();
+  $("#toAna").onclick = () => showAnalysis(); $("#toCoords").onclick = showCoords;
   $$('[data-eg]').forEach(b => b.onclick = () => showEndgame(b.dataset.eg));
 }
 
@@ -1666,7 +1675,7 @@ const PZ_THEMES = { mix: ['Mixed', null], mate: ['Checkmates', t => /mate/i.test
 const pzObj = a => ({ id: a[0], fen: a[1], moves: a[2].split(' '), rating: a[3], themes: a[4] ? a[4].split(' ') : [] });
 function pzStats() {
   const p = store.get('puz', null) || { r: null, n: 0, solved: 0, streak: 0, best: 0, seen: {} };
-  if (p.r == null) p.r = clamp(projectElo(store.get('games', []).slice(0, 10)) || 800, 400, 2400);
+  if (p.r == null) p.r = clamp(projectElo(ownGames(store.get('games', [])).slice(0, 10)) || 800, 400, 2400);
   return p;
 }
 const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -2298,6 +2307,334 @@ document.addEventListener('keydown', e => {
 });
 const app = $('#app');
 shell(); apply();
+// ---------- Import your games from Lichess and Chess.com (their free public game lists). Imported games get the full review. ----------
+const SRC = { lichess: 'Lichess', chesscom: 'Chess.com' };
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const LI_REASON = { mate: 'Checkmate', resign: 'Resigned', outoftime: 'Out of time', stalemate: 'Stalemate', draw: 'Draw', timeout: 'Left the game', insufficientMaterialClaim: 'Not enough pieces' };
+const CC_LOSS = { checkmated: 'Checkmate', resigned: 'Resigned', timeout: 'Out of time', abandoned: 'Left the game', lose: 'Lost' };
+const CC_DRAW = { agreed: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', insufficient: 'Not enough pieces', '50move': '50-move rule', timevsinsufficient: 'Draw' };
+// Time each move took, from the clock left after every move (ms), the starting time and the increment.
+const spentMs = (left, base, inc) => left.map((c, i) => Math.max(100, Math.round((i >= 2 ? left[i - 2] : base) - c + inc)));
+async function fetchLichess(name) {
+  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=25&clocks=true&moves=true&finished=true`, { headers: { Accept: 'application/x-ndjson' } });
+  if (r.status === 404) throw new Error('nouser');
+  if (!r.ok) throw new Error('net');
+  const out = [], me0 = name.toLowerCase();
+  for (const line of (await r.text()).split('\n')) {
+    if (!line.trim()) continue;
+    let x; try { x = JSON.parse(line); } catch { continue; }
+    if (!['standard', 'fromPosition'].includes(x.variant) || !x.moves || ['aborted', 'noStart', 'created', 'started', 'unknownFinish'].includes(x.status)) continue;
+    const wn = x.players?.white?.user?.name || 'Anonymous', bn = x.players?.black?.user?.name || 'Anonymous';
+    const me = wn.toLowerCase() === me0 ? 'w' : bn.toLowerCase() === me0 ? 'b' : null; if (!me) continue;
+    const sans = x.moves.split(' '), left = (x.clocks || []).slice(0, x.moves.split(" ").length).map(c => c * 10), base = (x.clock?.initial || 0) * 1000, inc = (x.clock?.increment || 0) * 1000;
+    out.push({ ext: 'li:' + x.id, src: 'lichess', user: me, myName: me === 'w' ? wn : bn, oppName: me === 'w' ? bn : wn, sans, start: x.initialFen || null,
+      result: x.winner ? (x.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2', reason: LI_REASON[x.status] || 'Game over', date: x.createdAt,
+      mt: left.length === sans.length && base ? spentMs(left, base, inc) : [] });
+  }
+  return out;
+}
+async function fetchChesscom(name) {
+  const me0 = name.toLowerCase(), a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(me0)}/games/archives`);
+  if (a.status === 404) throw new Error('nouser');
+  if (!a.ok) throw new Error('net');
+  const months = ((await a.json()).archives || []).slice(-3).reverse(), out = [];
+  for (const m of months) {
+    if (out.length >= 25) break;
+    const r = await fetch(m); if (!r.ok) continue;
+    for (const x of ((await r.json()).games || []).reverse()) {
+      if (out.length >= 25) break;
+      if (x.rules !== 'chess' || !x.pgn) continue;
+      const me = x.white?.username?.toLowerCase() === me0 ? 'w' : x.black?.username?.toLowerCase() === me0 ? 'b' : null; if (!me) continue;
+      const c = new Chess(); try { c.loadPgn(x.pgn); } catch { continue; }
+      const sans = c.history(); if (!sans.length) continue;
+      const fen = x.pgn.match(/\[FEN "([^"]+)"\]/)?.[1], start = fen && fen !== START_FEN ? fen : null;
+      const wr = x.white.result, br = x.black.result, result = wr === 'win' ? '1-0' : br === 'win' ? '0-1' : '1/2-1/2';
+      const reason = result === '1/2-1/2' ? CC_DRAW[wr] || 'Draw' : CC_LOSS[result === '1-0' ? br : wr] || 'Game over';
+      const tc = String(x.time_control || ''), left = [...x.pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(k => ((+k[1] * 60 + +k[2]) * 60 + +k[3]) * 1000);
+      const timed = !tc.includes('/') && left.length === sans.length, base = parseFloat(tc) * 1000, inc = (parseFloat(tc.split('+')[1]) || 0) * 1000;
+      out.push({ ext: 'cc:' + (x.uuid || x.url), src: 'chesscom', user: me, myName: me === 'w' ? x.white.username : x.black.username, oppName: me === 'w' ? x.black.username : x.white.username,
+        sans, start, result, reason, date: (x.end_time || 0) * 1000, mt: timed && base ? spentMs(left, base, inc) : [] });
+    }
+  }
+  return out;
+}
+function addImported(list) {
+  const games = store.get('games', []), have = new Set(games.map(g => g.ext).filter(Boolean)), ids = new Set(games.map(g => g.id));
+  let n = 0, id = Date.now();
+  for (const x of list) { if (have.has(x.ext)) continue; while (ids.has(id)) id++; ids.add(id); games.push({ id, mode: 'import', hints: 0, ...x }); n++; }
+  games.sort((a, b) => (b.date || 0) - (a.date || 0));
+  store.set('games', games.slice(0, 150));
+  return n;
+}
+function importSheet() {
+  const last = store.get('importUser', { site: 'lichess', name: '' });
+  let site = last.site;
+  const sh = openSheet(`<h2>Import your games</h2><p class="sub">Bring in your recent games from another site and review them here with the coach. Only your public games are read.</p>
+    ${seg('isite', [['lichess', 'Lichess'], ['chesscom', 'Chess.com']], site)}
+    <label class="field" style="margin-top:12px"><span>Your username there</span><input id="iuser" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(last.name)}"></label>
+    <p class="sub" id="imsg" aria-live="polite"></p>
+    <div class="stack"><button class="btn primary big" id="igo">Import recent games</button><button class="btn big" id="icl">Cancel</button></div>`);
+  bindSeg('isite', v => { site = v; });
+  sh.querySelector('#icl').onclick = closeSheet;
+  const go = async () => {
+    const name = sh.querySelector('#iuser').value.trim(), msg = sh.querySelector('#imsg'), btn = sh.querySelector('#igo');
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(name)) { msg.textContent = 'Type your username (letters, numbers, - and _ only).'; return; }
+    btn.disabled = true; msg.textContent = `Getting your games from ${SRC[site]}…${site === "chesscom" ? " Chess.com can take up to a minute." : ""}`;
+    try {
+      const list = await (site === 'lichess' ? fetchLichess(name) : fetchChesscom(name));
+      store.set('importUser', { site, name });
+      const n = addImported(list); closeSheet();
+      toast(n ? `Imported ${n} game${n > 1 ? 's' : ''} from ${SRC[site]}. Tap one to review it.` : list.length ? 'No new games. You already have these.' : `No finished games found for ${name}.`);
+      if (view === 'games') showGames();
+    } catch (e) {
+      btn.disabled = false;
+      msg.textContent = e.message === 'nouser' ? `There's no player called ${name} on ${SRC[site]}.` : `Couldn't reach ${SRC[site]}. Check your connection and try again.`;
+    }
+  };
+  sh.querySelector('#igo').onclick = go;
+  sh.querySelector('#iuser').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  if (!last.name) sh.querySelector('#iuser').focus();
+}
+
+// ---------- Analysis board: any position or game, your own moves, the engine's view and why ----------
+let AN = null;
+function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
+  const c = new Chess(fen || undefined), line = [];
+  for (const s of sans) { try { const m = c.move(s); line.push({ san: m.san, from: m.from, to: m.to, flags: m.flags, captured: m.captured, promotion: m.promotion, fen: c.fen() }); } catch { break; } }
+  AN = { start: fen || START_FEN, line, cur: clamp(cur, 0, line.length), evc: {}, tok: 0, best: false };
+  screen('analysis', `${topbar('Analysis board', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+    <div class="play rvw">
+      <div class="stage">
+        <div class="boardbox ev"><div class="evalv" id="evalv"><i></i><span></span></div><div id="board"></div></div>
+        <div class="nav"><button class="btn" data-an="first" aria-label="Start">${I('first')}</button><button class="btn" data-an="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-an="next" aria-label="Next move">${I('next')}</button><button class="btn" data-an="last" aria-label="End">${I('last')}</button></div>
+      </div>
+      <aside class="side">
+        <div class="cline" id="aninfo"></div>
+        <div class="anbtns"><button class="btn sm" id="anSetup">Set up a position</button><button class="btn sm" id="anPaste">Paste a game or FEN</button><button class="btn sm" id="anCopy">${I('copy')} Copy</button><button class="btn sm" id="anReset">Start position</button></div>
+        <div><div class="h">Moves</div><div class="mlist" id="anlist"></div></div>
+      </aside>
+    </div>`, { wide: true, focus: true, nav: 'learn' });
+  board = new Board($('#board'), {
+    movable: () => { const k = new Chess(anFen()); return k.isGameOver() ? null : k.turn(); },
+    dests: sq => new Chess(anFen()).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })),
+    onMove: anMove,
+  });
+  board.setFlip(flip ?? (AN.start.split(" ")[1] === "b" && !sans.length));
+  $('#flipb').onclick = () => { board.setFlip(!board.flip); anDraw(false); };
+  $$('[data-an]').forEach(b => b.onclick = () => anGo(b.dataset.an));
+  $('#anSetup').onclick = setupSheet;
+  $('#anPaste').onclick = pasteSheet;
+  $('#anCopy').onclick = () => copySheet();
+  $('#anReset').onclick = () => showAnalysis();
+  anDraw(false); board.deal(); anEval();
+}
+const anFen = () => AN.cur ? AN.line[AN.cur - 1].fen : AN.start;
+function anMove(from, to, promotion) {
+  const c = new Chess(anFen()); let m; try { m = c.move({ from, to, promotion }); } catch { return anDraw(false); }
+  moveSound(m, c);
+  const nx = AN.line[AN.cur];
+  if (nx && nx.from === m.from && nx.to === m.to && nx.promotion === m.promotion) AN.cur++;
+  else { AN.line = AN.line.slice(0, AN.cur); AN.line.push({ san: m.san, from: m.from, to: m.to, flags: m.flags, captured: m.captured, promotion: m.promotion, fen: c.fen() }); AN.cur++; }
+  anDraw(true); anEval();
+}
+function anGo(k) {
+  const b = AN.cur, n = AN.line.length;
+  AN.cur = k === 'first' ? 0 : k === 'last' ? n : clamp(AN.cur + (k === 'next' ? 1 : -1), 0, n);
+  if (AN.cur > b) moveSound(AN.line[AN.cur - 1], new Chess(anFen())); else if (AN.cur < b) sound.play('move');
+  anDraw(true); anEval();
+}
+async function anEval() {
+  const a = AN, fen = anFen(), tok = ++a.tok; if (a.evc[fen]) return;
+  const c = new Chess(fen);
+  if (c.isGameOver()) { a.evc[fen] = { cp: c.isCheckmate() ? (c.turn() === 'w' ? -10000 : 10000) : 0, mate: c.isCheckmate() ? 0 : null, best: null, pv: [] }; return anDraw(false); }
+  try {
+    const ev = await evaluate(fen, 'depth 15 movetime 1000', () => AN !== a || tok !== a.tok);
+    if (!ev || AN !== a) return;
+    a.evc[fen] = ev; if (anFen() === fen) anDraw(false);
+  } catch { if (AN === a && anFen() === fen) { const el = $('#aninfo'); if (el) el.innerHTML = `<div class="mcard"><p class="sub">The chess engine didn't load. Check your connection.</p></div>`; } }
+}
+function anDraw(animate) {
+  if (view !== 'analysis' || !AN || !board) return;
+  const fen = anFen(), c = new Chess(fen), m = AN.cur ? AN.line[AN.cur - 1] : null, ev = AN.evc[fen], over = c.isGameOver();
+  board.set(fen, { animate, last: m ? { from: m.from, to: m.to } : null, check: checkOf(c) });
+  board.setArrows(AN.best && ev?.best && !over ? [arr(ev.best, 'best')] : []);
+  const evEl = $('#evalv');
+  if (evEl) { const w = ev ? winPct(ev.cp) : 50; evEl.classList.toggle('flip', board.flip); evEl.querySelector('i').style.height = w + '%'; const sp = evEl.querySelector('span'); sp.textContent = evalText(ev); sp.className = (w >= 50) !== board.flip ? '' : 'top'; }
+  const bm = ev?.best && !over ? moveOf(fen, ev.best) : null, why = bm ? whyGood(fen, bm, ev, 30).slice(0, 2) : [];
+  const st = over ? (c.isCheckmate() ? `Checkmate. ${c.turn() === 'w' ? 'Black' : 'White'} wins.` : 'Draw.') : ev ? standing(ev)[0].toUpperCase() + standing(ev).slice(1) + '.' : 'The engine is thinking…';
+  $('#aninfo').innerHTML = `<div class="mcard"><div class="clh"><span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span><span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
+    <p>${esc(st)}</p>
+    ${AN.best && bm ? `<div class="why good"><b>Best move: ${esc(bm.san)}</b><ul>${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+    ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button></div>`}
+    <p class="tiny">Move pieces for both sides to try any idea. Moves you play from an earlier spot replace the ones after it.</p></div>`;
+  $('#anBest')?.addEventListener('click', () => { AN.best = !AN.best; anDraw(false); });
+  const el = $('#anlist'), [, side, , , , n] = AN.start.split(' '), off = side === 'b' ? 1 : 0, n0 = +n || 1;
+  const chip = j => j < 0 || j >= AN.line.length ? '<span></span>' : `<button class="chip2${AN.cur === j + 1 ? ' on' : ''}" data-anp="${j + 1}">${esc(AN.line[j].san)}</button>`;
+  let h = ''; for (let k = -off; k < AN.line.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
+  el.innerHTML = AN.line.length ? h : '<p class="sub">No moves yet. Move a piece to start.</p>';
+  el.querySelectorAll('[data-anp]').forEach(b => b.onclick = () => { AN.cur = +b.dataset.anp; sound.play('move'); anDraw(true); anEval(); });
+}
+// Position editor: pick a piece below, tap squares to place it (tap again to remove).
+function setupSheet() {
+  const pos = {}; for (const row of new Chess(anFen()).board()) for (const p of row) if (p) pos[p.square] = p.color + p.type;
+  let pick = 'wp', turn = new Chess(anFen()).turn();
+  const pal = c => ['k', 'q', 'r', 'b', 'n', 'p'].map(t => `<button class="edp" data-pc="${c}${t}" aria-label="${c === 'w' ? 'White' : 'Black'} ${NAME[t]}">${pieceSvg(t, c, '')}</button>`).join('');
+  const sh = openSheet(`<h2>Set up a position</h2><p class="sub">Pick a piece, then tap squares to place it. Tap a square again to clear it.</p>
+    <div class="edboard"><div id="edb"></div></div>
+    <div class="edpal">${pal('w')}<button class="edp" data-pc="x" aria-label="Eraser">${I('x')}</button></div><div class="edpal">${pal('b')}</div>
+    <div class="h">To move</div>${seg('edturn', [['w', 'White'], ['b', 'Black']], turn)}
+    <p class="sub" id="edmsg" aria-live="polite"></p>
+    <div class="stack"><button class="btn primary big" id="edok">Analyse this position</button><div class="row2"><button class="btn" id="edstart">Start position</button><button class="btn" id="edclear">Clear board</button></div><button class="btn" id="edx">Cancel</button></div>`, 'wide');
+  const eb = new Board(sh.querySelector('#edb'), { static: true });
+  const toFen = () => {
+    const rows = []; for (let r = 8; r >= 1; r--) { let s = '', e = 0; for (const f of 'abcdefgh') { const p = pos[f + r]; if (!p) { e++; continue; } if (e) { s += e; e = 0; } s += p[0] === 'w' ? p[1].toUpperCase() : p[1]; } rows.push(s + (e || '')); }
+    let cs = ''; if (pos.e1 === 'wk') { if (pos.h1 === 'wr') cs += 'K'; if (pos.a1 === 'wr') cs += 'Q'; } if (pos.e8 === 'bk') { if (pos.h8 === 'br') cs += 'k'; if (pos.a8 === 'br') cs += 'q'; }
+    return `${rows.join('/')} ${turn} ${cs || '-'} - 0 1`;
+  };
+  const draw = () => { eb.set(toFen(), { animate: false }); sh.querySelectorAll('[data-pc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pc === pick)); };
+  sh.querySelector('#edb').addEventListener('pointerdown', e => { const sq = eb.at(e.clientX, e.clientY); if (!sq) return; if (pick === 'x' || pos[sq] === pick) delete pos[sq]; else pos[sq] = pick; sound.play('move'); draw(); });
+  sh.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { pick = b.dataset.pc; draw(); });
+  bindSeg('edturn', v => { turn = v; });
+  sh.querySelector('#edstart').onclick = () => { Object.keys(pos).forEach(k => delete pos[k]); for (const row of new Chess().board()) for (const p of row) if (p) pos[p.square] = p.color + p.type; draw(); };
+  sh.querySelector('#edclear').onclick = () => { Object.keys(pos).forEach(k => delete pos[k]); draw(); };
+  sh.querySelector('#edx').onclick = closeSheet;
+  sh.querySelector('#edok').onclick = () => {
+    const msg = sh.querySelector('#edmsg'), pcs = Object.entries(pos), cnt = p => pcs.filter(([, v]) => v === p).length;
+    if (cnt('wk') !== 1 || cnt('bk') !== 1) return msg.textContent = 'Each side needs exactly one king.';
+    if (pcs.some(([s, v]) => v[1] === 'p' && (s[1] === '1' || s[1] === '8'))) return msg.textContent = "Pawns can't stand on the first or last row.";
+    const fen = toFen(); let c;
+    try { c = new Chess(fen); } catch { return msg.textContent = "That position isn't possible in a real game."; }
+    const other = fen.replace(` ${turn} `, ` ${turn === 'w' ? 'b' : 'w'} `);
+    try { if (new Chess(other).inCheck()) return msg.textContent = `${turn === 'w' ? 'Black' : 'White'} is in check, so it must be ${turn === 'w' ? 'Black' : 'White'}'s move.`; } catch {}
+    void c; closeSheet(); showAnalysis(fen);
+  };
+  draw();
+}
+function readGameText(t) {
+  t = t.trim(); if (!t) return null;
+  if (/^([1-8pnbrqkPNBRQK]+\/){7}[1-8pnbrqkPNBRQK]+(\s|$)/.test(t)) { try { const c = new Chess(t.split(/\s+/).length >= 4 ? t : t.split(/\s+/)[0] + ' w - - 0 1'); return { fen: c.fen(), sans: [] }; } catch { return null; } }
+  try { const c = new Chess(); c.loadPgn(t); const fen = t.match(/\[FEN "([^"]+)"\]/)?.[1] || null; const sans = c.history(); return sans.length || fen ? { fen, sans } : null; } catch { return null; }
+}
+function pasteSheet() {
+  const sh = openSheet(`<h2>Paste a game or position</h2><p class="sub">Paste a PGN (a whole game) or a FEN (one position). You can copy these from any chess site.</p>
+    <textarea id="ptx" class="ta" rows="7" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea><p class="sub" id="pmsg" aria-live="polite"></p>
+    <div class="stack"><button class="btn primary big" id="pok">Analyse</button><button class="btn big" id="px">Cancel</button></div>`);
+  sh.querySelector('#px').onclick = closeSheet;
+  sh.querySelector('#pok').onclick = () => { const g = readGameText(sh.querySelector('#ptx').value); if (!g) { sh.querySelector('#pmsg').textContent = "That doesn't look like a PGN or a FEN. Check it and try again."; return; } closeSheet(); showAnalysis(g.fen, g.sans); };
+  sh.querySelector('#ptx').focus();
+}
+function copyText(t, what) { navigator.clipboard?.writeText(t).then(() => toast(`${what} copied`), () => toast("Couldn't copy. Select the text and copy it yourself.")); }
+function copySheet() {
+  const g = { start: AN.start === START_FEN ? null : AN.start, sans: AN.line.slice(0, AN.cur).map(m => m.san), result: '*', date: Date.now() };
+  const sh = openSheet(`<h2>Copy</h2><p class="sub"><b>FEN</b> is this one position. <b>PGN</b> is every move up to here. Both can be pasted into other chess sites.</p>
+    <div class="stack"><button class="btn primary big" id="cf">${I('copy')} Copy FEN</button><button class="btn big" id="cp">${I('copy')} Copy PGN</button><button class="btn big" id="cx">Close</button></div>`);
+  sh.querySelector('#cf').onclick = () => { copyText(anFen(), 'FEN'); closeSheet(); };
+  sh.querySelector('#cp').onclick = () => { copyText(pgnOf(g, { w: 'White', b: 'Black' }), 'PGN'); closeSheet(); };
+  sh.querySelector('#cx').onclick = closeSheet;
+}
+
+// ---------- Coordinates trainer: a square name shows up, tap that square. 30 seconds. ----------
+let CT = null;
+function showCoords() {
+  const best = store.get('coordBest', {});
+  screen('coords', `${topbar('Coordinates')}
+    <div class="play">
+      <div class="stage"><div class="boardbox edge coordtrain"><div id="board"></div><div class="ctq" id="ctq" aria-live="polite"></div></div></div>
+      <aside class="side">
+        <div class="card"><b>Find the square</b><p class="sub">A square name like <b>e4</b> shows on the board. Tap that square as fast as you can. You have 30 seconds. Knowing the squares helps you follow games, lessons and what strong players say.</p></div>
+        <div class="h">Play as</div>${seg('ctside', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.ctSide || 'w')}
+        <div class="ctstat" id="ctstat"></div>
+        <div class="stack"><button class="btn primary big" id="ctgo">${I('play')} Start</button></div>
+        <p class="tiny" id="ctbest">Best score: White ${best.w ?? '–'} · Black ${best.b ?? '–'}</p>
+      </aside>
+    </div>`, { wide: true, focus: true, nav: 'learn' });
+  board = new Board($('#board'), { static: true });
+  board.set('8/8/8/8/8/8/8/8 w - - 0 1', { animate: false });
+  board.setFlip((S.ctSide || 'w') === 'b');
+  bindSeg('ctside', v => { S.ctSide = v; save(); if (!CT?.on) board.setFlip(v === 'b'); });
+  $('#board').addEventListener('pointerdown', e => ctTap(board.at(e.clientX, e.clientY)));
+  $('#ctgo').onclick = ctStart;
+  CT = null; $('#ctstat').innerHTML = '';
+}
+const ctNew = prev => { let s; do s = 'abcdefgh'[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8)); while (s === prev); return s; };
+function ctStart() {
+  const side = S.ctSide === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.ctSide || 'w';
+  board.setFlip(side === 'b'); board.setArrows([]);
+  CT = { on: true, side, score: 0, miss: 0, end: Date.now() + 30000, target: ctNew() };
+  $('#ctgo').disabled = true; $('#ctq').textContent = CT.target; sound.play('pop');
+  const tick = setInterval(() => {
+    if (view !== 'coords' || !CT?.on) return clearInterval(tick);
+    const left = Math.max(0, CT.end - Date.now());
+    $('#ctstat').innerHTML = `<div><b>${Math.ceil(left / 1000)}</b><span>seconds</span></div><div><b>${CT.score}</b><span>found</span></div><div><b>${CT.miss}</b><span>missed</span></div>`;
+    if (!left) { clearInterval(tick); ctEnd(); }
+  }, 100);
+  timers.push(tick);
+}
+function ctTap(sq) {
+  if (!CT?.on || !sq) return;
+  const t = CT.target;
+  if (sq === t) { CT.score++; sound.play('move'); board.setArrows([{ sq, color: 'best' }]); }
+  else { CT.miss++; sound.play('bad'); board.setArrows([{ sq, color: 'bad' }, { sq: t, color: 'best' }]); }
+  CT.target = ctNew(t); $('#ctq').textContent = CT.target;
+  const c = CT; setTimeout(() => { if (CT === c && view === 'coords') board.setArrows([]); }, 450);
+}
+function ctEnd() {
+  const c = CT; c.on = false; $('#ctq').textContent = ''; board.setArrows([]);
+  const best = store.get('coordBest', {}), rec = c.score > (best[c.side] || 0);
+  if (rec) { best[c.side] = c.score; store.set('coordBest', best); }
+  sound.play(rec ? 'good' : 'end');
+  $('#ctstat').innerHTML = `<div class="card"><b>${c.score} square${c.score === 1 ? '' : 's'} in 30 seconds${rec ? ' · New best!' : ''}</b><p class="sub">${c.miss ? `${c.miss} missed. ` : 'No misses. '}${c.score < 10 ? 'Tip: find the file (letter) first, then count up the rank (number).' : c.score < 20 ? 'Nice. Try the other side too: it feels very different.' : 'Great speed. You know the board.'}</p></div>`;
+  $('#ctbest').textContent = `Best score: White ${best.w ?? '–'} · Black ${best.b ?? '–'}`;
+  $('#ctgo').disabled = false; $('#ctgo').innerHTML = `${I('retry')} Play again`;
+}
+
+// ---------- Share a game: a link holding the whole game (opens its replay on any device), or the PGN ----------
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+function gameNames(g, watched) {
+  if (watched) return { w: g.white || 'White', b: g.black || 'Black' };
+  if (g.mode === 'local') return { w: 'White', b: 'Black' };
+  return { [g.user]: g.mode === 'import' ? g.myName : (S.name || 'You'), [g.user === 'w' ? 'b' : 'w']: oppNameOf(g) };
+}
+function pgnOf(g, names) {
+  const d = new Date(g.date || Date.now()), pad = n => String(n).padStart(2, '0');
+  const head = { Event: 'Kairos game', Site: 'Kairos', Date: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`, White: names.w, Black: names.b, Result: g.result || '*' };
+  if (g.start) Object.assign(head, { SetUp: '1', FEN: g.start });
+  const [, side, , , , n] = (g.start || START_FEN).split(' '); let no = +n || 1, black = side === 'b'; const out = [];
+  g.sans.forEach((s, i) => { if (!black) out.push(no + '.'); else if (i === 0) out.push(no + '...'); out.push(s); if (black) no++; black = !black; });
+  out.push(g.result || '*');
+  return Object.entries(head).map(([k, v]) => `[${k} "${String(v).replace(/["\\]/g, '')}"]`).join('\n') + '\n\n' + out.join(' ') + '\n';
+}
+function shareLink(g, names) {
+  const p = { w: names.w, b: names.b, s: g.sans.join(' '), r: g.result, t: g.reason, d: g.date };
+  if (g.start) p.f = g.start;
+  if ((g.mt || []).length === g.sans.length) p.m = g.mt.map(x => Math.round(x / 100));
+  return location.origin + location.pathname + '#g=' + b64e(JSON.stringify(p));
+}
+function shareSheet(g, watched = false) {
+  const names = gameNames(g, watched), url = shareLink(g, names);
+  const sh = openSheet(`<h2>Share this game</h2><p class="sub">The link holds the whole game, so it opens the replay on any device. Nothing is uploaded. The PGN can be pasted into any chess site.</p>
+    <div class="stack"><button class="btn primary big" id="shL">${I('copy')} Copy link</button><button class="btn big" id="shP">${I('copy')} Copy PGN</button>${navigator.share ? `<button class="btn big" id="shN">${I('share')} Share…</button>` : ''}<button class="btn big" id="shX">Close</button></div>`);
+  sh.querySelector('#shL').onclick = () => { copyText(url, 'Link'); closeSheet(); };
+  sh.querySelector('#shP').onclick = () => { copyText(pgnOf(g, names), 'PGN'); closeSheet(); };
+  sh.querySelector('#shN')?.addEventListener('click', () => { navigator.share({ title: `${names.w} vs ${names.b}`, url }).catch(() => {}); closeSheet(); });
+  sh.querySelector('#shX').onclick = closeSheet;
+}
+// Opening a shared link: show the replay. "Save" keeps it under Games › Watched.
+function openShared(code) {
+  let p; try { p = JSON.parse(b64d(code)); } catch { return false; }
+  if (!p || typeof p.s !== 'string') return false;
+  const g = { id: 0, shared: true, white: cleanName(p.w || 'White'), black: cleanName(p.b || 'Black'), sans: p.s ? p.s.split(' ').slice(0, 600) : [], start: p.f || null,
+    result: ['1-0', '0-1', '1/2-1/2'].includes(p.r) ? p.r : '*', reason: String(p.t || '').slice(0, 40), date: +p.d || Date.now(), mt: Array.isArray(p.m) ? p.m.map(x => +x * 100) : [] };
+  showReplay(0, true, g); return true;
+}
+function saveShared(g) {
+  const list = store.get('watched', []);
+  if (list.some(x => x.white === g.white && x.black === g.black && x.sans.join(' ') === g.sans.join(' '))) return toast('Already saved in Games › Watched.');
+  list.unshift({ ...g, id: Date.now(), shared: undefined }); store.set('watched', list.slice(0, 50));
+  toast('Saved to Games › Watched.');
+}
+
 // ---------- Back button (phone back, browser back): return to the page you came from, or Home ----------
 let curRoute = null, pendingRoute = null, navBack = false;
 const navStack = [];
@@ -2315,6 +2652,7 @@ showHome = routed(showHome); showGames = routed(showGames); showBots = routed(sh
 openReview = routed(openReview); showProgress = routed(showProgress); showLearn = routed(showLearn); showEndgame = routed(showEndgame);
 showPuzzles = routed(showPuzzles); solvePuzzle = routed(solvePuzzle); showWords = routed(showWords); showWord = routed(showWord); wordQuiz = routed(wordQuiz);
 showReplay = routed(showReplay); showSituation = routed(showSituation); startDrill = routed(startDrill); showOpenings = routed(showOpenings); showLesson = routed(showLesson); showTheme = routed(showTheme);
+showAnalysis = routed(showAnalysis); showCoords = routed(showCoords);
 addEventListener('popstate', () => {
   if ($('.scrim')) { closeSheet(); history.pushState({}, ''); return; }
   if (view === 'game' && G?.mode === 'online' && !G.result) { history.pushState({}, ''); return goBack(); }
@@ -2325,7 +2663,9 @@ addEventListener('popstate', () => {
 });
 
 const jc = new URLSearchParams(location.search).get('join');
-if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else showHome();
+const sharedG = location.hash.startsWith("#g=") ? location.hash.slice(3) : null;
+if (sharedG) history.replaceState(null, "", location.pathname + location.search);
+if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else if (!(sharedG && openShared(sharedG))) showHome();
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 

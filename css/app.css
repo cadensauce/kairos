@@ -770,3 +770,27 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .rcard .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .rcard .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .rcard .row3 .btn { padding: 0 6px; font-size: var(--fs-sm); min-width: 0; }
+
+/* Games page actions, analysis board, position editor, coordinates trainer */
+.gacts { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s4); }
+.anbtns { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
+.ta { width: 100%; background: var(--panel-2); border: 1px solid var(--line-hi); border-radius: var(--r-in); color: var(--text); padding: var(--s3); font: 13px/1.5 ui-monospace, Consolas, monospace; resize: vertical; margin-top: var(--s3); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.edboard { max-width: 320px; margin: var(--s3) auto; }
+.edboard .cb { border-radius: 6px; overflow: hidden; touch-action: none; cursor: pointer; }
+.edpal { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
+.edp { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); display: grid; place-items: center; padding: 3px; }
+.edp img { width: 100%; height: 100%; }
+.edp[aria-pressed="true"] { border-color: var(--text); background: var(--panel-3); }
+.coordtrain { position: relative; }
+.coordtrain .rk, .coordtrain .fl { display: none; }
+.coordtrain .cb { cursor: pointer; touch-action: manipulation; }
+.ctq { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: clamp(48px, 14vw, 96px); font-weight: 800; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+.ctstat { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin: var(--s4) 0; }
+.ctstat > div:not(.card) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-in); padding: var(--s3); text-align: center; }
+.ctstat b { display: block; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.ctstat span { color: var(--muted); font-size: var(--fs-xs); }
+.ctstat .card { grid-column: 1 / -1; }
+/* Crowded top bars on phones: text buttons become icon-only; full screen hides on the narrowest phones */
+@media (max-width: 720px) { .top .tb { width: 40px; padding: 0; justify-content: center; } .top .tb .bl { display: none; } }
+@media (max-width: 380px) { .top:has(.tb) [data-fs] { display: none; } }
