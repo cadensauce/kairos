@@ -830,3 +830,27 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .pzgoal p.tiny { margin: 0; }
 .ctime { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: end; }
 .ctime[hidden] { display: none; }
+/* Home (clean): one main action, the board, three links */
+.home2 { display: grid; gap: var(--s3); }
+.hero2 { display: grid; gap: var(--s4); padding: var(--s5); }
+.hero2 h1 { font-size: 28px; line-height: 1.1; letter-spacing: -.03em; font-weight: 700; margin-top: 2px; }
+.hero2 .cta { display: grid; gap: var(--s2); margin-top: var(--s4); }
+.hero2 .cta .btn.primary { width: 100%; justify-content: center; }
+.cta2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.cta2 .btn { justify-content: center; }
+.hero2 .hb { width: 100%; max-width: 440px; margin: 0 auto; }
+.hlinks { display: grid; gap: var(--s3); align-content: start; }
+.hsum { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; }
+.hsum small, .hnav small { display: block; color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
+.hnav { padding: 0; overflow: hidden; }
+.hnav button { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4); text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.hnav button + button { border-top: 1px solid var(--line); }
+.hnav button:hover { background: var(--panel-2); }
+.home2 > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .home2 { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); align-items: start; gap: var(--s4); }
+  .hero2 { grid-template-columns: 1fr minmax(260px, 340px); align-items: center; padding: var(--s8); }
+  .hero2 h1 { font-size: 40px; }
+}
+.hnav .ti { width: 40px; height: 40px; border-radius: 12px; background: var(--panel-3); display: grid; place-items: center; flex: none; }
+.hnav .ti svg.i { width: 22px; height: 22px; }

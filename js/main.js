@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=33';
-import { engine, evaluate } from './engine.js?v=33';
-import { sound, SOUND_THEMES } from './sound.js?v=33';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=33';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=33';
-import { Link, newCode } from './net.js?v=33';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=33';
-import { WORDS, WORD_GROUPS } from './words.js?v=33';
-import { PUZZLES } from './puzzles.js?v=33';
-import { ENDGAMES } from './endgames.js?v=33';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=34';
+import { engine, evaluate } from './engine.js?v=34';
+import { sound, SOUND_THEMES } from './sound.js?v=34';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=34';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=34';
+import { Link, newCode } from './net.js?v=34';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=34';
+import { WORDS, WORD_GROUPS } from './words.js?v=34';
+import { PUZZLES } from './puzzles.js?v=34';
+import { ENDGAMES } from './endgames.js?v=34';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -221,53 +221,57 @@ function gameRow(g) {
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
-  const games = store.get('games', []), cur = store.get('current', null), dr = store.get('drills', {});
+  const games = store.get('games', []), cur = store.get('current', null);
   ensureSummaries(games);
-  const wins = games.filter(g => outcome(g) === 'win').length, accs = games.map(g => g.mode !== 'local' && g.acc?.[g.user]).filter(x => typeof x === 'number');
+  const wins = games.filter(g => outcome(g) === 'win').length;
   const h = new Date().getHours(), hi = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const curName = cur ? (cur.mode === 'bot' ? 'vs ' + (BOTS[cur.bot]?.name || 'bot') : 'Two-player game') : '';
-  const b = BOTS[S.bot];
+  const b = BOTS[S.bot], elo = games.length ? projectElo(ownGames(games).slice(0, 15), true) : null;
+  // One clear thing to do: play (or carry on with your game). Everything else is one tap away.
+  const main = cur
+    ? `<button class="btn primary big" id="cont">${I('play')} Continue ${esc(curName)} <span class="chip dark">move ${Math.floor(cur.sans.length / 2) + 1}</span></button>
+       <div class="cta2"><button class="btn" id="qPlay">New game</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`
+    : `<button class="btn primary big" id="qPlay">${I('play')} Play ${b.name} <span class="chip dark">${eloText(b)}</span></button>
+       <div class="cta2"><button class="btn" data-nav2="bots">Choose a bot</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`;
   screen('home', `
-    <header class="top phone-only"><div class="logo grow"><span class="mark">${KN()}</span>Kairos</div><button class="ib" data-sound></button></header>
     ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, on your home screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
     ${showWinApp() && !store.get('winDismissed', 0) ? `<div class="card getapp winapp"><span class="mark">${KN()}</span><span class="grow"><b>Kairos for Windows</b><small>Its own window, updates itself. Free.</small></span><a class="btn sm" href="get.html?windows">Download</a><button class="ib" id="noWin" aria-label="Don't show again">${I('x')}</button></div>` : ''}
-    <div class="homegrid">
-      <section class="hero card">
-        <div class="hero-copy"><p class="eyebrow">${hi}${S.name ? ', ' + esc(S.name) : ''}</p><h1>Ready for a game?</h1><p class="sub">Play, look back, get better. Every game teaches you something.</p>
-          <div class="hero-cta"><button class="btn primary" id="qPlay">${I('play')} Play ${b.name} <span class="chip dark">${eloText(b)}</span></button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div></div>
-        <div class="hero-board"><div id="hb"></div></div>
+    <div class="home2">
+      <section class="card hero2">
+        <div class="hcopy"><p class="eyebrow">${hi}${S.name ? ', ' + esc(S.name) : ''}</p><h1>${cur ? 'Your game is waiting' : 'Ready for a game?'}</h1>
+          <div class="cta">${main}</div></div>
+        <div class="hb"><div id="hb"></div></div>
       </section>
-      <div class="homeside">
-        ${cur ? `<button class="card cont" id="cont"><span class="av me">${KN()}</span><span class="grow"><b>Continue your game</b><small>${curName} · move ${Math.floor(cur.sans.length / 2) + 1}</small></span><span class="btn primary sm">Resume</span></button>` : ''}
-        ${games.length ? `<div class="stats"><div><b>${games.length}</b><span>Games</span></div><div><b>${wins}</b><span>Wins</span></div><div><b>${accs.length ? Math.round(Math.max(...accs)) + '%' : '–'}</b><span>Best accuracy</span></div></div>` : ''}
-        ${games.length ? `<button class="card cont" id="toProg"><span class="grow"><small>Projected Elo</small><b class="elo-s">${(e => e.elo == null ? "–" : e.elo + (e.n < ELO_STEADY ? "?" : ""))(projectElo(ownGames(games).slice(0, 15), true))}</b></span><span class="sub">See progress</span>${I("next")}</button>` : ""}
-        <div class="card"><div class="ch">Quick practice</div><div class="qgrid">${Object.entries(DRILLS).slice(0, 4).map(([k, d]) => `<button class="qd" data-drill="${k}"><span>${d.icon}</span><b>${d.title}</b><small>${dr[k]?.best ? 'Best streak ' + dr[k].best : d.short}</small></button>`).join('')}</div></div>
+      <div class="hlinks">
+        ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
+        <div class="card hnav">
+          <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
+          <button data-nav2="learn"><span class="ti">${I('book')}</span><span class="grow"><b>Learn</b><small>Openings, drills and endgames</small></span>${I('next')}</button>
+          <button data-nav2="games"><span class="ti">${I('chart')}</span><span class="grow"><b>Your games</b><small>${games.length ? 'Review and see what to fix' : 'Finished games show up here'}</small></span>${I('next')}</button>
+        </div>
       </div>
-      <div class="tiles">
-        <button class="tile hot" data-nav2="bots"><span class="ti">${I('bot')}</span><span class="grow"><b>Play a bot</b><small>${BOTS.length} bots, from first game to beyond grandmaster</small></span><span class="faces">${BOTS.slice(0, 4).map(x => avatar(x)).join('')}</span></button>
-        <button class="tile" data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>A daily puzzle and endless ones at your level</small></span>${I('next')}</button>
-        <button class="tile" data-nav2="learn"><span class="ti">${I('book')}</span><span class="grow"><b>Learn &amp; practice</b><small>Openings, drills, endgames and chess words</small></span>${I('next')}</button>
-        <button class="tile" data-nav2="games"><span class="ti">${I('chart')}</span><span class="grow"><b>Review your games</b><small>${games.length ? `${games.length} game${games.length > 1 ? 's' : ''} saved` : 'See every move and what to fix'}</small></span>${I('next')}</button>
-      </div>
-      ${games.length ? `<div class="recent"><div class="h">Recent games</div>${games.slice(0, 4).map(gameRow).join('')}</div>` : ''}
     </div>
     <p class="foot">Kairos is free and runs on your device. Not affiliated with any chess site or federation. <button id="abt">About &amp; licences</button></p>`, { wide: true });
-  const hb = new Board($('#hb'), { static: true }); let c = new Chess(), i = 0; hb.set(c.fen(), { animate: false }); hb.deal();
-  timers.push(setInterval(() => {
-    if (i >= DEMO.length) { c = new Chess(); i = 0; hb.set(c.fen(), { animate: false }); hb.deal(); return; }
-    const m = c.move(DEMO[i++]); hb.set(c.fen(), { last: { from: m.from, to: m.to }, check: checkOf(c) });
-  }, 1300));
+  const hb = new Board($('#hb'), { static: true });
+  // With a game in progress the board shows that game; otherwise a short demo game plays on a loop.
+  let shown = false;
+  if (cur) try { const c = new Chess(cur.start || undefined); let m = null; for (const s of cur.sans) m = c.move(s); hb.setFlip(cur.mode === 'bot' && cur.user === 'b'); hb.set(c.fen(), { animate: false, last: m ? { from: m.from, to: m.to } : null, check: checkOf(c) }); shown = true; } catch {}
+  if (!shown) {
+    let c = new Chess(), i = 0; hb.set(c.fen(), { animate: false }); hb.deal();
+    timers.push(setInterval(() => {
+      if (i >= DEMO.length) { c = new Chess(); i = 0; hb.set(c.fen(), { animate: false }); hb.deal(); return; }
+      const m = c.move(DEMO[i++]); hb.set(c.fen(), { last: { from: m.from, to: m.to }, check: checkOf(c) });
+    }, 1300));
+  }
   $$('[data-nav2]').forEach(el => el.onclick = () => go(el.dataset.nav2));
   $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
-  $("#toProg")?.addEventListener("click", showProgress);
+  $('#toProg')?.addEventListener('click', showProgress);
   $('#getApp')?.addEventListener('click', appSheet);
-  $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp')?.remove(); });
+  $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
   $('#noWin')?.addEventListener('click', () => { store.set('winDismissed', 1); $('.winapp')?.remove(); toast('Hidden. You can still get it in Theme > More.'); });
-  $$('[data-drill]').forEach(el => el.onclick = () => startDrill(el.dataset.drill));
-  bindGames();
 }
 function showGames() {
   const games = store.get('games', []);
