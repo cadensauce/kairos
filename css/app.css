@@ -858,3 +858,6 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .top .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top > :not(.title) { flex-shrink: 0; }
 @media (max-width: 350px) { .top .title:has(+ #rpSave) { visibility: hidden; } }
+.getapp .grow { min-width: 0; }
+.getapp b { display: block; }
+@media (max-width: 400px) { .getapp { gap: var(--s2); padding: var(--s3); } .getapp .mark { display: none; } }

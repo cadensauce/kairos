@@ -1,7 +1,7 @@
 // Kairos service worker: makes the installed app open fast and work offline.
 // Pages: network first (so updates show up), cached copy when offline.
 // Files (code, pieces, engine, fonts, libraries): cached copy first, refreshed in the background.
-const CACHE = 'kairos-v36';
+const CACHE = 'kairos-v37';
 const HOSTS = [location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {

@@ -1,14 +1,14 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=36';
-import { engine, evaluate } from './engine.js?v=36';
-import { sound, SOUND_THEMES } from './sound.js?v=36';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=36';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=36';
-import { Link, newCode } from './net.js?v=36';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=36';
-import { WORDS, WORD_GROUPS } from './words.js?v=36';
-import { PUZZLES } from './puzzles.js?v=36';
-import { ENDGAMES } from './endgames.js?v=36';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=37';
+import { engine, evaluate } from './engine.js?v=37';
+import { sound, SOUND_THEMES } from './sound.js?v=37';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=37';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=37';
+import { Link, newCode } from './net.js?v=37';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=37';
+import { WORDS, WORD_GROUPS } from './words.js?v=37';
+import { PUZZLES } from './puzzles.js?v=37';
+import { ENDGAMES } from './endgames.js?v=37';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -234,8 +234,8 @@ function showHome() {
     : `<button class="btn primary big" id="qPlay">${I('play')} Play ${b.name} <span class="chip dark">${eloText(b)}</span></button>
        <div class="cta2"><button class="btn" data-nav2="bots">Choose a bot</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`;
   screen('home', `
-    ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, on your home screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
-    ${showWinApp() && !store.get('winDismissed', 0) ? `<div class="card getapp winapp"><span class="mark">${KN()}</span><span class="grow"><b>Kairos for Windows</b><small>Its own window, updates itself. Free.</small></span><a class="btn sm" href="get.html?windows">Download</a><button class="ib" id="noWin" aria-label="Don't show again">${I('x')}</button></div>` : ''}
+    ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
+    ${showWinApp() && !store.get('winDismissed', 0) ? `<div class="card getapp winapp"><span class="mark">${KN()}</span><span class="grow"><b>Kairos for Windows</b><small>Updates itself. Free.</small></span><a class="btn sm" href="get.html?windows">Download</a><button class="ib" id="noWin" aria-label="Don't show again">${I('x')}</button></div>` : ''}
     <div class="home2">
       <section class="card hero2">
         <div class="hcopy"><p class="eyebrow">${hi}${S.name ? ', ' + esc(S.name) : ''}</p><h1>${cur ? 'Your game is waiting' : 'Ready for a game?'}</h1>
@@ -660,14 +660,14 @@ let W = null;
 function watchMsg() {
   if (!G || G.mode !== 'online' || G.code !== link?.code) return null;
   const me = S.name || (G.user === 'w' ? 'White' : 'Black'), opp = G.oppName && G.oppName !== 'Friend' ? G.oppName : (G.user === 'w' ? 'Black' : 'White');
-  return { t: 'watch', id: G.id, sans: G.sans, mt: G.mt || [], start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null, tc: G.time || null };
+  return { t: 'watch', id: G.id, sans: G.sans, mt: G.mt || [], start: G.start, white: G.user === 'w' ? me : opp, black: G.user === 'b' ? me : opp, result: G.result || null, reason: G.reason || null, tc: G.time || null, clock: G.clock ? { ...G.clock } : null, age: G.clock ? Date.now() - G.turnStart : 0 };
 }
 function pushWatch() { if (link?.isHost && link.watchers.size) { const m = watchMsg(); if (m) link.broadcast(m); } }
 function drawWatchers() { const el = $('#wcount'); if (el && G) el.textContent = G.watchers ? ` · ${G.watchers} watching` : ''; }
 function showWatch(m) {
   const first = view !== 'watch';
   if (m.result) saveWatched(m);
-  W = { ...(first ? {} : W), m };
+  W = { ...(first ? {} : W), m, at: Date.now() };
   if (first) {
     history.replaceState(null, '', location.pathname);
     screen('watch', `${topbar('Watching live')}
@@ -683,18 +683,28 @@ function showWatch(m) {
         moveSound(mv, W.ex.c); drawWatch(true);
       },
     });
-    drawWatch(false); board.deal(); return;
+    drawWatch(false); board.deal(); timers.push(setInterval(watchTick, 200)); return;
   }
   if (!W.ex) { const c = liveChess(m); sound.play(c.inCheck() ? 'check' : 'move'); }
   drawWatch(true);
 }
-function liveChess(m) { const c = new Chess(m.start || undefined); for (const s of m.sans || []) { try { c.move(s); } catch { break; } } return c; }
+// Live clocks while watching: the last clocks the host sent, minus the time the player to move has been thinking since.
+function watchTick() {
+  if (view !== 'watch' || !W?.m?.clock) return;
+  const m = W.m, n = (m.sans || []).length, turn = liveChess(m).turn(), running = n > 0 && !m.result;
+  $$('[data-wc]').forEach(el => {
+    const c = el.dataset.wc, left = m.clock[c] - (running && c === turn ? (m.age || 0) + Date.now() - W.at : 0);
+    el.textContent = fmt(left); el.classList.toggle('on', running && c === turn); el.classList.toggle('low', running && c === turn && left < 20000);
+  });
+}
+function liveChess(m) {
+ const c = new Chess(m.start || undefined); for (const s of m.sans || []) { try { c.move(s); } catch { break; } } return c; }
 function drawWatch(animate) {
   if (view !== 'watch' || !W) return;
   const m = W.m, c = W.ex ? W.ex.c : liveChess(m), h = c.history({ verbose: true }), lm = h[h.length - 1];
   board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
-  const strip = (name, col) => `<span class="av friend">${esc((name || '?')[0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(name || '?')}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>`;
-  $('#sTop').innerHTML = strip(m.black, 'b'); $('#sBot').innerHTML = strip(m.white, 'w');
+  const strip = (name, col) => `<span class="av friend">${esc((name || '?')[0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(name || '?')}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${m.clock ? `<div class="clock" data-wc="${col}"></div>` : ''}`;
+  $('#sTop').innerHTML = strip(m.black, 'b'); $('#sBot').innerHTML = strip(m.white, 'w'); watchTick();
   $('#wt').textContent = `${m.white} vs ${m.black}`;
   const behind = W.ex ? (m.sans || []).length - W.ex.n : 0;
   $('#wbar').innerHTML = W.ex
@@ -749,13 +759,13 @@ function showGame() {
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
         ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>${G.mode === "online" && G.code ? `<p class="tiny"><button type="button" class="tlink" id="watchLink">Copy link for people to watch</button></p>` : ""}
-        <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
+        <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, up to three moves ahead (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
-  G.premove = null;
+  G.premoves = [];
   board = new Board($('#board'), { movable: gameMovable, dests: sq => C.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: userMove,
     premovable: () => G && !G.result && G.viewPly == null && view === 'game' && G.mode !== 'local' && C.turn() !== G.user ? G.user : null,
-    preDests, onPremove: pm => { G.premove = pm; board.setPremove(pm); } });
+    preDests, onPremove: pm => { if (!pm) G.premoves = []; else if (G.premoves.length < PRE_MAX) G.premoves.push(pm); else return toast(`Up to ${PRE_MAX} premoves at a time`); showPremoves(); } });
   board.setFlip(orient()); syncBoard(false);
   $('#flipb').onclick = () => { if (G.mode === 'local') { S.flip = !board.flip; G.autoFlip = false; } else S.flip = !S.flip; board.setFlip(G.mode === 'local' ? S.flip : orient()); drawStrips(); };
   $$('[data-gv]').forEach(b => b.onclick = () => { const p = G.viewPly ?? G.sans.length, k = b.dataset.gv; viewPly(k === 'first' ? 0 : k === 'prev' ? p - 1 : k === 'next' ? p + 1 : G.sans.length); });
@@ -772,7 +782,7 @@ function gameBadge() {
 function syncBoard(animate = true) {
   if (view !== 'game' || !board) return;
   G.viewPly = null;
-  board.set(C.fen(), { last: lastOf(C), check: checkOf(C), animate });
+  board.set(preFen(), { last: lastOf(C), check: checkOf(C), animate }); board.setPremove(G.premoves?.length ? G.premoves : null);
   board.setArrows(G.hintArrow ? [G.hintArrow] : []); board.setBadge(gameBadge());
   drawStrips(); drawMoves(); drawControls();
   if (G.mode === 'bot') showOpening();
@@ -874,10 +884,34 @@ function confirmSheet(title, text, yes, fn) {
 }
 // Premoves: every square your piece could reach by how it moves, like on big chess sites. The other side's
 // move can still open or close lines, so blockers are ignored; it's checked for real when it's your turn.
+// Several premoves: the queue plays one move per turn. The board shows them already made so you can plan the next.
+const PRE_MAX = 3;
+function prePlace() {
+  const m = {}, F = 'abcdefgh';
+  C.fen().split(' ')[0].split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { m[F[f] + (8 - r)] = { type: ch.toLowerCase(), color: ch === ch.toLowerCase() ? 'b' : 'w' }; f++; } } });
+  for (const pm of G?.premoves || []) {
+    const p = m[pm.from]; if (!p || p.color !== G.user) continue;
+    delete m[pm.from]; m[pm.to] = pm.promotion && p.type === 'p' ? { type: pm.promotion, color: p.color } : p;
+    const df = F.indexOf(pm.to[0]) - F.indexOf(pm.from[0]);
+    if (p.type === 'k' && Math.abs(df) === 2) { const rk = (df > 0 ? 'h' : 'a') + pm.from[1], rt = (df > 0 ? 'f' : 'd') + pm.from[1]; if (m[rk]) { m[rt] = m[rk]; delete m[rk]; } }
+  }
+  return m;
+}
+function preFen() {
+  if (!G?.premoves?.length) return C.fen();
+  const m = prePlace(), F = 'abcdefgh', rows = [];
+  for (let r = 8; r >= 1; r--) { let s = '', e = 0; for (let f = 0; f < 8; f++) { const p = m[F[f] + r]; if (!p) { e++; continue; } if (e) { s += e; e = 0; } s += p.color === 'w' ? p.type.toUpperCase() : p.type; } rows.push(s + (e || '')); }
+  return [rows.join('/'), ...C.fen().split(' ').slice(1)].join(' ');
+}
+function showPremoves() {
+  if (view !== 'game' || !board || G.viewPly != null) return;
+  board.set(preFen(), { last: lastOf(C), check: checkOf(C), animate: true }); board.setPremove(G.premoves.length ? G.premoves : null);
+}
 function preDests(sq) {
-  const p = C.get(sq); if (!p || p.color !== G.user) return [];
+
+  const V = prePlace(), p = V[sq]; if (!p || p.color !== G.user) return [];
   const F = 'abcdefgh', x = F.indexOf(sq[0]), y = +sq[1], out = [], up = p.color === 'w' ? 1 : -1, last = p.color === 'w' ? 8 : 1;
-  const add = (i, j) => { if (i < 0 || i > 7 || j < 1 || j > 8) return; const to = F[i] + j, q = C.get(to); if (q && q.color === p.color && q.type === 'k') return; out.push({ to, promotion: p.type === 'p' && j === last ? 'q' : undefined }); };
+  const add = (i, j) => { if (i < 0 || i > 7 || j < 1 || j > 8) return; const to = F[i] + j, q = V[to]; if (q && q.color === p.color && q.type === 'k') return; out.push({ to, promotion: p.type === 'p' && j === last ? 'q' : undefined }); };
   const ray = dirs => dirs.forEach(([dx, dy]) => { for (let k = 1; k < 8; k++) add(x + dx * k, y + dy * k); });
   const D = [[1, 1], [1, -1], [-1, 1], [-1, -1]], O = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   if (p.type === 'p') { add(x, y + up); if (y === (p.color === 'w' ? 2 : 7)) add(x, y + 2 * up); add(x - 1, y + up); add(x + 1, y + up); }
@@ -892,12 +926,12 @@ function preDests(sq) {
 }
 // After the other side moves: play your queued move if it's still legal, otherwise drop it.
 function playPremove() {
-  const pm = G?.premove; if (!pm) return;
-  G.premove = null; board?.setPremove(null);
+  const pm = G?.premoves?.[0]; if (!pm) return;
+  G.premoves.shift();
   if (!gameMovable() || C.turn() !== G.user) return;
   const ok = C.moves({ square: pm.from, verbose: true }).find(m => m.to === pm.to && (!m.promotion || m.promotion === (pm.promotion || 'q')));
   if (ok) setTimeout(() => { if (G && !G.result && C.turn() === G.user && view === 'game') userMove(pm.from, pm.to, ok.promotion); }, 60);
-  else toast("Premove canceled: that move isn't legal anymore");
+  else { const n = G.premoves.length + 1; G.premoves = []; showPremoves(); toast(n > 1 ? "Premoves canceled: the first one isn't legal anymore" : "Premove canceled: that move isn't legal anymore"); }
 }
 function userMove(from, to, promotion) {
   if (!gameMovable()) { syncBoard(); return; }
@@ -917,7 +951,7 @@ function afterMove(mv, byUser, fenBefore) {
   syncBoard(true);
   if (G.mode === 'online' && byUser) link?.send({ t: 'move', san: mv.san, clock: G.clock });
   if (G.mode === 'online') pushWatch();
-  if (C.isGameOver()) { G.premove = null; board?.setPremove(null); return endByRules(); }
+  if (C.isGameOver()) { G.premoves = []; board?.setPremove(null); return endByRules(); }
   if (G.goal && goalMove(mv, byUser)) return;
   saveCurrent();
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board && G && !G.result) { board.setFlip(orient()); drawStrips(); } }, 450);
@@ -940,7 +974,7 @@ function endByRules() {
 function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
-  Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false;
+  Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1780,7 +1814,7 @@ function goalFinish(result, reason) {
 function goalEnd(pass, text, result) {
   if (!G || G.result) return;
   const e = ENDGAMES.find(x => x.id === G.goal);
-  Object.assign(G, { result, reason: pass ? 'Goal reached' : 'Goal missed', date: Date.now() }); thinking = null; G.hold = false; G.premove = null;
+  Object.assign(G, { result, reason: pass ? 'Goal reached' : 'Goal missed', date: Date.now() }); thinking = null; G.hold = false; G.premoves = [];
   store.set('current', null);
   if (pass) { const d = store.get('endDone', {}); d[e.id] = (d[e.id] || 0) + 1; store.set('endDone', d); setTimeout(confetti, 300); }
   sound.play('end'); hideCoach(); if (view === 'game') { board?.setPremove(null); drawStrips(); drawControls(); }

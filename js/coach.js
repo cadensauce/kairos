@@ -6,7 +6,7 @@ export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 export const KINDS = ['great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const LABEL = { great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder', forced: 'Only move' };
-export const SYM = { great: '!', best: '★', excellent: '👍', good: '✓', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
+export const SYM = { great: '!', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 

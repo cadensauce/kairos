@@ -11,7 +11,7 @@ const COLORS = {
   mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',
   best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)', bad: 'rgba(240,120,110,.85)',
 };
-const BADGE = { great: '!', best: '★', excellent: '👍', good: '✓', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
+const BADGE = { great: '!', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
 const dist = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) + Math.abs(+a[1] - +b[1]);
 const boards = new Set();
 export function refreshBoards() { boards.forEach(b => b.el.isConnected ? b.refresh() : boards.delete(b)); }
@@ -113,7 +113,7 @@ export class Board {
       let c = (f + r) % 2 ? 'd' : 'l'; // a1 (f0 + r1 = odd) is a dark square
       if (PREFS.last && this.last && (this.last.from === sq || this.last.to === sq)) c += ' lm';
       if (this.sel === sq) c += ' sel';
-      if (this.pre && (this.pre.from === sq || this.pre.to === sq)) c += ' pre';
+      if (this.pre && this.pre.some(p => p.from === sq || p.to === sq)) c += " pre";
       if (this.check === sq) c += ' chk';
       if (this.hover === sq) c += ' hov';
       if (PREFS.dots && this.dests.some(d => d.to === sq)) c += this.pieces.has(sq) ? ' dst cap' : ' dst';
@@ -166,7 +166,7 @@ export class Board {
   // Premove: while it's the other side's turn you can queue one move (opts.premovable() gives your colour).
   preMode() { return !this.o.movable?.() && this.o.premovable?.() || null; }
   canPick(p) { const m = this.o.movable?.() || this.preMode(); return !!p && !!m && (m === 'both' || p[0] === m); }
-  setPremove(pm) { this.pre = pm || null; this.paint(); }
+  setPremove(pm) { this.pre = pm ? (Array.isArray(pm) ? pm : [pm]) : null; this.paint(); }
   down(sq, e) {
     const p = this.pieces.get(sq)?.dataset.p;
     if (this.sel && this.dests.some(d => d.to === sq)) { this.tryMove(this.sel, sq, false); return; }
