@@ -1,14 +1,15 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=40';
-import { engine, evaluate } from './engine.js?v=40';
-import { sound, SOUND_THEMES } from './sound.js?v=40';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=40';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=40';
-import { Link, newCode } from './net.js?v=40';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=40';
-import { WORDS, WORD_GROUPS } from './words.js?v=40';
-import { PUZZLES } from './puzzles.js?v=40';
-import { ENDGAMES } from './endgames.js?v=40';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=41';
+import { engine, evaluate } from './engine.js?v=41';
+import { sound, SOUND_THEMES } from './sound.js?v=41';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=41';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=41';
+import { Link, newCode } from './net.js?v=41';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=41';
+import { WORDS, WORD_GROUPS } from './words.js?v=41';
+import { PUZZLES } from './puzzles.js?v=41';
+import { ENDGAMES } from './endgames.js?v=41';
+import { sendFeedback, device } from './feedback.js?v=41';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -251,7 +252,8 @@ function showHome() {
         </div>
       </div>
     </div>
-    <p class="foot">Kairos is free and runs on your device. Not affiliated with any chess site or federation. <button id="abt">About &amp; licences</button></p>`, { wide: true });
+    <p class="foot">Kairos is free and runs on your device. Not affiliated with any chess site or federation. <button id="abt">About &amp; licences</button> · <button id="fbHome">Report a bug or suggest an idea</button></p>`, { wide: true });
+  $('#fbHome')?.addEventListener('click', () => showFeedback('idea'));
   const hb = new Board($('#hb'), { static: true });
   // With a game in progress the board shows that game; otherwise a short demo game plays on a loop.
   let shown = false;
@@ -2498,7 +2500,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div><p class="tiny tcap" id="tcap" aria-live="polite"></p></div>
       <div class="tside"><div class="ttabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tbody">${body}</div></div></div>`, { wide: true });
@@ -2540,10 +2542,67 @@ function showTheme(tab = S.ttab || 'board') {
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => { upd(k, e.target.checked); cap(SW_N[k](e.target.checked)); }));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
+  $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
+  $('#fbIdea')?.addEventListener('click', () => showFeedback('idea'));
   $('#getApp2')?.addEventListener('click', appSheet);
   $('#wipe')?.addEventListener('click', () => { if (confirm('Delete all saved games? This cannot be undone.')) { store.set('games', []); store.set('current', null); toast('Saved games deleted'); } });
 }
+// ---------- Bugs & ideas: sent to Kairos's to-do list (GitHub), where duplicates are merged ----------
+function showFeedback(kind = 'idea', err = '') {
+  const draft = store.get('fbDraft', {});
+  screen('feedback', `${topbar('Bugs & ideas')}
+    <div class="narrow fb">
+      ${seg('fbk', [['bug', 'Report a bug'], ['idea', 'Suggest an idea']], kind)}
+      <label class="field"><span id="fbl"></span><textarea id="fbt" maxlength="1000" rows="5"></textarea></label>
+      ${err ? `<details class="fberr"><summary>Error details (sent with your report)</summary><pre>${esc(err)}</pre></details>` : ''}
+      <div class="stack"><button class="btn primary big" id="fbs">Send</button></div>
+      <p class="sub" id="fbm" aria-live="polite"></p>
+      <p class="tiny">What's sent: what you type${err ? ', the error details' : ''}, the Kairos version and your device type (${esc(device())}). No name or account. Reports go on Kairos's public to-do list on GitHub, so leave out personal details.</p>
+    </div>`, { nav: 'theme' });
+  const t = $('#fbt'), L = { bug: ['What went wrong? What were you doing when it happened?', 'e.g. The clock kept running after I resigned'], idea: ['What should Kairos add or change?', 'e.g. A puzzle rush mode'] };
+  const setKind = k => { kind = k; $('#fbl').textContent = L[k][0]; t.placeholder = L[k][1]; };
+  setKind(kind); t.value = draft[kind] || '';
+  bindSeg('fbk', v => { draft[kind] = t.value; setKind(v); t.value = draft[v] || ''; });
+  t.oninput = () => { draft[kind] = t.value; store.set('fbDraft', draft); };
+  $('#fbs').onclick = async () => {
+    const text = t.value.trim(), msg = $('#fbm');
+    if (text.length < 5 && !(kind === 'bug' && err)) { msg.textContent = kind === 'bug' ? 'Say a few words about what went wrong.' : 'Say a few words about your idea.'; t.focus(); return; }
+    const sent = store.get('fbSent', []).filter(x => Date.now() - x < 3600000);
+    if (sent.length >= 5) { msg.textContent = "That's 5 reports this hour. Thanks! Try again a bit later."; return; }
+    const b = $('#fbs'); b.disabled = true; b.textContent = 'Sending…'; msg.textContent = '';
+    try {
+      await sendFeedback(kind, text, kind === 'bug' ? err : '');
+      store.set('fbSent', [...sent, Date.now()]); delete draft[kind]; store.set('fbDraft', draft);
+      if (view !== 'feedback') return;
+      $('.fb').innerHTML = `<div class="card center fbdone">${I(kind === 'bug' ? 'flag' : 'bulb')}<h2>Thanks! It's on the list.</h2><p class="sub">${kind === 'bug' ? 'The bug is on the to-do list. If someone else already reported it, yours was added to theirs.' : 'Your idea is on the list to look at. Similar ideas get combined.'}</p><div class="stack"><button class="btn big" id="fbMore">Send another</button><button class="btn primary big" id="fbDone">Done</button></div></div>`;
+      $('#fbMore').onclick = () => showFeedback(kind);
+      $('#fbDone').onclick = () => go('home');
+    } catch {
+      if (view !== 'feedback') return;
+      b.disabled = false; b.textContent = 'Send'; msg.textContent = "Couldn't send. Check your connection and try again. What you typed is kept.";
+    }
+  };
+}
+// Something broke: a bar offers to report it, with the error details filled in. Each error is offered once per visit.
+const errSeen = new Set();
+function onAppError(m, stack) {
+  m = String(m || '').slice(0, 300);
+  if (!m || /^Script error|ResizeObserver loop|Failed to fetch|NetworkError|Load failed|AbortError|extension:\/\//i.test(m + ' ' + (stack || ''))) return;
+  if (errSeen.has(m) || view === 'feedback') return; errSeen.add(m);
+  const err = (m + (stack ? '\n' + String(stack).split('\n').slice(0, 6).join('\n') : '') + `\nScreen: ${view}`).slice(0, 1500);
+  $('.errbar')?.remove();
+  const bar = document.createElement('div'); bar.className = 'errbar'; bar.setAttribute('role', 'alert');
+  bar.innerHTML = `<span class="grow">Something went wrong.</span><button class="btn sm primary">Report it</button><button class="ib" aria-label="Dismiss">${I('x')}</button>`;
+  document.body.append(bar);
+  const [rep, x] = bar.querySelectorAll('button');
+  rep.onclick = () => { bar.remove(); showFeedback('bug', err); };
+  x.onclick = () => bar.remove();
+  setTimeout(() => bar.remove(), 20000);
+}
+addEventListener('error', e => onAppError(e.message, e.error?.stack));
+addEventListener('unhandledrejection', e => onAppError(e.reason?.message || e.reason, e.reason?.stack));
 function about() {
+
   openSheet(`<h2>About Kairos</h2>
     <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads, no accounts. Your games stay on this device.</p>
     <p>Bot ratings and game ratings are rough guides, not official ratings. Kairos is not affiliated with chess.com, Lichess, FIDE or the Stockfish team.</p>
@@ -3044,7 +3103,7 @@ showHome = routed(showHome); showGames = routed(showGames); showBots = routed(sh
 openReview = routed(openReview); showProgress = routed(showProgress); showLearn = routed(showLearn); showEndgame = routed(showEndgame);
 showPuzzles = routed(showPuzzles); solvePuzzle = routed(solvePuzzle); showWords = routed(showWords); showWord = routed(showWord); wordQuiz = routed(wordQuiz);
 showReplay = routed(showReplay); showSituation = routed(showSituation); startDrill = routed(startDrill); showOpenings = routed(showOpenings); showLesson = routed(showLesson); showTheme = routed(showTheme);
-showAnalysis = routed(showAnalysis); showLookup = routed(showLookup); showCoords = routed(showCoords);
+showAnalysis = routed(showAnalysis); showLookup = routed(showLookup); showFeedback = routed(showFeedback); showCoords = routed(showCoords);
 addEventListener('popstate', () => {
   if ($('.scrim')) { closeSheet(); history.pushState({}, ''); return; }
   if (view === 'game' && G?.mode === 'online' && !G.result) { history.pushState({}, ''); return goBack(); }

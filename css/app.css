@@ -883,3 +883,15 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .lrec .bar i { display: block; height: 100%; }
 .lrec .bar .w { background: var(--good); } .lrec .bar .d { background: var(--muted); } .lrec .bar .l { background: var(--bad); }
 .lrec small { color: var(--muted); font-size: var(--fs-sm); }
+
+/* Bugs & ideas */
+.fb .field textarea { background: var(--bg); border: 1px solid var(--line-hi); border-radius: var(--r-in); padding: 12px 14px; font: inherit; font-size: var(--fs-body); color: var(--text); resize: vertical; min-height: 120px; outline: none; }
+.fb .field textarea:focus { border-color: var(--text); }
+.fb .stack { margin-top: var(--s3); }
+.fberr { margin-top: var(--s3); font-size: var(--fs-sm); color: var(--muted); }
+.fberr pre { white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-in); padding: 10px; margin: 8px 0 0; font-size: 12px; }
+.fbdone { display: grid; gap: var(--s2); justify-items: center; text-align: center; }
+.fbdone > .i { width: 32px; height: 32px; }
+.fbdone .stack { width: 100%; }
+.errbar { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--line-hi); border-radius: var(--r-in); padding: 8px 8px 8px 14px; font-size: var(--fs-sm); z-index: 61; box-shadow: var(--shadow); animation: up .3s var(--ease); }
+.foot #fbHome { white-space: normal; }

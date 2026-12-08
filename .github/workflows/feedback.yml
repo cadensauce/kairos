@@ -1,0 +1,30 @@
+name: Bugs & ideas to the to-do list
+# Every hour: reports sent from inside Kairos become GitHub Issues (labels: from-app + bug/idea), duplicates merged.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: feedback-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Move new reports onto the list
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then echo "FIREBASE_SA secret not set yet; skipping."; exit 0; fi
+          mkdir -p "$RUNNER_TEMP/fb" && cp tools/feedback-sync.mjs "$RUNNER_TEMP/fb/"
+          cd "$RUNNER_TEMP/fb" && npm init -y >/dev/null && npm i --silent firebase-admin@12
+          node feedback-sync.mjs
