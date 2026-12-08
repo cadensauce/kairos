@@ -1,15 +1,16 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=41';
-import { engine, evaluate } from './engine.js?v=41';
-import { sound, SOUND_THEMES } from './sound.js?v=41';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=41';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=41';
-import { Link, newCode } from './net.js?v=41';
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=41';
-import { WORDS, WORD_GROUPS } from './words.js?v=41';
-import { PUZZLES } from './puzzles.js?v=41';
-import { ENDGAMES } from './endgames.js?v=41';
-import { sendFeedback, device } from './feedback.js?v=41';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=43';
+import { engine, evaluate } from './engine.js?v=43';
+import { sound, SOUND_THEMES } from './sound.js?v=43';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=43';
+import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=43';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=43';
+const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=43';
+import { WORDS, WORD_GROUPS } from './words.js?v=43';
+import { PUZZLES } from './puzzles.js?v=43';
+import { ENDGAMES } from './endgames.js?v=43';
+import { sendFeedback, device } from './feedback.js?v=43';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,6 +41,11 @@ const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="$
 const KN = () => pieceSvg('n', 'w', 'kn');
 const avatar = (b, cls = '') => `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
+// Things that need internet say so right away when offline, instead of spinning.
+const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
+function needNet(what) { if (navigator.onLine) return false; toast(`${what} needs internet. ${OFFLINE_OK}`); return true; }
+addEventListener('offline', () => toast(`You're offline. ${OFFLINE_OK}`));
+addEventListener('online', () => toast("You're back online."));
 function toast(msg) { $('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
 function openSheet(inner, cls = '') {
   closeSheet();
@@ -326,52 +332,64 @@ function showBots() {
 
 // ---------- Friend ----------
 function showFriend() {
-  screen('friend', `${topbar('Play a friend')}<p class="sub pgsub">Online with a link, or two people on one device.</p>
+  screen('friend', `${topbar('Play a friend')}<p class="sub pgsub">Online with a 6-digit code, or two people on one device.</p>
     <div class="h">Clock</div>${seg('time', Object.entries(TIME_LABEL), S.time)}
     <div class="two">
       <div class="card opt"><div class="opt-h">${I('share')}<b>Online</b></div>
-        <p class="sub">Send your friend a link. They open it and you play live, each on your own device.</p>
+        <p class="sub">Get a 6-digit code for your friend. They type it in (or open the link) and you play live, each on your own device.</p>
         <div class="h" style="margin-top:0">You play</div>${seg('ocolor', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        <div style="margin-top:12px"><button class="btn primary big" id="invite">Create invite link</button></div></div>
+        <div style="margin-top:12px"><button class="btn primary big" id="invite">Get a game code</button></div></div>
       <div class="card opt"><div class="opt-h">${I('users')}<b>Same device</b></div>
         <p class="sub">Pass the phone or sit across the table.</p>
         ${sw('af', 'Turn the board each move', '', S.autoFlip)}
         <button class="btn big" id="local">Start a two-player game</button></div>
     </div>
-    <p class="foot">Online games connect your device straight to your friend's. Nothing is stored on a server.</p>`);
+    <form class="card jcode" id="jform"><div class="opt-h">${I('users')}<b>Have a code?</b></div><p class="sub">Type the 6 digits your friend sent you.</p>
+      <div class="lform"><input id="jcode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123 456" aria-label="Game code"><button class="btn primary" type="submit">Join</button></div><p class="sub" id="jmsg" aria-live="polite"></p></form>
+    <p class="foot">Online games run through Kairos's server, so players never see each other's IP address.</p>`);
+  fire().catch(() => {});   // get ready in the background so creating or joining a game is quick
+  const jin = $('#jcode');
+  jin.oninput = () => { const v = jin.value.replace(/\D/g, '').slice(0, 6); jin.value = v.length > 3 ? v.slice(0, 3) + ' ' + v.slice(3) : v; $('#jmsg').textContent = ''; if (v.length === 6) showJoin(v); };
+  $('#jform').onsubmit = e => { e.preventDefault(); const v = jin.value.replace(/\D/g, ''); if (v.length !== 6) { $('#jmsg').textContent = 'Codes have 6 digits.'; jin.focus(); return; } showJoin(v); };
   bindSeg('time', v => { S.time = v; save(); });
   bindSeg('ocolor', v => { S.color = v; save(); });
   $('#af').onchange = e => { S.autoFlip = e.target.checked; save(); };
   $('#local').onclick = () => startGame({ mode: 'local', user: 'w', time: TIMES[S.time] });
-  $('#invite').onclick = showInvite;
+  $('#invite').onclick = () => { if (!needNet('Playing online')) showInvite(); };
 }
 async function showInvite() {
-  const code = newCode(), url = location.origin + location.pathname + '?join=' + code;
   S.pending = { color: S.color, time: S.time };
-  closeLink(); link = new Link(netHandlers());
+  closeLink(); link = new Link(netHandlers()); const my = link;
   screen('invite', `${topbar('Invite a friend')}
     <div class="card center narrow"><div class="spinner"></div><h2>Waiting for your friend</h2>
-      <p class="sub">Send them this link. The game starts as soon as they open it.</p>
-      <div class="code">${code.toUpperCase()}</div><div class="linkbox">${esc(url)}</div>
-      <div class="row2"><button class="btn" id="copy">${I('copy')} Copy link</button>${navigator.share ? `<button class="btn primary" id="share">${I('share')} Share</button>` : ''}</div>
+      <p class="sub">Send them this code. They type it in under Play a friend, or open the link. The game starts as soon as they join.</p>
+      <div class="code" id="icode" aria-live="polite">– – –</div><div class="linkbox" id="ilink">Getting a code…</div>
+      <div class="row2"><button class="btn" id="copy" disabled>${I('copy')} Copy code</button>${navigator.share ? `<button class="btn primary" id="share" disabled>${I('share')} Share</button>` : `<button class="btn primary" id="copyl" disabled>${I('copy')} Copy link</button>`}</div>
       <p class="sub" id="nstat">Getting ready…</p></div>`, { nav: 'friend' });
-  $('#copy').onclick = () => navigator.clipboard?.writeText(url).then(() => toast('Link copied'), () => toast('Copy failed. Select the link and copy it.'));
-  $('#share')?.addEventListener('click', () => navigator.share({ title: 'Play chess with me on Kairos', url }).catch(() => {}));
-  try { await link.host(code); if (view === 'invite') $('#nstat').textContent = 'Ready. Keep this page open.'; }
-  catch { if (view === 'invite') $('#nstat').textContent = "Couldn't start online play. Check your connection and try again."; }
+  let code;
+  try { code = await my.host(); }
+  catch { if (view === 'invite' && link === my) $('#nstat').textContent = "Couldn't start online play. Check your connection and try again."; return; }
+  if (view !== 'invite' || link !== my) return;
+  const url = BASE() + '?join=' + code;
+  $('#icode').textContent = fmtCode(code); $('#ilink').textContent = url; $('#nstat').textContent = 'Ready. Keep this page open.';
+  $$('#copy, #share, #copyl').forEach(b => b.disabled = false);
+  $('#copy').onclick = () => copyText(code, 'Code');
+  $('#copyl')?.addEventListener('click', () => copyText(url, 'Link'));
+  $('#share')?.addEventListener('click', () => navigator.share({ title: 'Play chess with me on Kairos', text: `Join my Kairos chess game. Code: ${fmtCode(code)}`, url }).catch(() => {}));
 }
 function showJoin(code) {
   screen('join', `${topbar('Game invite')}
-    <div class="card center narrow">${pieceSvg('n', 'w', 'hero-n')}<h2>You're invited to play chess</h2><p class="sub">Your friend is waiting. Tap join to start.</p>
+    <div class="card center narrow">${pieceSvg('n', 'w', 'hero-n')}<h2>You're invited to play chess</h2><p class="sub">Game code <b>${fmtCode(code)}</b>. Your friend is waiting. Tap join to start.</p>
     <label class="field" style="width:100%;text-align:left"><span>Your name (optional)</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to your friend"></label>
     <div style="width:100%;margin-top:12px"><button class="btn primary big" id="join">Join game</button></div><p class="sub" id="jstat"></p>
     <p class="tiny">If the game has already started, you'll watch it live instead.</p></div>`, { nav: 'friend' });
   $('#join').onclick = async () => {
+    if (needNet('Joining a game')) return;
     const v = $('#nm').value.trim(); S.name = v ? cleanName(v) : ''; save();
     $('#join').disabled = true; $('#jstat').textContent = 'Connecting…';
     closeLink(); link = new Link(netHandlers()); W = null;
-    try { await link.join(code, { gid: myGid() }); }
-    catch { $('#jstat').textContent = "Couldn't connect. Check your connection and try again."; $('#join').disabled = false; }
+    try { await link.join(code, { gid: myGid(), name: S.name || '' }); if (view === 'join' && link?.watching) $('#jstat').textContent = 'This game has started. Opening it to watch…'; }
+    catch (e) { if (view !== 'join') return; $('#jstat').textContent = e?.type === 'peer-unavailable' ? `There's no open game with code ${fmtCode(code)}. Check the code, or ask your friend for a new one.` : e?.type === 'self' ? "That's your own game code. Send it to your friend." : "Couldn't connect. Check your connection and try again."; $('#join').disabled = false; }
   };
 }
 // Leaving an online game: closing the app resigns; if a player vanishes (app killed, phone off) they lose after a minute.
@@ -403,12 +421,12 @@ setInterval(() => {
   const m = material(C.fen());
   finish(m.w > m.b ? '1-0' : m.b > m.w ? '0-1' : '1/2-1/2', 'Inactive');
 }, 15000);
-// Heartbeat: a tiny "still here" every 5 s. A killed app often never reports closing, so 15 s of silence counts as gone.
+// Heartbeat: a tiny "still here" every 10 s. A killed app often never reports closing, so 35 s of silence counts as gone.
 // Only after the other side has sent a heartbeat (older versions don't), so mixed versions never end games by mistake.
 setInterval(() => {
   if (!G || G.mode !== 'online' || G.result || !link) return;
   if (link.connected) link.send({ t: 'ping' });
-  if (G.pings && !G.netDown && Date.now() - (G.lastHeard || Date.now()) > 15000) {
+  if (G.pings && !G.netDown && Date.now() - (G.lastHeard || Date.now()) > 35000) {
     G.netDown = true; drawStrips(); if (view === 'game') drawControls();
     toast('Your friend seems to have left. Waiting for them to come back…'); watchLeave();
     if (!link.isHost) reconnect(G.id, 0);
@@ -422,7 +440,7 @@ function netHandlers() {
       if (link.playerGid && meta.gid !== link.playerGid && (link.connected || (G?.mode === 'online' && G.code === link.code))) return 'watch';
       link.playerGid = meta.gid || link.playerGid || 'x'; return 'play';
     },
-    onWatcher(c) { const m = watchMsg(); if (m) try { c.send(m); } catch {} },
+    onWatcher() { pushWatch(); },
     onWatchers(n) {
       if (!G || G.mode !== 'online') return;
       if (n > (G.watchers || 0)) toast(n === 1 ? 'Someone is watching your game' : `${n} people are watching`);
@@ -438,7 +456,7 @@ function netHandlers() {
         if (same) { G.netDown = false; if (G.rematch === 'asked') link.send({ t: 'rematch?' }); return; }
         const inv = S.pending || { color: 'r', time: 'none' }, hc = inv.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : inv.color;
         link.send({ t: 'start', color: hc === 'w' ? 'b' : 'w', time: TIMES[inv.time], name: S.name || 'Friend' });
-        startGame({ mode: 'online', user: hc, time: TIMES[inv.time], oppName: S.oppName || 'Friend', code: link.code });
+        startGame({ mode: 'online', user: hc, time: TIMES[inv.time], oppName: S.oppName || 'Friend', code: link.code }); claimLink();
       } else {
         link.send({ t: 'hello', name: S.name || 'Friend' });
         if (G && G.mode === 'online' && G.netDown) { G.netDown = false; drawStrips(); if (view === 'game') drawControls(); if (!G.result) toast('Reconnected'); }
@@ -475,12 +493,15 @@ function onNet(m) {
   if (m.t === 'ping') return;
   if (m.t === 'hello') { S.oppName = cleanName(m.name); if (G && G.mode === 'online') { G.oppName = S.oppName; drawStrips(); if (view === 'game') $('.title').textContent = 'vs ' + G.oppName; } return; }
   if (m.t === 'watch') { if (view === 'watch' || !W) showWatch(m); return; }
+  if (m.t === 'watch-gone') { if (view === 'watch' || view === 'golink' || view === 'join') { closeLink(); W = null; showHome(); toast("That game isn't available anymore."); } return; }
+  if (m.t === 'watch-wait') { if (view !== 'watch') showWatch({ t: 'watch', id: 0, sans: [], mt: [], start: null, white: 'White', black: 'Black', result: null, reason: null, tc: null, clock: null }); return; }
   if (m.t === 'start') {
     history.replaceState(null, '', location.pathname);
     startGame({ mode: 'online', user: m.color === 'b' ? 'b' : 'w', time: m.time || null, oppName: cleanName(m.name), code: link?.code }); return;
   }
   if (!G || G.mode !== 'online') return;
   switch (m.t) {
+    case 'link': { if (gameIdOk(m.id)) { G.link = m.id; if (G.result) patchLink(G.id, m.id); } return; }
     case 'watchers': { const n = +m.n || 0; if (n > (G.watchers || 0)) toast(n === 1 ? 'Someone is watching your game' : `${n} people are watching`); G.watchers = n; drawWatchers(); return; }
     case 'sync': {
       const c = new Chess(), fens = [c.fen()];
@@ -521,9 +542,22 @@ function onNet(m) {
 function rematchOnline() {
   const hc = G.user === 'w' ? 'b' : 'w', time = G.time, opp = G.oppName, watchers = G.watchers || 0;
   link.send({ t: 'start', color: hc === 'w' ? 'b' : 'w', time, name: S.name || 'Friend' });
-  startGame({ mode: 'online', user: hc, time, oppName: opp, code: link.code });
+  startGame({ mode: 'online', user: hc, time, oppName: opp, code: link.code }); claimLink();
   G.watchers = watchers; drawWatchers();
 }
+// Host: give the game its short link (…/white/vs/black/3/live) and tell the other player.
+async function claimLink() {
+  const g = G; if (!link?.isHost || !g || g.mode !== 'online') return;
+  const m = watchMsg(); if (!m) return;
+  try {
+    const id = await link.claim(m.white, m.black);
+    if (G !== g) return;
+    g.link = id; link.send({ t: 'link', id });
+    if (g.result) { link.saveGame(id, watchMsg()); patchLink(g.id, id); }
+  } catch {}
+}
+// The finished game in Games keeps its link, so sharing it gives the short /replay link.
+function patchLink(gid, id) { const gs = store.get('games', []), r = gs.find(x => x.id === gid); if (r && !r.link) { r.link = id; store.set('games', gs); } }
 
 // Games you watched live are saved here (not counted in your stats), so you can replay them later.
 function saveWatched(m) {
@@ -756,10 +790,27 @@ function gameMovable() {
   return G.user;
 }
 // Friend games: the share icon gives the link for people to watch live (they can't move; they see the clocks too).
+// Opening a short link: a live game opens to watch, a finished one opens as a replay.
+async function openGoLink(p) {
+  if (!navigator.onLine) { showHome(); return toast(`Game links need internet. ${OFFLINE_OK}`); }
+  const r = parsePath(p);
+  if (!r) { showHome(); return toast("That game link doesn't look right."); }
+  screen('golink', `${topbar('Opening game')}<div class="card center narrow"><div class="spinner"></div><p class="sub">Opening the game…</p></div>`, { nav: 'home' });
+  let g; try { g = await readGame(r.id); } catch { if (view === 'golink') { showHome(); toast("Couldn't open that game. Check your connection and try again."); } return; }
+  if (view !== 'golink') return;
+  if (!g) { showHome(); return toast("That game link doesn't exist."); }
+  if (g.live) {
+    closeLink(); link = new Link(netHandlers()); W = null;
+    try { await link.watch(g.room); } catch { if (view === 'golink') { showHome(); toast("Couldn't open that game. Check your connection and try again."); } }
+    return;
+  }
+  showReplay(0, true, { id: 0, shared: true, white: g.white, black: g.black, sans: g.sans || [], start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], tc: g.tc || null, link: r.id });
+}
 function watchShareSheet() {
+
   if (!G?.code) return;
-  const url = location.origin + location.pathname + '?join=' + G.code;
-  const sh = openSheet(`<h2>Let people watch</h2><p class="sub">Anyone who opens this link sees the game live, with both clocks. They can't make moves.</p>
+  const url = G.link ? BASE() + linkPath(G.link, G.result ? 'replay' : 'live') : BASE() + '?join=' + G.code;
+  const sh = openSheet(`<h2>Let people watch</h2><p class="sub">Anyone who opens this link sees the game live, with both clocks. They can't make moves.</p><div class="linkbox">${esc(url)}</div>
     <div class="stack"><button class="btn primary big" id="wsCopy">${I('copy')} Copy link</button>${navigator.share ? `<button class="btn big" id="wsShare">${I('share')} Share…</button>` : ''}<button class="btn big" id="wsX">Close</button></div>`);
   sh.querySelector('#wsCopy').onclick = () => { copyText(url, 'Watch link'); closeSheet(); };
   sh.querySelector('#wsShare')?.addEventListener('click', () => { navigator.share({ title: 'Watch my Kairos game', url }).catch(() => {}); closeSheet(); });
@@ -990,10 +1041,10 @@ function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [] };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
-  if (G.mode === 'online') pushWatch();
+  if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
   sound.play('end'); hideCoach();
   if (G.mode === 'bot') { const o = outcome(G); say(pick(o === 'win' ? LINES.botLoses : o === 'loss' ? LINES.botWins : LINES.draw)); }
   if (view === 'game') { drawStrips(); drawControls(); }
@@ -2566,6 +2617,7 @@ function showFeedback(kind = 'idea', err = '') {
   t.oninput = () => { draft[kind] = t.value; store.set('fbDraft', draft); };
   $('#fbs').onclick = async () => {
     const text = t.value.trim(), msg = $('#fbm');
+    if (!navigator.onLine) { msg.textContent = "You're offline. What you typed is kept, so send it when you're back online."; return; }
     if (text.length < 5 && !(kind === 'bug' && err)) { msg.textContent = kind === 'bug' ? 'Say a few words about what went wrong.' : 'Say a few words about your idea.'; t.focus(); return; }
     const sent = store.get('fbSent', []).filter(x => Date.now() - x < 3600000);
     if (sent.length >= 5) { msg.textContent = "That's 5 reports this hour. Thanks! Try again a bit later."; return; }
@@ -2606,10 +2658,11 @@ function about() {
   openSheet(`<h2>About Kairos</h2>
     <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads, no accounts. Your games stay on this device.</p>
     <p>Bot ratings and game ratings are rough guides, not official ratings. Kairos is not affiliated with chess.com, Lichess, FIDE or the Stockfish team.</p>
-    <p><b>Online games</b> connect your device straight to your friend's (peer to peer) using the free PeerJS service to find each other. Your friend's device and that service can see your IP address, as with any website. Moves are not stored anywhere.</p>
+    <p><b>Online games</b> run through Kairos's own server (Google Firebase), so players and people watching never see each other's IP address. Each device gets a random id, with no account. The moves and the names players chose are kept so game links (…/live and …/replay) keep working.</p>
+    <p><b>Bug reports and ideas</b> you choose to send (what you type, any error details, the Kairos version and your device type, no name) are stored briefly in Google Firebase, then moved to the public Kairos to-do list on GitHub.</p>
     <p><b>Open-source parts</b><br>
     Chess engine: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 17.1 (backup: Stockfish 10), GPL-3.0 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>), browser build by <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>.<br>
-    Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a>, BSD-2-Clause. Online play: <a href="https://github.com/peers/peerjs" target="_blank" rel="noopener">PeerJS</a>, MIT.<br>
+    Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a>, BSD-2-Clause.<br>
     Piece sets: Classic by Colin M.L. Burnett (GPLv2+); Merida by Armando Hernandez Marroquin (GPLv2+); Bold by Maxime Chupin (GPLv3+); Rounded by Alexis Luengas (Apache 2.0); Glass, Fantasy and Celtic by Maurizio Monge (MIT); Toy by RhosGFX (CC0); Shapes by flugsio (CC BY-SA 4.0). Collected via the open-source Lichess project.<br>
     Puzzles: the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess puzzle database</a>, public domain (CC0).<br>
     Font: Inter, SIL Open Font License. Sounds, bots, lessons and art made for Kairos.</p>
@@ -2749,6 +2802,7 @@ function showLookup(site, name) {
   let cur = site;
   bindSeg('lsite', v => { cur = v; store.set('lookSite', v); });
   const run = async (s, n) => {
+    if (needNet('Looking up players')) return;
     const out = $('#lout');
     if (!/^[A-Za-z0-9_-]{2,30}$/.test(n)) { out.innerHTML = '<p class="sub">Type a username (letters, numbers, - and _ only).</p>'; return; }
     out.innerHTML = `<div class="card center"><div class="spinner"></div><p class="sub">Looking up ${esc(n)} on ${SRC[s]}…</p></div>`;
@@ -2793,6 +2847,7 @@ function importSheet() {
   bindSeg('isite', v => { site = v; });
   sh.querySelector('#icl').onclick = closeSheet;
   const go = async () => {
+    if (needNet('Importing games')) return;
     const name = sh.querySelector('#iuser').value.trim(), msg = sh.querySelector('#imsg'), btn = sh.querySelector('#igo');
     if (!/^[A-Za-z0-9_-]{2,30}$/.test(name)) { msg.textContent = 'Type your username (letters, numbers, - and _ only).'; return; }
     btn.disabled = true; msg.textContent = `Getting your games from ${SRC[site]}…${site === "chesscom" ? " Chess.com can take up to a minute." : ""}`;
@@ -3031,6 +3086,7 @@ function vDec(s, at) { let v = 0, mul = 1; for (;;) { const d = A64.indexOf(s[at
 const vAll = s => { const at = { i: 0 }, out = []; while (at.i < s.length) out.push(vDec(s, at)); return out; };
 const encF = s => encodeURIComponent(s).replace(/\./g, '%2E');
 function shareLink(g, names) {
+  if (g.link && gameIdOk(g.link)) return BASE() + linkPath(g.link, 'replay');
   try { return shortLink(g, names); } catch {
     const p = { w: names.w, b: names.b, s: g.sans.join(" "), r: g.result, t: g.reason, d: g.date };
     if (g.start) p.f = g.start;
@@ -3113,10 +3169,10 @@ addEventListener('popstate', () => {
   navBack = true; try { r[0](...r[1]); } finally { navBack = false; }
 });
 
-const jc = new URLSearchParams(location.search).get('join');
+const jc = new URLSearchParams(location.search).get('join'), goP = new URLSearchParams(location.search).get('go');
 const sharedG = location.hash.startsWith("#g=") ? location.hash.slice(3) : null;
 if (sharedG) history.replaceState(null, "", location.pathname + location.search);
-if (jc && /^[a-z0-9]{4,10}$/i.test(jc)) showJoin(jc.toLowerCase()); else if (!(sharedG && openShared(sharedG))) showHome();
+if (goP) { history.replaceState(null, '', location.pathname); openGoLink(goP); } else if (jc && /^\d{6}$/.test(jc)) showJoin(jc); else if (jc) { history.replaceState(null, '', location.pathname); showHome(); toast("That invite is from an older version of Kairos. Ask your friend for a new code."); } else if (!(sharedG && openShared(sharedG))) showHome();
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 

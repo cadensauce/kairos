@@ -895,3 +895,8 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .fbdone .stack { width: 100%; }
 .errbar { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--line-hi); border-radius: var(--r-in); padding: 8px 8px 8px 14px; font-size: var(--fs-sm); z-index: 61; box-shadow: var(--shadow); animation: up .3s var(--ease); }
 .foot #fbHome { white-space: normal; }
+
+/* Join with a code */
+.jcode { margin-top: var(--s3); }
+.jcode .lform { margin-top: var(--s2); }
+.jcode input { letter-spacing: .12em; font-variant-numeric: tabular-nums; }

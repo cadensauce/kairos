@@ -1,0 +1,81 @@
+rules_version = '2';
+// Kairos security rules (Firebase project kairos-ad520). Paste into Firebase console -> Firestore Database -> Rules -> Publish.
+// Everyone is signed in invisibly (anonymous), so "me" is a random id per device, never a name or email.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function d() { return request.resource.data; }
+    function changed() { return d().diff(resource.data).affectedKeys(); }
+
+    // Bug reports and ideas sent from inside Kairos: anyone can send, nobody can read from the app.
+    // A GitHub job (.github/workflows/feedback.yml) moves them to GitHub Issues with the admin key.
+    match /feedback/{id} {
+      allow create: if d().keys().hasOnly(['app', 'kind', 'text', 'err', 'ver', 'dev', 'at'])
+        && d().app == 'kairos'
+        && d().kind in ['bug', 'idea']
+        && d().text is string && d().text.size() <= 1000
+        && d().err is string && d().err.size() <= 1500
+        && d().ver is string && d().ver.size() <= 20
+        && d().dev is string && d().dev.size() <= 60
+        && d().at == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Online games: one room per 6-digit code. The host makes it, the first person to join takes the other seat,
+    // anyone else can watch. A code can be reused 6 hours after it was made.
+    match /rooms/{code} {
+      function room() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
+      function seated() { return me() == room().host || me() == room().guest; }
+      function fresh() {
+        return d().keys().hasOnly(['host', 'guest', 'at', 'watch']) && d().host == me() && d().guest == null && d().at == request.time && d().watch == null;
+      }
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[0-9]{6}$') && fresh();
+      allow update: if signedIn() && (
+        // the host updates the game people are watching
+        (resource.data.host == me() && changed().hasOnly(['watch']) && (d().watch == null || d().watch is map))
+        // someone takes the free seat
+        || (resource.data.guest == null && me() != resource.data.host && d().guest == me() && changed().hasOnly(['guest']))
+        // an old code gets a new host
+        || (request.time > resource.data.at + duration.value(6, 'h') && fresh())
+      );
+      allow delete: if false;
+
+      match /msgs/{id} {
+        allow read: if signedIn() && seated();
+        allow create: if signedIn() && seated() && d().keys().hasOnly(['from', 'm', 'n', 'at'])
+          && d().from == me() && d().m is map && d().n is int && d().at == request.time;
+        allow update, delete: if false;
+      }
+      match /viewers/{vid} {
+        allow read: if signedIn() && room().host == me();
+        allow create, update: if signedIn() && vid == me() && d().keys().hasOnly(['at']) && d().at == request.time;
+        allow delete: if signedIn() && vid == me();
+      }
+    }
+
+    // How many games two devices have played together (the number in short links). Only those two can see or count it.
+    match /pairs/{key} {
+      allow get: if signedIn() && me() in key.split('_');
+      allow create: if signedIn() && me() in key.split('_') && key.split('_').size() == 2 && d().keys().hasOnly(['n']) && d().n == 1;
+      allow update: if signedIn() && me() in key.split('_') && d().keys().hasOnly(['n']) && d().n == resource.data.n + 1;
+      allow list, delete: if false;
+    }
+
+    // The game behind a short link (…/kairos/white/vs/black/3/live). Anyone with the link can open it;
+    // only the host's device writes it: once when the game starts, and again when it ends (for /replay).
+    match /games/{id} {
+      allow get: if true;
+      allow create: if signedIn() && id.matches('^[a-z0-9-]{1,20}~vs~[a-z0-9-]{1,20}~[0-9]{1,6}(~[0-9]{1,3})?$')
+        && d().keys().hasOnly(['host', 'room', 'live', 'white', 'black', 'at'])
+        && d().host == me() && d().live == true && d().at == request.time
+        && d().room is string && d().room.matches('^[0-9]{6}$')
+        && d().white is string && d().white.size() <= 20 && d().black is string && d().black.size() <= 20;
+      allow update: if signedIn() && resource.data.host == me() && resource.data.live == true
+        && changed().hasOnly(['live', 'sans', 'mt', 'start', 'result', 'reason', 'tc', 'date'])
+        && d().live == false && d().sans is list && d().sans.size() <= 800 && d().mt is list && d().mt.size() <= 800;
+      allow list, delete: if false;
+    }
+  }
+}

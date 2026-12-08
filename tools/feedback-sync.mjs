@@ -22,6 +22,11 @@ const sim = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const 
 // An error's "signature": its first line without numbers, positions or cache keys, so the same bug matches across versions.
 const sig = err => { const first = String(err || '').split('\n')[0].toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim(); if (!first) return ''; let h = 0; for (const c of first) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
+// Game rooms older than a day: delete them with their messages and viewers. Finished games stay in games/ for /replay links.
+const old = await db.collection('rooms').where('at', '<', admin.firestore.Timestamp.fromMillis(Date.now() - 86400e3)).limit(300).get();
+for (const r of old.docs) await db.recursiveDelete(r.ref);
+console.log(`Removed ${old.size} old game room(s).`);
+
 const snap = await db.collection('feedback').where('app', '==', 'kairos').limit(100).get();
 if (snap.empty) { console.log('Nothing new.'); process.exit(0); }
 

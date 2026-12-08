@@ -1,5 +1,6 @@
-name: Bugs & ideas to the to-do list
-# Every hour: reports sent from inside Kairos become GitHub Issues (labels: from-app + bug/idea), duplicates merged.
+name: Kairos upkeep (bug reports to the to-do list, old game rooms cleared)
+# Every hour: reports sent from inside Kairos become GitHub Issues (labels: from-app + bug/idea), duplicates merged;
+# game rooms older than a day are deleted.
 on:
   schedule:
     - cron: '23 * * * *'

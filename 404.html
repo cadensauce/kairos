@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Kairos</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101012">
+<style>html,body{background:#101012;margin:0}</style>
+<script>
+// Short game links (…/kairos/bob/vs/alice/3/live) aren't real files, so GitHub Pages shows this page.
+// It hands the link to the app right away: /kairos/?go=bob/vs/alice/3/live
+(function () {
+  var base = '/kairos/', p = location.pathname;
+  var rest = p.indexOf(base) === 0 ? p.slice(base.length).replace(/\/+$/, '') : '';
+  location.replace(base + (/^[a-z0-9-]+\/vs\/[a-z0-9-]+\/\d+\/(live|replay)(\/\d+)?$/.test(rest) ? '?go=' + encodeURIComponent(rest) : ''));
+})();
+</script></head><body></body></html>
