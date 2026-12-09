@@ -53,9 +53,11 @@ export function hanging(c, color) {
   const them = color === 'w' ? 'b' : 'w', out = [];
   for (const row of c.board()) for (const p of row) {
     if (!p || p.color !== color || p.type === 'k' || p.type === 'p') continue;
-    const att = c.attackers(p.square, them);
+    const def = c.attackers(p.square, color);
+    // A king can't take a protected piece, so it only counts as an attacker when the piece is unprotected.
+    const att = c.attackers(p.square, them).filter(s => c.get(s).type !== 'k' || !def.length);
     if (!att.length) continue;
-    const def = c.attackers(p.square, color), cheapest = Math.min(...att.map(s => VAL[c.get(s).type] || 0.5));
+    const cheapest = Math.min(...att.map(s => VAL[c.get(s).type] || 0.5));
     if (!def.length || cheapest < VAL[p.type]) out.push(p);
   }
   return out.sort((a, b) => VAL[b.type] - VAL[a.type]);
@@ -251,9 +253,9 @@ export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (legal === 1) return 'forced';
   if (o.book && loss < 5) return 'book';
   const solid = uci === best || loss < 0.5;
-  // Kept very rare on purpose: a real sacrifice, the best move, clearly better than the other moves, you end up fine,
-  // and you weren't already winning easily (unless it starts a forced checkmate).
-  if (uci === best && loss < 0.5 && o.sac && !o.recapture && !o.inCheck && gap >= 10 && o.winA >= 50 && (o.winB < 80 || o.mate)) return 'brilliant';
+  // Kept rare: a real sacrifice (a piece of yours left to be taken, new or one you chose not to save, or the best line
+  // costs you material), as good as the best move, you end up fine, and you weren't already completely winning.
+  if (loss < 1 && o.sac && !o.recapture && !o.inCheck && o.winA >= 50 && (o.winB < 95 || o.mate) && (gap >= 10 || (o.winB >= 75 && (gap >= 4 || o.sac === 2)) || o.mate)) return 'brilliant';
   if (solid) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
   if (loss < 2) return 'excellent';
   if (loss < 5) return 'good';
@@ -269,9 +271,10 @@ function sacOf(fen, fenAfter, m, pv) {
     const before = new Set(hanging(new Chess(fen), m.color).map(p => p.square)), now = hanging(new Chess(fenAfter), m.color);
     // A piece left to be taken only counts if it's worth clearly more than anything this move captured.
     const took = m.captured ? VAL[m.captured] || 0 : 0;
-    const left = now.some(p => VAL[p.type] >= 3 && VAL[p.type] - took >= 2 && !before.has(p.square));
+    const left = now.some(p => VAL[p.type] >= 3 && VAL[p.type] - took >= 2);   // also a piece you chose not to save
     const drop = (pv || []).length >= 2 ? bal(fen, m.color) - bal(playLine(fenAfter, pv, 4).fen, m.color) : 0;
-    return drop >= 2 || left;   // material really lost, or a piece offered that they can take
+    const big = now.some(p => VAL[p.type] >= 5 && VAL[p.type] - took >= 2) || drop >= 5;
+    return big ? 2 : drop >= 2 || left ? 1 : 0;   // 2 = a rook or queen offered (or 5+ points), 1 = a smaller sacrifice
   } catch { return false; }
 }
 

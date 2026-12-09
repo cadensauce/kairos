@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=46';
-import { engine, evaluate } from './engine.js?v=46';
-import { sound, SOUND_THEMES } from './sound.js?v=46';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=46';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=46';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=46';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=47';
+import { engine, evaluate } from './engine.js?v=47';
+import { sound, SOUND_THEMES } from './sound.js?v=47';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=47';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=47';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=47';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=46';
-import { WORDS, WORD_GROUPS } from './words.js?v=46';
-import { PUZZLES } from './puzzles.js?v=46';
-import { ENDGAMES } from './endgames.js?v=46';
-import { sendFeedback, device } from './feedback.js?v=46';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=46';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=47';
+import { WORDS, WORD_GROUPS } from './words.js?v=47';
+import { PUZZLES } from './puzzles.js?v=47';
+import { ENDGAMES } from './endgames.js?v=47';
+import { sendFeedback, device } from './feedback.js?v=47';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=47';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -628,7 +628,7 @@ function patchLink(gid, id) { const gs = store.get('games', []), r = gs.find(x =
 function saveWatched(m) {
   if (!m.id || !(m.sans || []).length) return;
   const list = store.get('watched', []), i = list.findIndex(x => x.id === m.id);
-  const rec = { id: m.id, white: m.white, black: m.black, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, tc: m.tc || null, date: Date.now() };
+  const rec = { id: m.id, white: m.white, black: m.black, wr: m.wr || null, br: m.br || null, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, tc: m.tc || null, date: Date.now() };
   if (i >= 0) list[i] = rec; else { list.unshift(rec); if (!W?.savedToast) toast('Game saved to Games › Watched, so you can replay it.'); }
   if (W) W.savedToast = true;
   store.set('watched', list.slice(0, 50));
@@ -674,7 +674,7 @@ function showReplay(id, watched = false, given = null) {
   board.setFlip(!watched && g.mode !== 'local' && g.user === 'b');
   $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
   // Review any watched game like your own: accuracy, good and bad moves for both players, labels, game ratings.
-  $("#rpRev").onclick = () => { rpPause(); openReview(null, { id: 'watch:' + (g.id || g.date), wid: watched ? g.id : null, watch: true, mode: 'local', user: 'w', wn: names.w, bn: names.b, sans: g.sans, start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], review: g.review }); };
+  $("#rpRev").onclick = () => { rpPause(); openReview(null, { id: 'watch:' + (g.id || g.date), wid: watched ? g.id : null, watch: true, mode: 'local', user: 'w', wn: names.w, bn: names.b, wr: g.wr || null, br: g.br || null, sans: g.sans, start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], review: g.review }); };
   $("#rpShare").onclick = () => shareSheet(g, watched); $("#rpAna").onclick = () => { rpPause(); RP.ex ? showAnalysis(RP.ex.c.fen(), [], 0, board.flip) : showAnalysis(g.start, g.sans, RP.ply, board.flip); };
   $("#rpSave")?.addEventListener("click", () => saveShared(g));
   $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
@@ -1418,6 +1418,7 @@ async function runAnalysis(r) {
     }
     if (R === r) { const pt = $('#ptxt'), rg = $('#pring'), pct = Math.round((i + 1) / n * 100); if (pt) pt.textContent = `Looking at move ${Math.min(i + 1, n - 1)} of ${n - 1}…`; if (rg) { rg.style.setProperty('--v', pct); const lb = rg.closest('.ring')?.querySelector('b'); if (lb) lb.textContent = pct + '%'; } }
   }
+  if (!ECO_DB && !r.g.start) await loadEco();
   r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
@@ -1720,6 +1721,12 @@ function gameRating(g, color, acc, n) {
   const fromAcc = accRating(acc); if (fromAcc == null) return null;
   // A bot's own game rating stays close to its known strength.
   if (g.mode === 'bot' && BOTS[g.bot] && color !== g.user) { const br = botRating(BOTS[g.bot]), wa = .1; return Math.round(clamp(br * (1 - wa) + fromAcc * wa, 100, 3000) / 50) * 50; }
+  const s0 = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
+  // When the player's real rating is known (imported or looked-up games), that's the best guess: one game moves it
+  // only a little (a win adds a bit, a loss takes a bit), and accuracy nudges it.
+  const own = g.mode === 'import' ? (color === g.user ? g.myRating : g.oppRating) : g.watch ? (color === 'w' ? g.wr : g.br) : null;
+  if (own) { const p = own + (s0 == null ? 0 : 50 * (2 * s0 - 1)), sdA0 = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10)), w0 = 1 / (sdA0 * sdA0), wp0 = 1 / (150 * 150);
+    return Math.round(clamp((fromAcc * w0 + p * wp0) / (w0 + wp0), 100, 3000) / 50) * 50; }
   let opp = null;
   if (g.mode === 'bot' && BOTS[g.bot]) opp = botRating(BOTS[g.bot]);
   else if (g.mode === 'import') opp = color === g.user ? g.oppRating : g.myRating;
@@ -2952,7 +2959,7 @@ function showLookup(site, name) {
       ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Games › Watched.</p>' : ''}`;
     $$('[data-lg]').forEach(b => b.onclick = () => {
       const g = games[+b.dataset.lg];
-      showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc });
+      showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc, wr: g.user === 'w' ? g.myRating : g.oppRating, br: g.user === 'b' ? g.myRating : g.oppRating });
     });
   };
   $('#lform').onsubmit = e => { e.preventDefault(); run(cur, $('#lname').value.trim()); };

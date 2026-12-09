@@ -9,7 +9,7 @@
 //   users/{uid}/games/{id}  private: your saved games, one document each
 //   friends/{uidA_uidB}     a friend request (pending) or a friendship
 //   challenges/{id}         "play me": a game code sent to a friend
-import { fire } from './net.js?v=46';
+import { fire } from './net.js?v=47';
 
 const DOMAIN = 'players.kairos.invalid';
 const mail = n => `${String(n).toLowerCase()}@${DOMAIN}`;
