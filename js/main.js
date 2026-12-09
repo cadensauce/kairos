@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=58';
-import { engine, evaluate } from './engine.js?v=58';
-import { sound, SOUND_THEMES } from './sound.js?v=58';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=58';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=58';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=58';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=60';
+import { engine, evaluate } from './engine.js?v=60';
+import { sound, SOUND_THEMES } from './sound.js?v=60';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=60';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=60';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=60';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=58';
-import { WORDS, WORD_GROUPS } from './words.js?v=58';
-import { PUZZLES } from './puzzles.js?v=58';
-import { ENDGAMES } from './endgames.js?v=58';
-import { sendFeedback, device } from './feedback.js?v=58';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=58';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=60';
+import { WORDS, WORD_GROUPS } from './words.js?v=60';
+import { PUZZLES } from './puzzles.js?v=60';
+import { ENDGAMES } from './endgames.js?v=60';
+import { sendFeedback, device } from './feedback.js?v=60';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=60';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -674,6 +674,7 @@ function showReplay(id, watched = false, given = null) {
   const names = gameNames(g, watched);
   RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length, badges: {} };
   RP.clocked = RP.timed && !!g.tc?.base;
+  rpLabels(RP);
   screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpRev" aria-label="Review this game">${I('chart')}<span class="bl"> Review</span></button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div>
@@ -763,6 +764,64 @@ function rpDraw(animate) {
   const on = ml.querySelector('.on'); if (on) ml.scrollTop = on.offsetTop - ml.clientHeight / 2;
   rpInfo();
 }
+// Quick move labels for any game or line (Replay, Watch, Analysis board). Positions are cached, so a new move only costs one search.
+const quickEvs = new Map();
+async function quickEv(fen, isStale) {
+  if (quickEvs.has(fen)) return quickEvs.get(fen);
+  const c = new Chess(fen); let e;
+  if (c.isCheckmate()) e = { cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] };
+  else if (c.isGameOver()) e = { cp: 0, mate: null, best: null, pv: [] };
+  else { try { e = await evaluate(fen, 'depth 11 movetime 250', isStale, 2); } catch { e = null; } }
+  if (e) { if (quickEvs.size > 3000) quickEvs.clear(); quickEvs.set(fen, e); }
+  return e;
+}
+async function labelsFor(sans, start, isStale, onPart) {
+  let rp; try { rp = replay(sans, start); } catch { return; }
+  if (!ECO_DB && !start) { try { await loadEco(); } catch {} }
+  const book = (() => { try { return bookPly({ sans, start }); } catch { return 0; } })(), ev = [], out = {};
+  for (let i = 0; i < rp.fens.length; i++) {
+    if (isStale()) return;
+    const e = await quickEv(rp.fens[i], isStale); if (!e) return; ev.push(e);
+    if ((i % 4 === 3 || i === rp.fens.length - 1) && ev.length > 1) {
+      try { analyzeGame(rp.fens.slice(0, ev.length), rp.moves.slice(0, ev.length - 1), rp.legal.slice(0, ev.length - 1), ev, 'Opponent', 0, book).forEach((d, k) => { if (d?.cls) out[k] = d.cls; }); } catch {}
+      if (!isStale()) onPart(out);
+    }
+  }
+}
+// Just the last move of a line (Analysis board): two quick searches, so the eval bar isn't kept waiting.
+async function labelLast(sans, start, isStale) {
+  if (!sans.length) return null;
+  let rp; try { rp = replay(sans, start); } catch { return null; }
+  const k = sans.length, b = await quickEv(rp.fens[k - 1], isStale); if (!b || isStale()) return null;
+  const a = await quickEv(rp.fens[k], isStale); if (!a || isStale()) return null;
+  const book = (() => { try { return bookPly({ sans, start }) >= k ? 1 : 0; } catch { return 0; } })();
+  try { return analyzeGame([rp.fens[k - 1], rp.fens[k]], [rp.moves[k - 1]], [rp.legal[k - 1]], [b, a], 'Opponent', 0, book)[0]?.cls || null; } catch { return null; }
+}
+// Every move gets its icon (Brilliant … Blunder), same rules as the review. With a saved review it's instant;
+// otherwise a quick engine pass runs in the background and the icons fill in as it goes.
+async function rpLabels(r) {
+  let rp; try { rp = replay(r.g.sans, r.g.start); } catch { return; }
+  const n = Math.min(rp.fens.length, r.fens.length), opp = (() => { try { return oppNameOf(r.g); } catch { return 'Opponent'; } })();
+  const book = (() => { try { return bookPly(r.g); } catch { return 0; } })();
+  const fill = ev => {
+    const k = ev.length; if (k < 2) return;
+    let det; try { det = analyzeGame(rp.fens.slice(0, k), rp.moves.slice(0, k - 1), rp.legal.slice(0, k - 1), ev, opp, 0, book); } catch { return; }
+    det.forEach((d, i) => { if (d?.cls) r.badges[i] = d.cls; });
+    if (RP === r && !r.ex && r.ply > 0 && r.badges[r.ply - 1] && view === 'replay') board?.setBadge({ sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] });
+  };
+  const saved = r.g.review?.v === 3 && r.g.review.ev?.length >= n ? r.g.review.ev : null;
+  if (saved) return fill(saved.slice(0, n));
+  if (!ECO_DB && !r.g.start) { try { await loadEco(); } catch {} }
+  const ev = [];
+  for (let i = 0; i < n; i++) {
+    if (RP !== r) return;
+    const c = new Chess(rp.fens[i]);
+    if (c.isCheckmate()) ev.push({ cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
+    else if (c.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
+    else { let e; try { e = await evaluate(rp.fens[i], 'depth 11 movetime 250', () => RP !== r, 2); } catch { return; } if (!e) return; ev.push(e); r.evs[i] = r.evs[i] || e; }
+    if (i % 4 === 3 || i === n - 1) fill(ev);
+  }
+}
 // Why the last move was played: the likely ideas, or "no clear reason" when it was a blunder.
 async function rpInfo() {
   const r = RP, i = r.ply - 1, el = $('#rpinfo'); if (!el) return;
@@ -779,7 +838,7 @@ async function rpInfo() {
   } catch {}
   if (RP !== r || r.ply - 1 !== i || r.ex) return;
   const bc = loss == null ? null : loss >= 20 ? 'blunder' : loss >= 10 ? 'mistake' : loss >= 5 ? 'inaccuracy' : null;
-  if (bc) { r.badges[i] = bc; board.setBadge({ sq: m.to, cls: bc }); }
+  if (bc && !r.badges[i]) { r.badges[i] = bc; board.setBadge({ sq: m.to, cls: bc }); }
   const why = whyGood(r.fens[i], m, null, i, 3);
   const txt = loss != null && loss >= 20 ? '<b>No clear reason.</b> This was a blunder: it gave away a big part of the game.'
     : `Possible reasons: ${why.length ? why.join(' ') : (ideaOf(m, i) || 'a quiet move that keeps the position steady.')}${loss != null && loss >= 10 ? ' It was a mistake, though: there was a clearly better move.' : ''}`;
@@ -834,6 +893,9 @@ function drawWatch(animate) {
   if (view !== 'watch' || !W) return;
   const m = W.m, c = W.ex ? W.ex.c : liveChess(m), h = c.history({ verbose: true }), lm = h[h.length - 1];
   board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
+  { const n = (m.sans || []).length, showB = () => board?.setBadge(!W?.ex && n && W.badges?.[n - 1] && lm ? { sq: lm.to, cls: W.badges[n - 1] } : null); showB();
+    const key = (m.start || '') + '|' + (m.sans || []).join(' ');
+    if (!W.ex && n && W.labKey !== key) { W.labKey = key; const w = W; labelsFor(m.sans, m.start, () => view !== 'watch' || W !== w || w.labKey !== key, b => { w.badges = b; if (!w.ex && (w.m.sans || []).length === n) showB(); }); } }
   const strip = (name, col) => `<span class="av friend">${esc((name || '?')[0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(name || '?')}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${m.clock ? `<div class="clock" data-wc="${col}"></div>` : ''}`;
   $('#sTop').innerHTML = strip(m.black, 'b'); $('#sBot').innerHTML = strip(m.white, 'w'); watchTick();
   $('#wt').textContent = `${m.white} vs ${m.black}`;
@@ -3432,11 +3494,14 @@ function anDraw(animate) {
   const fen = anFen(), c = new Chess(fen), m = AN.cur ? AN.line[AN.cur - 1] : null, ev = AN.evc[fen], over = c.isGameOver();
   board.set(fen, { animate, last: m ? { from: m.from, to: m.to } : null, check: checkOf(c) });
   board.setArrows(AN.best && ev?.best && !over ? [arr(ev.best, 'best')] : []);
+  { const sans = AN.line.slice(0, AN.cur).map(x => x.san), key = AN.start + '|' + sans.join(' '), lab = AN.cur ? AN.lab?.[key] : null;
+    board.setBadge(lab && m ? { sq: m.to, cls: lab } : null);
+    if (AN.cur && !lab && AN.labBusy !== key) { const a = AN; a.labBusy = key; labelLast(sans, a.start === START_FEN ? null : a.start, () => AN !== a || view !== 'analysis').then(l => { if (a.labBusy === key) a.labBusy = null; if (!l) return; (a.lab ||= {})[key] = l; if (AN === a && view === 'analysis' && a.start + '|' + a.line.slice(0, a.cur).map(x => x.san).join(' ') === key) anDraw(false); }); } }
   const evEl = $('#evalv');
   if (evEl) { const w = ev ? winPct(ev.cp) : 50; evEl.classList.toggle('flip', board.flip); evEl.querySelector('i').style.height = w + '%'; const sp = evEl.querySelector('span'); sp.textContent = evalText(ev); sp.className = (w >= 50) !== board.flip ? '' : 'top'; }
   const bm = ev?.best && !over ? moveOf(fen, ev.best) : null, why = bm ? whyGood(fen, bm, ev, 30).slice(0, 2) : [];
   const st = over ? (c.isCheckmate() ? `Checkmate. ${c.turn() === 'w' ? 'Black' : 'White'} wins.` : 'Draw.') : ev ? standing(ev)[0].toUpperCase() + standing(ev).slice(1) + '.' : 'The engine is thinking…';
-  $('#aninfo').innerHTML = `<div class="mcard"><div class="clh"><span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span><span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
+  $('#aninfo').innerHTML = `<div class="mcard"><div class="clh">${(l => l ? `<span class="tag t-${l}">${SYM[l] || ''} ${esc(m.san)} · ${LABEL[l]}</span>` : `<span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span>`)(AN.cur && m ? AN.lab?.[AN.start + '|' + AN.line.slice(0, AN.cur).map(x => x.san).join(' ')] : null)}<span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
     <p>${esc(st)}</p>
     ${AN.best && bm ? `<div class="why good"><b>Best move: ${esc(bm.san)}</b><ul>${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button></div>`}
