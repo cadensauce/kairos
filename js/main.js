@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=55';
-import { engine, evaluate } from './engine.js?v=55';
-import { sound, SOUND_THEMES } from './sound.js?v=55';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=55';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=55';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=55';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=56';
+import { engine, evaluate } from './engine.js?v=56';
+import { sound, SOUND_THEMES } from './sound.js?v=56';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=56';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=56';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=56';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=55';
-import { WORDS, WORD_GROUPS } from './words.js?v=55';
-import { PUZZLES } from './puzzles.js?v=55';
-import { ENDGAMES } from './endgames.js?v=55';
-import { sendFeedback, device } from './feedback.js?v=55';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=55';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=56';
+import { WORDS, WORD_GROUPS } from './words.js?v=56';
+import { PUZZLES } from './puzzles.js?v=56';
+import { ENDGAMES } from './endgames.js?v=56';
+import { sendFeedback, device } from './feedback.js?v=56';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=56';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -141,8 +141,10 @@ document.addEventListener('dblclick', e => { if (!e.target.closest?.('.bsz')) re
 function save() { const o = {}; for (const k of Object.keys(DEF)) o[k] = S[k]; store.set('prefs', o); }
 // Main color for the Colorful look (buttons, menu, highlights).
 const ACCENTS = { blue: ['Blue', '#4aa3ff'], green: ['Green', '#6cc551'], purple: ['Purple', '#a87bff'], orange: ['Orange', '#ff9d3a'], pink: ['Pink', '#ff6f9c'], teal: ['Teal', '#2fcfbf'], red: ['Red', '#f25c54'] };
+let lookKey = null;
 function apply() {
   const h = document.documentElement;
+  { const k = [S.look, S.accent, S.bg, S.theme].join('|'); if (lookKey && k !== lookKey) { h.classList.add('lookfx'); clearTimeout(apply.t); apply.t = setTimeout(() => h.classList.remove('lookfx'), 600); } lookKey = k; }
   h.dataset.look = S.look === 'minimal' ? 'minimal' : 'colorful'; h.dataset.accent = ACCENTS[S.accent] ? S.accent : 'blue'; h.dataset.theme = S.theme; h.dataset.bg = S.bg; h.dataset.ts = S.ts; h.dataset.hl = S.hl; h.toggleAttribute('data-hc', !!S.hc);
   Object.assign(PREFS, { set: S.set, coords: S.coords, dots: S.dots, last: S.last, autoQueen: S.autoQueen, ms: ANIM[S.anim] ?? 220 });
   h.style.setProperty('--move-ms', PREFS.ms + 'ms'); h.style.setProperty('--bscale', S.size / 100);
@@ -2898,7 +2900,7 @@ function showWelcome(step = 0) {
     hi: `<span class="mark onbmark">${KN()}</span><h2>Welcome to Kairos</h2><p class="sub">Free chess practice with a coach that explains every move. Set it up your way in about 30 seconds. You can change all of it later in Theme.</p>`,
     look: `<h2>Pick a look</h2><p class="sub">How the whole app looks. Try both, it changes right away.</p>
       <div class="looks">${[['minimal', 'Minimal', 'Quiet and flat. Black, white and grey, so nothing distracts you.'], ['colorful', 'Colorful', 'Bright colors, bouncy buttons and smooth motion. More personality.']].map(([v, n, d]) => `<button class="lookc" data-ov="look" data-v="${v}" ${pressed(lookNow, v)}><span class="lk lk-${v}"><i></i><i></i><i></i><i></i><b></b></span><span class="grow"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
-      ${lookNow === 'colorful' ? `<div class="h">Main color</div><div class="accents">${Object.entries(ACCENTS).map(([v, [n, c]]) => `<button class="acc" data-ov="accent" data-v="${v}" style="--c:${c}" aria-label="${n}" title="${n}" ${pressed(ACCENTS[S.accent] ? S.accent : 'blue', v)}></button>`).join('')}</div>` : ''}`,
+      <div class="onbacc${lookNow === 'colorful' ? '' : ' off'}"><div><div class="h">Main color</div><div class="accents">${Object.entries(ACCENTS).map(([v, [n, c]]) => `<button class="acc" data-ov="accent" data-v="${v}" style="--c:${c}" aria-label="${n}" title="${n}" ${pressed(ACCENTS[S.accent] ? S.accent : 'blue', v)}></button>`).join('')}</div></div></div>`,
     board: `<h2>Board and pieces</h2><div class="onbprev"><div class="onbb" id="onbB"></div></div>
       <div class="h">Board</div><div class="swgrid onbsw">${Object.entries(BOARDS).map(([v, [n, a, b]]) => `<button class="swb" data-ov="theme" data-v="${v}" ${pressed(S.theme, v)}><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>
       <div class="h">Pieces</div><div class="swgrid onbsw">${Object.entries(PIECE_SETS).filter(([v]) => v !== 'invisible').map(([v, n]) => `<button class="swp" data-ov="set" data-v="${v}" ${pressed(S.set, v)}><span class="pp">${pieceSvg('n', 'w', '', v)}${pieceSvg('q', 'b', '', v)}</span><span>${n}</span></button>`).join('')}</div>`,
@@ -2917,8 +2919,12 @@ function showWelcome(step = 0) {
   d.querySelector('#onbSkip')?.addEventListener('click', end);
   d.querySelector('#onbBack')?.addEventListener('click', () => showWelcome(step - 1));
   d.querySelector('#onbNext').onclick = () => step === last ? end() : showWelcome(step + 1);
-  d.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { S[b.dataset.ov] = b.dataset.v; save(); apply(); sound.play('pop'); const sc = d.querySelector('.onbbody').scrollTop; showWelcome(step); $('#onb .onbbody').scrollTop = sc; });
-  d.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => { S.bot = +b.dataset.lvl; save(); sound.play('pop'); showWelcome(step); });
+  d.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => {
+    const key = b.dataset.ov; S[key] = b.dataset.v; save(); apply(); sound.play('pop');
+    d.querySelectorAll(`[data-ov="${key}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (key === 'look') d.querySelector('.onbacc')?.classList.toggle('off', b.dataset.v !== 'colorful');
+  });
+  d.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => { S.bot = +b.dataset.lvl; save(); sound.play('pop'); d.querySelectorAll('[data-lvl]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   const bel = d.querySelector('#onbB'); if (bel) { const bb = new Board(bel, { static: true }); bb.set(START_FEN, { animate: false }); }
   if (step > 0 || $('#onb.seen')) d.classList.add('seen');
 }
