@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=57';
-import { engine, evaluate } from './engine.js?v=57';
-import { sound, SOUND_THEMES } from './sound.js?v=57';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=57';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=57';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=57';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=58';
+import { engine, evaluate } from './engine.js?v=58';
+import { sound, SOUND_THEMES } from './sound.js?v=58';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=58';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=58';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=58';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=57';
-import { WORDS, WORD_GROUPS } from './words.js?v=57';
-import { PUZZLES } from './puzzles.js?v=57';
-import { ENDGAMES } from './endgames.js?v=57';
-import { sendFeedback, device } from './feedback.js?v=57';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=57';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=58';
+import { WORDS, WORD_GROUPS } from './words.js?v=58';
+import { PUZZLES } from './puzzles.js?v=58';
+import { ENDGAMES } from './endgames.js?v=58';
+import { sendFeedback, device } from './feedback.js?v=58';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=58';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -119,8 +119,11 @@ if (!PIECE_SETS[S.set]) S.set = DEF.set;
 // screenshots or the Print Screen key before the picture is taken, so this is a deterrent, not a lock.
 const guarded = () => view === 'game' && G && !G.result && G.mode !== 'local' && G.viewPly == null;
 let unhideT = null;
-// Admin tools (Theme › More, unlocked by tapping the version 7 times): "Allow screenshots" turns this off on this device.
-const adminShots = () => { const a = store.get('admin', null); return !!(a && a.on && a.shots); };
+// Admin tools (Theme › More) exist only for the owner's account. Sign-in is checked against the real login when the
+// app starts, so the name can't just be typed in. "Allow screenshots" turns the hiding off on that device.
+const ADMIN_NAMES = ['caden'];
+const isAdmin = () => ADMIN_NAMES.includes((account()?.name || '').toLowerCase());
+const adminShots = () => isAdmin() && !!store.get('admin', null)?.shots;
 const hidePcs = on => { clearTimeout(unhideT); document.body.classList.toggle('nopcs', !!on && guarded() && !adminShots()); };
 addEventListener('blur', () => hidePcs(true));
 addEventListener('focus', () => { unhideT = setTimeout(() => hidePcs(false), 150); });
@@ -2760,8 +2763,7 @@ function showTheme(tab = S.ttab || 'look') {
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
-    ${(a => a?.on ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device.', !!a.shots)}
-      <button class="btn" id="admOff">Hide admin tools</button></div>` : '')(store.get('admin', null))}
+    ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
     <div class="themewrap"><div class="tprev"><div id="board"></div><p class="tiny tcap" id="tcap" aria-live="polite"></p></div>
@@ -2809,14 +2811,7 @@ function showTheme(tab = S.ttab || 'look') {
   $('#about')?.addEventListener('click', about);
   $('#toAcct2')?.addEventListener('click', () => showAccount());
   $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
-  { let taps = 0, tt = null; $('#verTap')?.addEventListener('click', () => {
-      clearTimeout(tt); tt = setTimeout(() => taps = 0, 2000);
-      if (store.get('admin', null)?.on) return;
-      if (++taps >= 7) { store.set('admin', { on: 1, shots: false }); toast('Admin tools unlocked'); showTheme('more'); }
-      else if (taps >= 4) toast(`${7 - taps} more`);
-    }); }
-  $('#admShots')?.addEventListener('change', e => { store.set('admin', { ...store.get('admin', {}), on: 1, shots: e.target.checked }); hidePcs(false); toast(e.target.checked ? 'Screenshots allowed on this device' : 'Screenshot protection back on'); });
-  $('#admOff')?.addEventListener('click', () => { store.set('admin', null); toast('Admin tools hidden. Screenshot protection is back on.'); showTheme('more'); });
+  $('#admShots')?.addEventListener('change', e => { if (!isAdmin()) return; store.set('admin', { shots: e.target.checked }); hidePcs(false); toast(e.target.checked ? 'Screenshots allowed on this device' : 'Screenshot protection back on'); });
   $('#fbIdea')?.addEventListener('click', () => showFeedback('idea'));
   $('#getApp2')?.addEventListener('click', appSheet);
   $('#wipe')?.addEventListener('click', () => { if (confirm('Delete all saved games? This cannot be undone.')) { store.set('games', []); store.set('current', null); toast('Saved games deleted'); } });
