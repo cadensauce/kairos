@@ -1,5 +1,6 @@
 // Kairos chess board: smooth piece moves with landing/capture/check animations, drag or tap to move,
 // right-click arrows and circles, swappable piece sets.
+import { SYM as BADGE } from './coach.js?v=44';   // same move-label icons as the game review
 const FILES = 'abcdefgh';
 export const PIECE_SETS = {
   mpchess: 'Bold', kiwen: 'Kiwen', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
@@ -11,7 +12,6 @@ const COLORS = {
   mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',
   best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)', bad: 'rgba(240,120,110,.85)',
 };
-const BADGE = { great: '!', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
 const dist = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) + Math.abs(+a[1] - +b[1]);
 const boards = new Set();
 export function refreshBoards() { boards.forEach(b => b.el.isConnected ? b.refresh() : boards.delete(b)); }
@@ -130,6 +130,10 @@ export class Board {
   clearMarks() { if (this.marks.length) { this.marks = []; this.drawSvg(); } }
   drawBadge() {
     const b = this.badge;
+    // Only redraw when the label (or where it sits) changes, so it doesn't blink on every board update.
+    const key = b ? `${b.sq}|${b.cls}|${this.flip}` : '';
+    if (key === this.bdgKey) return;
+    this.bdgKey = key;
     if (!b) { this.bdg.innerHTML = ''; return; }
     const [x, y] = this.xy(b.sq);
     this.bdg.innerHTML = `<span class="bd t-${b.cls}" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${BADGE[b.cls] || ''}</span>`;

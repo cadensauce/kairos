@@ -30,7 +30,7 @@ console.log(`Removed ${old.size} old game room(s).`);
 const snap = await db.collection('feedback').where('app', '==', 'kairos').limit(100).get();
 if (snap.empty) { console.log('Nothing new.'); process.exit(0); }
 
-for (const [name, color, description] of [['from-app', '6e7681', 'Sent from inside Kairos'], ['bug', 'd73a4a', 'Something is broken'], ['idea', 'a2eeef', 'A suggestion to look at']])
+for (const [name, color, description] of [['from-app', '6e7681', 'Sent from inside Kairos'], ['bug', 'd73a4a', 'Something is broken'], ['idea', 'a2eeef', 'A suggestion to look at'], ['report', 'e99695', 'A player name someone reported']])
   await gh(`/repos/${repo}/labels`, { name, color, description });
 const open = [];
 for (let p = 1; p <= 10; p++) { const page = await gh(`/repos/${repo}/issues?state=open&labels=from-app&per_page=100&page=${p}`); open.push(...page); if (page.length < 100) break; }
@@ -39,9 +39,9 @@ const keyOf = is => { const m = (is.body || '').match(/<!-- key: ([^>]*?) -->/);
 let made = 0, merged = 0;
 const docs = snap.docs.sort((a, b) => (a.get('at')?.toMillis?.() || 0) - (b.get('at')?.toMillis?.() || 0));
 for (const d of docs) {
-  const f = d.data(), kind = f.kind === 'bug' ? 'bug' : 'idea', text = clean(f.text).slice(0, 1000), err = clean(f.err).slice(0, 1500);
+  const f = d.data(), kind = ['bug', 'report'].includes(f.kind) ? f.kind : 'idea', text = clean(f.text).slice(0, 1000), err = clean(f.err).slice(0, 1500);
   const when = f.at?.toDate?.().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const s = kind === 'bug' ? sig(f.err) : '', w = words(text);
+  const s = kind === 'bug' ? sig(f.err) : kind === 'report' ? 'acct-' + (text.match(/account ([A-Za-z0-9]+)/)?.[1] || '') : '', w = words(text);
   const same = open.filter(is => is.labels.some(l => l.name === kind));
   let hit = s && same.find(is => (is.body || '').includes(`<!-- sig: ${s} -->`));
   if (!hit && w.size >= 2) { let best = 0; for (const is of same) { const v = sim(w, keyOf(is)); if (v > best) { best = v; hit = v >= 0.45 ? is : hit; } } }
@@ -56,7 +56,7 @@ for (const d of docs) {
     merged++;
   } else {
     const first = (text || err.split('\n')[0] || 'Report').replace(/\s+/g, ' ');
-    const title = `${kind === 'bug' ? 'Bug' : 'Idea'}: ${first.length > 70 ? first.slice(0, 67) + '…' : first}`;
+    const title = `${{ bug: 'Bug', report: 'Name report', idea: 'Idea' }[kind]}: ${first.length > 70 ? first.slice(0, 67) + '…' : first}`;
     const body = `${quote}\n\n${meta}${errBlock}\n\nReports: 1\n\n<!-- key: ${[...w].join(' ')} -->${s ? `\n<!-- sig: ${s} -->` : ''}`;
     open.push(await gh(`/repos/${repo}/issues`, { title, body, labels: ['from-app', kind] }));
     made++;

@@ -4,16 +4,27 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/ches
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-export const KINDS = ['great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
-export const LABEL = { great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder', forced: 'Only move' };
-export const SYM = { great: '!', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', miss: '✗', blunder: '??', forced: '□' };
+export const KINDS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
+export const LABEL = { brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', missedWin: 'Missed win', blunder: 'Blunder', forced: 'Forced' };
+// Our own simple flat icons (drawn here, not copied from any chess site). Chess's own marks (!!, !, ?!, ?, ??) stay as text.
+const ico = (d, stroke) => `<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" ${stroke ? 'fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}/></svg>`;
+export const SYM = {
+  brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', blunder: '??',
+  best: ico('M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.9l-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z'),
+  excellent: ico('M3.5 10.5h3.5v9H3.5zM8.5 19.5h7.7a2 2 0 002-1.6l1.3-5.6a2 2 0 00-2-2.4H14l.7-3.3a1.8 1.8 0 00-3.3-1.3L8.5 10.5z'),
+  good: ico('M5 12.5l4.5 4.5L19 7.5', true),
+  book: ico('M2.5 6.2c3.3-1.3 6.5-1.1 9 .9v13c-2.5-1.9-5.7-2.1-9-.9zM12.5 7.1c2.5-2 5.7-2.2 9-.9v13c-3.3-1.2-6.5-1-9 .9z'),
+  miss: ico('M7 7l10 10M17 7L7 17', true),
+  missedWin: ico('M5 10.4h14v3.2H5z'),
+  forced: ico('M3.5 10.2h9.5V5.8l7.5 6.2-7.5 6.2v-4.4H3.5z'),
+};
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(cp, -1500, 1500))) - 1);
 const forMover = (cp, mover) => mover === 'w' ? winPct(cp) : 100 - winPct(cp);
 export const lossFor = (evB, evA, mover) => Math.max(0, forMover(evB.cp, mover) - forMover(evA.cp, mover));
-export const accOf = (loss, cls) => ['best', 'great', 'forced'].includes(cls) ? 100 : clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669, 0, 100);
+export const accOf = (loss, cls) => ['best', 'great', 'brilliant', 'forced'].includes(cls) ? 100 : clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669, 0, 100);
 export const uciOf = m => m.from + m.to + (m.promotion || '');
 export function moveOf(fen, uci) {
   if (!uci) return null;
@@ -234,16 +245,35 @@ export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, loss, ply, 
 // Move labels, by how much the move lowered your chances to win (win% points, like the big chess sites):
 // best = the engine's move (or as good), excellent < 2, good < 5, inaccuracy < 10, mistake < 20, blunder 20+.
 // "Great" = the only good move in a position where the rest lose clearly (not a plain recapture or a check escape).
+// "Brilliant" = a sacrifice that is also the best move (or as good), when you weren't already completely winning.
+// "Book" = a known opening move. "Missed win" = you had a winning move (a mate, or a winning position) and let it go.
 export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (legal === 1) return 'forced';
-  if (uci === best || loss < 0.5) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
+  if (o.book && loss < 5) return 'book';
+  const solid = uci === best || loss < 0.5;
+  // Kept very rare on purpose: a real sacrifice, the best move, clearly better than the other moves, you end up fine,
+  // and you weren't already winning easily (unless it starts a forced checkmate).
+  if (uci === best && loss < 0.5 && o.sac && !o.recapture && !o.inCheck && gap >= 10 && o.winA >= 50 && (o.winB < 80 || o.mate)) return 'brilliant';
+  if (solid) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
   if (loss < 2) return 'excellent';
   if (loss < 5) return 'good';
   if (loss < 10) return 'inaccuracy';
-  if (['missedWin', 'missedMate', 'missedFork'].includes(kind)) return 'miss';
+  if (kind === 'missedMate' || (o.winB >= 80 && o.winA < 60)) return 'missedWin';
+  if (['missedWin', 'missedFork'].includes(kind)) return 'miss';
   return loss < 20 ? 'mistake' : 'blunder';
 }
-export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
+export const BAD = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
+// A sacrifice: after the move you've left a piece (knight or bigger) that can be won, or the best line loses you 2+ points.
+function sacOf(fen, fenAfter, m, pv) {
+  try {
+    const before = new Set(hanging(new Chess(fen), m.color).map(p => p.square)), now = hanging(new Chess(fenAfter), m.color);
+    // A piece left to be taken only counts if it's worth clearly more than anything this move captured.
+    const took = m.captured ? VAL[m.captured] || 0 : 0;
+    const left = now.some(p => VAL[p.type] >= 3 && VAL[p.type] - took >= 2 && !before.has(p.square));
+    const drop = (pv || []).length >= 2 ? bal(fen, m.color) - bal(playLine(fenAfter, pv, 4).fen, m.color) : 0;
+    return drop >= 2 || left;   // material really lost, or a piece offered that they can take
+  } catch { return false; }
+}
 
 const phaseOf = (fen, ply) => {
   const npm = (fen.split(' ')[0].match(/[nbrqNBRQ]/g) || []).reduce((s, ch) => s + VAL[ch.toLowerCase()], 0);
@@ -251,12 +281,13 @@ const phaseOf = (fen, ply) => {
 };
 
 // Grade and explain every move of a finished game.
-export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0) {
+export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0) {
   return moves.map((m, i) => {
     const loss = lossFor(ev[i], ev[i + 1], m.color), uci = uciOf(m), ply = firstPly + i;
     const gap = ev[i].second ? Math.max(0, forMover(ev[i].cp, m.color) - forMover(ev[i].second.cp, m.color)) : 0;
     const bad = uci === ev[i].best ? { text: '', kind: null } : whyBad({ fen: fens[i], fenAfter: fens[i + 1], move: m, best: ev[i].best, reply: ev[i + 1].best, evB: ev[i], evA: ev[i + 1], loss, ply, opp });
-    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
+    const winB = forMover(ev[i].cp, m.color), winA = forMover(ev[i + 1].cp, m.color), good = uci === ev[i].best || loss < 1;
+    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { book: ply < book, winB, winA, mate: ev[i].mate != null && ev[i].mate !== 0 && (ev[i].mate > 0) === (m.color === 'w'), sac: good && !m.san.includes('#') && sacOf(fens[i], fens[i + 1], m, ev[i + 1].pv), recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
     if (!BAD.includes(cls)) bad.kind = null;
     const bm = moveOf(fens[i], ev[i].best);
     const bestLine = playLine(fens[i], ev[i].pv?.length ? ev[i].pv : ev[i].best ? [ev[i].best] : [], 5);
@@ -277,11 +308,14 @@ export function sideAcc(det) {
   for (const c of ['w', 'b']) { const a = det.filter(d => d.mover === c); o[c] = a.length ? a.reduce((x, d) => x + d.acc, 0) / a.length : null; }
   return o;
 }
-// A rough game rating from accuracy (shown as an estimate only).
+// A rough rating from accuracy (shown as an estimate only). Fitted to 306 real Chess.com rapid games (players rated
+// 100 to 2700, Dec 2026) checked with this same review: the typical accuracy at each rating level.
+// Accuracy is only a weak clue: one game's guess is off by about 600 points (10 games: about 400), so the Elo
+// predictor gives it little weight next to real results (ACC_SD per game, ACC_SYS that never averages away).
+export const ACC_SD = 750, ACC_SYS = 250;
 export function ratingFromAcc(a) {
   if (a == null) return null;
-  // Conservative: easy games against weak opponents give high accuracy, so accuracy alone must not inflate the number.
-  const P = [[0, 200], [50, 350], [60, 500], [70, 750], [78, 1000], [84, 1300], [88, 1600], [92, 1900], [95, 2200], [97, 2500], [99, 2800], [100, 2900]];
+  const P = [[0, 100], [75, 150], [82, 300], [85, 550], [87, 850], [88, 1150], [89, 1500], [90, 1850], [91.5, 2100], [93, 2350], [95, 2600], [97, 2800], [99, 2950], [100, 3000]];
   for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; return Math.round((y0 + (a - x0) / (x1 - x0) * (y1 - y0)) / 50) * 50; }
   return 3000;
 }

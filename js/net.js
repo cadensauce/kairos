@@ -5,7 +5,7 @@
 //   rooms/{code}/viewers/   who is watching right now (a heartbeat each minute)
 //   pairs/{uidA_uidB}       how many games these two devices have played (for link numbers)
 //   games/{w~vs~b~n[~k]}    the game behind a short link: …/kairos/w/vs/b/n/live (or /replay), plus /k if taken
-// The sign-in is invisible (anonymous): no account, no email, nothing to remember.
+// The sign-in is invisible (anonymous) unless the player makes a Kairos account (username + password, js/account.js).
 const V = '10.12.2';
 const CFG = {   // public web config; access is controlled by firestore.rules
   apiKey: 'AIzaSyBFft3Cv5AtymwnzLZe370qpl9gx06mqmo',
@@ -28,7 +28,8 @@ export function fire() {
     const au = auth.getAuth(a);
     await au.authStateReady();
     if (!au.currentUser) await auth.signInAnonymously(au);
-    return { fs, db: fs.getFirestore(a), uid: au.currentUser.uid };
+    // uid is read fresh each time: signing in to a Kairos account (js/account.js) changes it.
+    return { fs, db: fs.getFirestore(a), auth, au, get uid() { return au.currentUser?.uid; } };
   })().catch(e => { ready = null; throw e; });
   return ready;
 }

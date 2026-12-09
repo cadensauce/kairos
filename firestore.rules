@@ -1,6 +1,7 @@
 rules_version = '2';
 // Kairos security rules (Firebase project kairos-ad520). Paste into Firebase console -> Firestore Database -> Rules -> Publish.
-// Everyone is signed in invisibly (anonymous), so "me" is a random id per device, never a name or email.
+// Everyone is signed in invisibly (anonymous, a random id per device) unless they make an optional account
+// (username + password; the made-up email ends in .invalid and never receives anything).
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -13,7 +14,7 @@ service cloud.firestore {
     match /feedback/{id} {
       allow create: if d().keys().hasOnly(['app', 'kind', 'text', 'err', 'ver', 'dev', 'at'])
         && d().app == 'kairos'
-        && d().kind in ['bug', 'idea']
+        && d().kind in ['bug', 'idea', 'report']
         && d().text is string && d().text.size() <= 1000
         && d().err is string && d().err.size() <= 1500
         && d().ver is string && d().ver.size() <= 20
@@ -76,6 +77,64 @@ service cloud.firestore {
         && changed().hasOnly(['live', 'sans', 'mt', 'start', 'result', 'reason', 'tc', 'date'])
         && d().live == false && d().sans is list && d().sans.size() <= 800 && d().mt is list && d().mt.size() <= 800;
       allow list, delete: if false;
+    }
+
+    // ---------- Optional accounts (username + password; js/account.js) ----------
+    function acct() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function nameOf(uid) { return get(/databases/$(database)/documents/profiles/$(uid)).data.name; }
+
+    // Who owns each username (lowercase), so no two players share one. Claimed before the account exists.
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow create: if signedIn() && name.matches('^[a-z0-9_]{3,20}$') && d().keys().hasOnly(['uid', 'at']) && d().uid == me() && d().at == request.time;
+      allow delete: if signedIn() && resource.data.uid == me();
+      allow list, update: if false;
+    }
+
+    // Public profile: name, when joined, last online, stats and recent games. Any Kairos player can look it up.
+    match /profiles/{uid} {
+      function okStats() {
+        return d().stats is map && d().stats.size() <= 12 && d().recent is list && d().recent.size() <= 10;
+      }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create: if acct() && uid == me() && d().keys().hasOnly(['name', 'lower', 'joined', 'seen', 'stats', 'recent'])
+        && d().name is string && d().name.lower() == d().lower
+        && get(/databases/$(database)/documents/usernames/$(d().lower)).data.uid == me()
+        && d().joined == request.time && d().seen == request.time && okStats();
+      allow update: if acct() && uid == me() && changed().hasOnly(['seen', 'stats', 'recent'])
+        && (d().seen == request.time || d().seen == resource.data.seen) && okStats();
+      allow delete: if acct() && uid == me();
+    }
+
+    // Private: your settings, progress and games, so they're the same on every device. Only you.
+    match /users/{uid}/{sub}/{id} {
+      allow read, delete: if acct() && uid == me() && sub in ['data', 'games'];
+      allow create, update: if acct() && uid == me() && sub in ['data', 'games']
+        && d().keys().hasOnly(['v', 't', 'd']) && d().v is string && d().v.size() < 1000000;
+    }
+
+    // Friends: a request (pending) until the other player accepts. Either of the two can remove it.
+    match /friends/{pair} {
+      allow read: if acct() && me() in resource.data.users;
+      allow create: if acct() && d().keys().hasOnly(['users', 'from', 'state', 't'])
+        && d().users is list && d().users.size() == 2 && d().users[0] < d().users[1] && me() in d().users
+        && pair == d().users[0] + '_' + d().users[1] && d().from == me() && d().state == 'pending' && d().t == request.time
+        && exists(/databases/$(database)/documents/profiles/$(d().users[0])) && exists(/databases/$(database)/documents/profiles/$(d().users[1]));
+      allow update: if acct() && me() in resource.data.users && resource.data.from != me() && resource.data.state == 'pending'
+        && changed().hasOnly(['state', 't']) && d().state == 'friends' && d().t == request.time;
+      allow delete: if acct() && me() in resource.data.users;
+    }
+
+    // Challenges: a game code sent to a friend. Only friends can challenge each other.
+    match /challenges/{id} {
+      allow read: if acct() && (resource.data.to == me() || resource.data.from == me());
+      allow create: if acct() && d().keys().hasOnly(['from', 'fromName', 'to', 'code', 'time', 'at'])
+        && d().from == me() && d().fromName == nameOf(me()) && d().to is string && d().to != me()
+        && d().code is string && d().code.matches('^[0-9]{6}$') && d().time is string && d().time.size() <= 12 && d().at == request.time
+        && get(/databases/$(database)/documents/friends/$(d().from < d().to ? d().from + '_' + d().to : d().to + '_' + d().from)).data.state == 'friends';
+      allow delete: if acct() && (resource.data.to == me() || resource.data.from == me());
+      allow update: if false;
     }
   }
 }

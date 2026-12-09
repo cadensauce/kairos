@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- Research tool (not part of the app): how does our accuracy compare with real Chess.com ratings?
+     Collects public rapid games from Chess.com's public API across all rating levels, checks every move with the
+     same engine settings and accuracy maths as Kairos's game review, and stores (accuracy, rating) pairs.
+     Only numbers are kept: no usernames. Open with ?part=0&parts=4 in several tabs to run in parallel;
+     part 0 also collects the games. Serve the repo root locally (tools/ is not linked from the app). -->
+<html><head><meta charset="utf-8"><base href="../"><title>Kairos rating study</title>
+<style>body{font:14px system-ui;background:#111;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style></head>
+<body><h3>Kairos rating study</h3><pre id="log"></pre>
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { evaluate } from './js/engine.js?v=44';
+import { analyzeGame, sideAcc } from './js/coach.js?v=44';
+const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);
+const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = 2800;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const log = s => { const el = document.getElementById('log'); el.textContent = s + '\n' + el.textContent.slice(0, 4000); };
+const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('study:' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('study:' + k, JSON.stringify(v)) };
+window.STATUS = { part: PART, phase: 'start', done: 0 };
+async function J(u) {
+  for (let t = 0; t < 4; t++) {
+    let r; try { r = await fetch(u); } catch { await sleep(2000); continue; }
+    if (r.status === 429) { await sleep(5000); continue; }
+    if (!r.ok) return null;
+    try { return await r.json(); } catch { return null; }
+  }
+  return null;
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const binOf = r => Math.floor((Math.min(Math.max(r, LO), HI - 1) - LO) / BIN);
+// 1. Collect: random players from several countries (mostly everyday players) plus titled players (strong ones).
+async function collect() {
+  const NB = (HI - LO) / BIN, bins = Array.from({ length: NB }, () => []), seen = new Set();
+  const pool = [];
+  for (const c of ['IS', 'NZ', 'IE', 'FI', 'NO', 'DK', 'SG', 'PT', 'CZ', 'CL']) { const j = await J(`https://api.chess.com/pub/country/${c}/players`); if (j?.players) pool.push(...shuffle(j.players).slice(0, 220)); log(`players from ${c}: ${pool.length}`); }
+  for (const t of ['GM', 'IM', 'FM', 'CM', 'NM', 'WGM', 'WIM', 'WFM']) { const j = await J(`https://api.chess.com/pub/titled/${t}`); if (j?.players) pool.push(...shuffle(j.players).slice(0, 50)); }
+  shuffle(pool);
+  let k = 0;
+  for (const u of pool) {
+    if (bins.every(b => b.length >= PER_BIN)) break;
+    k++; window.STATUS = { part: PART, phase: 'collect', looked: k, have: bins.map(b => b.length) };
+    const a = await J(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
+    const months = (a?.archives || []).slice(-2).reverse();
+    for (const m of months) {
+      const g = await J(m); if (!g?.games) continue;
+      const pick = shuffle(g.games.filter(x => x.rules === 'chess' && x.rated && x.time_class === 'rapid' && x.pgn && !/\[SetUp "1"\]/.test(x.pgn) && x.white?.rating && x.black?.rating && Math.abs(x.white.rating - x.black.rating) < 400));
+      let got = false;
+      for (const x of pick) {
+        const id = x.uuid || x.url; if (seen.has(id)) continue;
+        const b = binOf((x.white.rating + x.black.rating) / 2); if (bins[b].length >= PER_BIN) continue;
+        const c = new Chess(); try { c.loadPgn(x.pgn); } catch { continue; }
+        const sans = c.history(); if (sans.length < 30 || sans.length > 200) continue;
+        seen.add(id);
+        const wr = x.white.result, br = x.black.result;
+        bins[b].push({ sans, w: x.white.rating, b: x.black.rating, res: wr === 'win' ? 1 : br === 'win' ? 0 : .5, tc: x.time_control });
+        got = true; break;
+      }
+      if (got) break;
+    }
+    if (k % 20 === 0) log(`looked at ${k} players · games per level ${bins.map(b => b.length).join(' ')}`);
+  }
+  const games = bins.flat();
+  LS.set('games', games);
+  log(`collected ${games.length} games`);
+  return games;
+}
+// 2. Check each game exactly like Kairos's review does (same engine settings, same accuracy maths).
+async function check(g) {
+  const c = new Chess(), fens = [c.fen()], moves = [], legal = [];
+  for (const s of g.sans) { legal.push(c.moves().length); moves.push(c.move(s)); fens.push(c.fen()); }
+  const ev = [];
+  for (const f of fens) {
+    const x = new Chess(f);
+    if (x.isCheckmate()) ev.push({ cp: x.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
+    else if (x.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
+    else ev.push(await evaluate(f, 'depth 12 movetime 500', null, 2));
+  }
+  const det = analyzeGame(fens, moves, legal, ev, 'Opponent'), acc = sideAcc(det);
+  const cnt = col => { const o = {}; for (const d of det) if (d.mover === col) o[d.cls] = (o[d.cls] || 0) + 1; return o; };
+  return { w: { r: g.w, opp: g.b, acc: acc.w, cls: cnt('w'), s: g.res }, b: { r: g.b, opp: g.w, acc: acc.b, cls: cnt('b'), s: 1 - g.res }, plies: g.sans.length, tc: g.tc };
+}
+let games = LS.get('games', null);
+if (!games && PART === 0) games = await collect();
+while (!games) { window.STATUS = { part: PART, phase: 'waiting for games' }; await sleep(5000); games = LS.get('games', null); }
+let done = 0;
+for (let i = PART; i < games.length; i += PARTS) {
+  if (LS.get('res:' + i, null)) { done++; continue; }
+  window.STATUS = { part: PART, phase: 'checking', i, done, of: Math.ceil(games.length / PARTS) };
+  try { LS.set('res:' + i, await check(games[i])); done++; log(`game ${i}: done (${done} of ${Math.ceil(games.length / PARTS)} in this tab)`); }
+  catch (e) { log(`game ${i}: failed ${e?.message}`); }
+}
+window.STATUS = { part: PART, phase: 'finished', done };
+log('finished');
+</script></body></html>

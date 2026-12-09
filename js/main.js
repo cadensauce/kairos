@@ -1,16 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=43';
-import { engine, evaluate } from './engine.js?v=43';
-import { sound, SOUND_THEMES } from './sound.js?v=43';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=43';
-import { winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=43';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=43';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=44';
+import { engine, evaluate } from './engine.js?v=44';
+import { sound, SOUND_THEMES } from './sound.js?v=44';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=44';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=44';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=44';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=43';
-import { WORDS, WORD_GROUPS } from './words.js?v=43';
-import { PUZZLES } from './puzzles.js?v=43';
-import { ENDGAMES } from './endgames.js?v=43';
-import { sendFeedback, device } from './feedback.js?v=43';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=44';
+import { WORDS, WORD_GROUPS } from './words.js?v=44';
+import { PUZZLES } from './puzzles.js?v=44';
+import { ENDGAMES } from './endgames.js?v=44';
+import { sendFeedback, device } from './feedback.js?v=44';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=44';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -20,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kairos:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('kairos:' + k, JSON.stringify(v)); } catch {} },
+  set(k, v) { try { localStorage.setItem('kairos:' + k, JSON.stringify(v)); } catch {} touched(k); },   // touched: sync to the account, if signed in
 };
 const P = {
   back: 'M15 18l-6-6 6-6', save: 'M6 3h12v18l-6-4-6 4V3z', next: 'M9 18l6-6-6-6', first: 'M18 18l-6-6 6-6M6 6v12', last: 'M6 18l6-6-6-6M18 6v12',
@@ -71,6 +72,16 @@ function capsHtml(fen, color) {
   return ['q', 'r', 'b', 'n', 'p'].flatMap(t => Array(Math.max(0, start[t] - cnt[opp][t])).fill(t)).map(t => pieceSvg(t, opp, 'mini')).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '');
 }
 function lastOf(c) { const h = c.history({ verbose: true }); const l = h[h.length - 1]; return l ? { from: l.from, to: l.to } : null; }
+// How many moves from the start follow a known opening line (those moves are labelled Book). Uses the full
+// opening list (data/openings.json, about 3,400 named lines); until it has loaded, the built-in openings.
+let BOOK = null;
+function bookPly(g) {
+  const s = g?.sans || []; if (g?.start) return 0;
+  if (!BOOK && ECO_DB) { BOOK = new Set(); for (const k of Object.keys(ECO_DB)) { const p = k.split(' '); for (let i = 1; i <= p.length; i++) BOOK.add(p.slice(0, i).join(' ')); } }
+  if (!BOOK) { loadEco(); return matchOpening(s)?.k || 0; }
+  let k = 0; while (k < s.length && BOOK.has(s.slice(0, k + 1).join(' '))) k++;
+  return k;
+}
 function replay(sans, start) {
   const c = new Chess(start || undefined), fens = [c.fen()], moves = [], legal = [];
   for (const s of sans) { legal.push(c.moves().length); moves.push(c.move(s)); fens.push(c.fen()); }
@@ -162,13 +173,13 @@ function shell() {
 }
 function go(k) {
   if (view === 'game' && G?.mode === 'online' && !G.result) return goBack(() => go(k));
-  ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, puzzles: showPuzzles, openings: showOpenings, games: showGames, progress: showProgress, theme: showTheme })[k]?.();
+  ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, puzzles: showPuzzles, openings: showOpenings, games: showGames, progress: showProgress, theme: showTheme, account: () => showAccount(), friends: showFriends })[k]?.();
 }
 function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   navPush(); timers.forEach(clearInterval); timers = []; closeSheet(); board = null;
   if (name !== 'drill') D = null;
   if (name !== 'lesson') L = null;
-  nav = { friend: 'bots', invite: 'bots', join: 'bots', openings: 'learn', lesson: 'learn', puzzles: 'learn', puzzle: 'learn' }[nav] || nav;
+  nav = { friend: 'bots', invite: 'bots', join: 'bots', friends: 'bots', account: 'theme', profile: 'games', openings: 'learn', lesson: 'learn', puzzles: 'learn', puzzle: 'learn' }[nav] || nav;
   view = name; app.className = 'app' + (wide ? ' wide' : '');
   document.body.classList.toggle('focus', focus);
   app.innerHTML = `<div class="screen">${html.includes('<header class="top"') ? '' : `<header class="top appbar phone-only"><span class="mark">${KN()}</span><b class="grow">Kairos</b><button class="ib" data-sound aria-label="Sound"></button></header>`}${html}</div>`; window.scrollTo(0, 0);
@@ -211,7 +222,7 @@ function goBack(after) {
   if (view === 'word' || view === 'wquiz') return showWords();
   showHome();
 }
-function closeLink() { link?.close(); link = null; }
+function closeLink() { link?.close(); link = null; if (CH) { dropChallenge(CH); CH = null; } }
 
 // ---------- Home ----------
 function outcome(g) {
@@ -255,6 +266,7 @@ function showHome() {
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
           <button data-nav2="learn"><span class="ti">${I('book')}</span><span class="grow"><b>Learn</b><small>Openings, drills and endgames</small></span>${I('next')}</button>
           <button data-nav2="games"><span class="ti">${I('chart')}</span><span class="grow"><b>Your games</b><small>${games.length ? 'Review and see what to fix' : 'Finished games show up here'}</small></span>${I('next')}</button>
+          <button data-nav2="${account() ? 'friends' : 'account'}"><span class="ti">${I('users')}</span><span class="grow"><b>${account() ? 'Friends' : 'Account'}</b><small>${account() ? 'See who\'s online and challenge them' : 'Optional: keep your games on every device'}</small></span>${I('next')}</button>
         </div>
       </div>
     </div>
@@ -344,10 +356,12 @@ function showFriend() {
         ${sw('af', 'Turn the board each move', '', S.autoFlip)}
         <button class="btn big" id="local">Start a two-player game</button></div>
     </div>
+    <div id="fstrip"></div>
     <form class="card jcode" id="jform"><div class="opt-h">${I('users')}<b>Have a code?</b></div><p class="sub">Type the 6 digits your friend sent you.</p>
       <div class="lform"><input id="jcode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123 456" aria-label="Game code"><button class="btn primary" type="submit">Join</button></div><p class="sub" id="jmsg" aria-live="polite"></p></form>
     <p class="foot">Online games run through Kairos's server, so players never see each other's IP address.</p>`);
   fire().catch(() => {});   // get ready in the background so creating or joining a game is quick
+  friendStrip();
   const jin = $('#jcode');
   jin.oninput = () => { const v = jin.value.replace(/\D/g, '').slice(0, 6); jin.value = v.length > 3 ? v.slice(0, 3) + ' ' + v.slice(3) : v; $('#jmsg').textContent = ''; if (v.length === 6) showJoin(v); };
   $('#jform').onsubmit = e => { e.preventDefault(); const v = jin.value.replace(/\D/g, ''); if (v.length !== 6) { $('#jmsg').textContent = 'Codes have 6 digits.'; jin.focus(); return; } showJoin(v); };
@@ -357,11 +371,12 @@ function showFriend() {
   $('#local').onclick = () => startGame({ mode: 'local', user: 'w', time: TIMES[S.time] });
   $('#invite').onclick = () => { if (!needNet('Playing online')) showInvite(); };
 }
-async function showInvite() {
+let CH = null;   // the challenge we sent, taken back when we stop waiting
+async function showInvite(opt = {}) {
   S.pending = { color: S.color, time: S.time };
-  closeLink(); link = new Link(netHandlers()); const my = link;
-  screen('invite', `${topbar('Invite a friend')}
-    <div class="card center narrow"><div class="spinner"></div><h2>Waiting for your friend</h2>
+  closeLink(); link = new Link(netHandlers()); const my = link, to = opt.to;
+  screen('invite', `${topbar(to ? 'Challenge ' + esc(to.name) : 'Invite a friend')}
+    <div class="card center narrow"><div class="spinner"></div><h2>Waiting for ${to ? esc(to.name) : 'your friend'}</h2>
       <p class="sub">Send them this code. They type it in under Play a friend, or open the link. The game starts as soon as they join.</p>
       <div class="code" id="icode" aria-live="polite">– – –</div><div class="linkbox" id="ilink">Getting a code…</div>
       <div class="row2"><button class="btn" id="copy" disabled>${I('copy')} Copy code</button>${navigator.share ? `<button class="btn primary" id="share" disabled>${I('share')} Share</button>` : `<button class="btn primary" id="copyl" disabled>${I('copy')} Copy link</button>`}</div>
@@ -372,25 +387,27 @@ async function showInvite() {
   if (view !== 'invite' || link !== my) return;
   const url = BASE() + '?join=' + code;
   $('#icode').textContent = fmtCode(code); $('#ilink').textContent = url; $('#nstat').textContent = 'Ready. Keep this page open.';
+  if (to) sendChallenge(to.uid, code, S.time).then(id => { if (link === my && view === 'invite') { CH = id; $('#nstat').textContent = `Challenge sent to ${to.name}. Keep this page open.`; } else dropChallenge(id); }).catch(() => { if (view === 'invite') $('#nstat').textContent = `Couldn't send the challenge. Send ${to.name} the code instead.`; });
   $$('#copy, #share, #copyl').forEach(b => b.disabled = false);
   $('#copy').onclick = () => copyText(code, 'Code');
   $('#copyl')?.addEventListener('click', () => copyText(url, 'Link'));
   $('#share')?.addEventListener('click', () => navigator.share({ title: 'Play chess with me on Kairos', text: `Join my Kairos chess game. Code: ${fmtCode(code)}`, url }).catch(() => {}));
 }
-function showJoin(code) {
+function showJoin(code, auto = false) {
   screen('join', `${topbar('Game invite')}
     <div class="card center narrow">${pieceSvg('n', 'w', 'hero-n')}<h2>You're invited to play chess</h2><p class="sub">Game code <b>${fmtCode(code)}</b>. Your friend is waiting. Tap join to start.</p>
-    <label class="field" style="width:100%;text-align:left"><span>Your name (optional)</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to your friend"></label>
+    ${account() ? `<p class="sub">Playing as <b>${esc(account().name)}</b></p>` : `<label class="field" style="width:100%;text-align:left"><span>Your name (optional)</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to your friend"></label>`}
     <div style="width:100%;margin-top:12px"><button class="btn primary big" id="join">Join game</button></div><p class="sub" id="jstat"></p>
     <p class="tiny">If the game has already started, you'll watch it live instead.</p></div>`, { nav: 'friend' });
   $('#join').onclick = async () => {
     if (needNet('Joining a game')) return;
-    const v = $('#nm').value.trim(); S.name = v ? cleanName(v) : ''; save();
+    const v = account()?.name || $('#nm').value.trim(); S.name = v ? cleanName(v) : ''; save();
     $('#join').disabled = true; $('#jstat').textContent = 'Connecting…';
     closeLink(); link = new Link(netHandlers()); W = null;
     try { await link.join(code, { gid: myGid(), name: S.name || '' }); if (view === 'join' && link?.watching) $('#jstat').textContent = 'This game has started. Opening it to watch…'; }
     catch (e) { if (view !== 'join') return; $('#jstat').textContent = e?.type === 'peer-unavailable' ? `There's no open game with code ${fmtCode(code)}. Check the code, or ask your friend for a new one.` : e?.type === 'self' ? "That's your own game code. Send it to your friend." : "Couldn't connect. Check your connection and try again."; $('#join').disabled = false; }
   };
+  if (auto) $('#join').click();
 }
 // Leaving an online game: closing the app resigns; if a player vanishes (app killed, phone off) they lose after a minute.
 const LEAVE_MS = 60000;
@@ -1227,7 +1244,7 @@ async function coachCheck(mv, fenBefore) {
     const canUndo = G.help !== false && G.coach && !G.goal;
     const show = bm && canUndo ? [{ label: `Take back and see ${esc(bm.san)}`, fn: () => { if (thinking === G.id || C.fen() === fenBefore) return; const n = C.turn() === G.user ? 2 : 1; takeBack(n); if (C.fen() === fenBefore) { G.hintArrow = { from: bm.from, to: bm.to, color: 'hint' }; board?.setArrows([G.hintArrow]); } } }] : [];
     if (BAD.includes(cls)) {
-      const big = cls === 'blunder' || (cls === 'miss' && loss >= 20);
+      const big = cls === 'blunder' || (['miss', 'missedWin'].includes(cls) && loss >= 20);
       if (big) sound.play('warn');
       showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}`, actions: show });
     } else {
@@ -1307,9 +1324,11 @@ function openReview(id) {
   const g = store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
   R = { g, ...replay(g.sans, g.start), ply: 0, det: null, explore: null, retry: null, tok: 0, evc: {} };
   R.first = g.start ? ((+g.start.split(' ')[5] || 1) - 1) * 2 + (g.start.split(' ')[1] === 'b' ? 1 : 0) : 0;
-  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first);
+  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g));
   S.flip = false; showReview();
   if (!R.det) runAnalysis(R);
+  // Book labels need the full opening list; once it has loaded, label the opening moves.
+  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) R.ply = ply; } }); }
 }
 function showReview() {
   screen('review', `${topbar('Game review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
@@ -1349,7 +1368,7 @@ async function runAnalysis(r) {
     }
     if (R === r) { const pt = $('#ptxt'), rg = $('#pring'), pct = Math.round((i + 1) / n * 100); if (pt) pt.textContent = `Looking at move ${Math.min(i + 1, n - 1)} of ${n - 1}…`; if (rg) { rg.style.setProperty('--v', pct); const lb = rg.closest('.ring')?.querySelector('b'); if (lb) lb.textContent = pct + '%'; } }
   }
-  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
+  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
   if (R === r) { sound.play('good'); drawSummary(); drawPly(false); }
@@ -1370,7 +1389,7 @@ function drawSummary() {
   const cnt = (c, k) => R.det.filter(d => d.mover === c && d.cls === k).length, enough = c => R.det.filter(d => d.mover === c).length >= 8;
   const pa = phaseGrades(R.det, a), pb = phaseGrades(R.det, b);
   const tips = gameTips(R.det, my);
-  const moments = R.det.map((d, i) => ({ d, i })).filter(({ d }) => my.has(d.mover) && ['blunder', 'mistake', 'miss'].includes(d.cls)).slice(0, 6);
+  const moments = R.det.map((d, i) => ({ d, i })).filter(({ d }) => my.has(d.mover) && ['blunder', 'mistake', 'miss', 'missedWin'].includes(d.cls)).slice(0, 6);
   const next = g.mode === 'bot' && outcome(g) === 'win' && g.bot < BOTS.length - 1 ? BOTS[g.bot + 1] : null;
   const na = esc(nameOf(g, a)), nb = esc(nameOf(g, b));
   el.innerHTML = `
@@ -1380,7 +1399,7 @@ function drawSummary() {
       <p class="rp-help">Accuracy is how close the moves were to the best ones. 100 is perfect.</p>
       ${KINDS.map(k => `<div class="rp-row t-${k}${cnt(a, k) + cnt(b, k) ? '' : ' zero'}"><span class="rp-l"><i class="gi">${SYM[k]}</i>${LABEL[k]}</span><span class="n">${cnt(a, k)}</span><span class="n">${cnt(b, k)}</span></div>`).join('')}
       <details class="rp-key"><summary>What do these mean?</summary>${KINDS.map(k => `<p><b class="t-${k}">${LABEL[k]}:</b> ${GRADE_HELP[k]}</p>`).join('')}</details>
-      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? ratingFromAcc(acc[a]) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? ratingFromAcc(acc[b]) ?? '–' : '–'}</span></div>
+      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? accRating(acc[a]) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? accRating(acc[b]) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
     <div id="graph"></div>
@@ -1394,7 +1413,7 @@ function drawSummary() {
 function drawGraph() {
   const el = $('#graph'); if (!el || !R.det) return;
   const ev = R.g.review.ev, n = Math.max(1, ev.length - 1), pts = ev.map((e, i) => `${i},${(100 - winPct(e.cp)).toFixed(1)}`).join(' ');
-  const marks = R.det.map((d, i) => ['blunder', 'mistake', 'miss', 'great'].includes(d.cls) ? `<line class="gm t-${d.cls}" x1="${i + 1}" x2="${i + 1}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>` : '').join('');
+  const marks = R.det.map((d, i) => ['blunder', 'mistake', 'miss', 'missedWin', 'great', 'brilliant'].includes(d.cls) ? `<line class="gm t-${d.cls}" x1="${i + 1}" x2="${i + 1}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>` : '').join('');
   const p = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply;
   el.innerHTML = `<svg class="graph" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Who was ahead during the game"><rect class="gb" width="${n}" height="100"/><polygon class="gw" points="0,100 ${pts} ${n},100"/><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/>${marks}<line class="gcur" x1="${p}" x2="${p}" y1="0" y2="100" vector-effect="non-scaling-stroke"/></svg>`;
   el.firstChild.onclick = e => { const bb = e.currentTarget.getBoundingClientRect(); R.explore = null; R.retry = null; R.ply = clamp(Math.round((e.clientX - bb.left) / bb.width * n), 0, R.moves.length); drawPly(); };
@@ -1407,6 +1426,7 @@ function evalText(e) {
 }
 // What each grade means, in plain words (shown under the grade and in the report's key).
 const GRADE_HELP = {
+  brilliant: 'A great sacrifice: you gave up material and it was the best move.', book: 'A known opening move.', missedWin: 'You had a winning move (or checkmate) and let it go.',
   great: 'The only good move in a tricky spot.', best: 'The strongest move in the position.', excellent: 'Almost as good as the best move.',
   good: 'A fine move. There was something a little better.', inaccuracy: 'A small slip that gives away a little.',
   mistake: 'A clear error that gives away a lot.', miss: 'You missed a chance to win something.', blunder: 'A big error, often losing a piece or the game.',
@@ -1480,7 +1500,7 @@ function drawCline() {
       answer: `The best move was <b>${esc(d.bestSan)}</b>.`,
     }[rt.state];
     const why = rt.state === 'answer' || rt.state === 'solved' ? `<ul class="why">${d.goodWhy.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
-    const nextI = R.det.findIndex((x, i) => i > rt.i && mine(g).has(x.mover) && ['blunder', 'mistake', 'miss'].includes(x.cls));
+    const nextI = R.det.findIndex((x, i) => i > rt.i && mine(g).has(x.mover) && ['blunder', 'mistake', 'miss', 'missedWin'].includes(x.cls));
     const btns = rt.state === 'solved' || rt.state === 'answer'
       ? `${nextI >= 0 ? `<button class="btn sm primary" id="rNext">Next mistake</button>` : ''}<button class="btn sm" id="rDone">Done</button>`
       : `<button class="btn sm" id="rShow" ${rt.state === 'check' ? 'disabled' : ''}>Show answer</button><button class="btn sm" id="rDone">Stop</button>`;
@@ -1508,7 +1528,7 @@ function drawCline() {
   const i = R.ply - 1, m = R.moves[i], d = R.det?.[i], no = `${plyNo(R.fens[0], i)} ${esc(m.san)}`;
   if (!d) { el.innerHTML = `<div class="mcard"><p><b>${no}</b></p></div>`; return; }
   const my = mine(g).has(d.mover), ev0 = g.review.ev[i], ev1 = g.review.ev[i + 1];
-  const weak = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(d.cls);
+  const weak = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'].includes(d.cls);
   const who = my ? (g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
   const list = a => `<ul>${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const idea = (d.idea || d.goodWhy || []).slice(0, 2);
@@ -1531,7 +1551,7 @@ function drawMlist() {
   const chip = j => {
     if (j < 0 || j >= R.moves.length) return '<span></span>';
     const d = R.det?.[j];
-    return `<button class="chip2${cur === j + 1 ? ' on' : ''}" data-ply="${j + 1}">${d ? `<i class="dot t-${d.cls}"></i>` : ''}${esc(R.moves[j].san)}${d && !['best', 'excellent', 'good', 'forced'].includes(d.cls) ? `<span class="sym t-${d.cls}">${SYM[d.cls]}</span>` : ''}</button>`;
+    return `<button class="chip2${cur === j + 1 ? ' on' : ''}" data-ply="${j + 1}">${d ? `<i class="dot t-${d.cls}"></i>` : ''}${esc(R.moves[j].san)}${d && !['best', 'excellent', 'good', 'forced', 'book'].includes(d.cls) ? `<span class="sym t-${d.cls}">${SYM[d.cls]}</span>` : ''}</button>`;
   };
   let h = '';
   for (let k = -off; k < R.moves.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
@@ -1623,43 +1643,75 @@ function summarize(g, det) {
   const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
   const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
   const acc = avg(mv);
-  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? ratingFromAcc(acc) : null };
+  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? accRating(acc) : null };
 }
 function ensureSummaries(games) {
   let changed = false;
   for (const g of games) if (g.review?.v === 3 && !g.sum) {
-    try { const rp = replay(g.sans, g.start); g.sum = summarize(g, analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g))); changed = true; } catch {}
+    try { const rp = replay(g.sans, g.start); g.sum = summarize(g, analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g))); changed = true; } catch {}
   }
   if (changed) store.set('games', games);
 }
-// Projected Elo from recent games (newest first), worked out the way rating systems do: find the rating that best
-// explains your results. Against a bot of rating B, a player rated R is expected to score 1 / (1 + 10^((B-R)/400)).
-// So beating a much weaker bot or losing to a much stronger one barely moves it, and a loss never raises it.
-// Newer games count more, games where you used hints or Undo count half, accuracy adds a small nudge,
-// and everyone starts near 800 so the first few games can't swing it far. Below 5 rated games it's provisional.
-const ELO_START = 800, ELO_STEADY = 5;
-// Games played on other sites (imported) don't change your Kairos Elo: their opponents' ratings are on a different scale.
+// Games from other sites aren't replayed here: your Chess.com rating already includes them (see chesscomRating).
 const ownGames = gs => gs.filter(g => g.mode !== 'import');
-function projectElo(list, withInfo) {
-  const obs = [];
-  list.filter(g => g.mode !== 'local').forEach((g, i) => {
-    const w = .92 ** i * (g.hints || g.undos ? .5 : 1), accE = g.sum && g.sum.n >= 10 ? ratingFromAcc(g.sum.acc) : null;
-    const res = g.mode === 'bot' && BOTS[g.bot] ? { win: 1, loss: 0, draw: .5 }[outcome(g)] : undefined;
-    if (res != null) obs.push({ w, opp: BOTS[g.bot].elo || parseInt(BOTS[g.bot].tag) || 3500, res });
-    if (accE != null) obs.push({ w: w * .35, acc: accE });
-  });
-  const n = list.filter(g => g.mode === 'bot' && BOTS[g.bot] || g.sum && g.sum.n >= 10).filter(g => g.mode !== 'local').length;
-  if (!obs.length) return withInfo ? { elo: null, n: 0 } : null;
-  const score = R => obs.reduce((t, o) => {
-    if (o.acc != null) return t - o.w * ((R - o.acc) / 450) ** 2 / 2;
-    const e = 1 / (1 + 10 ** ((o.opp - R) / 400));
-    return t + o.w * (o.res * Math.log(e + 1e-9) + (1 - o.res) * Math.log(1 - e + 1e-9));
-  }, -(((R - ELO_START) / 450) ** 2) / 2);
-  let best = ELO_START, top = -Infinity;
-  for (let R = 100; R <= 3200; R += 5) { const s = score(R); if (s > top) { top = s; best = R; } }
-  const elo = Math.round(best / 25) * 25;
-  return withInfo ? { elo, n } : elo;
+// Projected Elo, worked out the way Chess.com does it: Glicko. You have a rating and a "rating deviation" (RD),
+// how sure we are about it. Each game moves the rating by how surprising the result was and by how unsure we
+// still are; RD shrinks as you play and grows back slowly when you don't. Games against bots count as rated games
+// against the bot's rating. If you've imported from Chess.com, we start from your real Chess.com rating and RD.
+const ELO_START = 800, ELO_STEADY = 5, RD_NEW = 350, RD_DAY = 14, BOT_RD = 60;
+const GQ = Math.log(10) / 400, gOf = rd => 1 / Math.sqrt(1 + 3 * GQ * GQ * rd * rd / Math.PI ** 2);
+const botRating = b => b.elo || parseInt(b.tag) || 3500;
+function glicko(r, rd, oR, oRD, s, w = 1) {
+  const g = gOf(oRD), E = 1 / (1 + 10 ** (-g * (r - oR) / 400)), inv = w * GQ * GQ * g * g * E * (1 - E), den = 1 / (rd * rd) + inv;
+  return [r + (GQ / den) * g * (s - E) * w, Math.max(Math.sqrt(1 / den), 45)];
 }
+const eloCal = () => store.get('eloCal', null);   // { site, name, tc, r, rd, date, games, acc }
+function projectElo(list, withInfo) {
+  const a = eloCal()?.r ? eloCal() : null;
+  const games = list.filter(g => g.mode === 'bot' && BOTS[g.bot] && g.result).slice().reverse();   // oldest first
+  let r = a ? a.r : ELO_START, rd = a ? clamp(a.rd || 80, 45, RD_NEW) : RD_NEW, t = a ? a.date : null, n = 0;
+  for (const g of games) {
+    const s = { win: 1, loss: 0, draw: .5 }[outcome(g)]; if (s == null) continue;
+    if (t && g.date > t) rd = Math.min(RD_NEW, Math.sqrt(rd * rd + RD_DAY * RD_DAY * (g.date - t) / 864e5));
+    t = Math.max(t || 0, g.date || 0);
+    [r, rd] = glicko(r, rd, botRating(BOTS[g.bot]), BOT_RD, s, g.hints || g.undos ? .5 : 1); n++;
+  }
+  // How well you played: checked Kairos games (bots and online) each give a rating from accuracy (learned from real
+  // Chess.com players, see ratingFromAcc). Averaged, then mixed with the results above by how reliable each one is.
+  // (Imported games are skipped once your Chess.com rating is the starting point: that rating already covers them.)
+  const accs = list.filter(g => g.mode !== 'local' && g.sum?.n >= 10 && g.sum.acc != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.acc);
+  if (accs.length) {
+    const m = accRating(accs.reduce((s, x) => s + x, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
+    if (!a && !n) { r = m; rd = Math.sqrt(v); }
+    else { const w1 = 1 / (rd * rd), w2 = 1 / v; r = (r * w1 + m * w2) / (w1 + w2); rd = Math.sqrt(1 / (w1 + w2)); }
+    n = Math.max(n, accs.length);
+  }
+  if (!a && !n) return withInfo ? { elo: null, n: 0, rd: RD_NEW } : null;
+  const elo = Math.round(clamp(r, 100, 3300) / 25) * 25;
+  return withInfo ? { elo, n: a ? Math.max(n, ELO_STEADY) : n, rd: Math.round(rd), anchored: !!a } : elo;
+}
+// Game rating from accuracy, corrected by what we learned from your Chess.com games (your real rating vs. your accuracy).
+const accRating = acc => { const v = ratingFromAcc(acc); return v == null ? null : Math.round(clamp(v + (eloCal()?.acc || 0), 100, 3000) / 50) * 50; };
+// Your real Chess.com rating, read from your public stats. Rapid first (closest to untimed bot games), else the one
+// you've played most. Also learns how your accuracy here compares to your real rating, from your imported games.
+async function chesscomRating(name, quiet = true) {
+  const r = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(name.toLowerCase())}/stats`); if (!r.ok) return null;
+  const j = await r.json(), N = { chess_rapid: 'Rapid', chess_blitz: 'Blitz', chess_bullet: 'Bullet', chess_daily: 'Daily' };
+  const opts = Object.keys(N).map(k => { const v = j[k], rec = v?.record || {}; return { k, v, n: (rec.win || 0) + (rec.loss || 0) + (rec.draw || 0) }; }).filter(o => o.v?.last?.rating);
+  const best = opts.find(o => o.k === 'chess_rapid' && o.n >= 10) || opts.sort((x, y) => y.n - x.n)[0];
+  if (!best) return null;
+  const cal = { site: 'chesscom', name, tc: N[best.k], r: best.v.last.rating, rd: best.v.last.rd || 80, date: (best.v.last.date || 0) * 1000 || Date.now(), games: best.n, at: Date.now(), acc: learnAcc() };
+  const old = eloCal(); store.set('eloCal', cal);
+  if (!quiet && (!old || old.r !== cal.r)) toast(`Projected Elo now starts from your Chess.com ${cal.tc.toLowerCase()} rating (${cal.r}).`);
+  return cal;
+}
+function learnAcc() {
+  const d = store.get('games', []).filter(g => g.src === 'chesscom' && g.myRating && g.sum?.n >= 10).map(g => g.myRating - ratingFromAcc(g.sum.acc)).sort((a, b) => a - b);
+  if (d.length < 3) return 0;
+  const med = d[d.length >> 1];
+  return Math.round(clamp(med * d.length / (d.length + 3), -800, 800));
+}
+function refreshCal() { const c = eloCal(); if (c && c.acc !== learnAcc()) store.set('eloCal', { ...c, acc: learnAcc() }); }
 function eloTrend(games) {
   const chron = [...games].reverse(), pts = [];
   chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
@@ -1725,6 +1777,7 @@ function barChart(games) {
     <div class="legend"><span><i class="win"></i>Win</span><span><i class="draw"></i>Draw</span><span><i class="loss"></i>Loss</span><span class="sub">Tap a bar to open that game</span></div>`;
 }
 function showProgress() {
+  refreshCal();
   const games = store.get('games', []); ensureSummaries(games);
   if (!games.length) {
     screen('progress', `${pageHead('Progress')}<div class="card center narrow"><h2>No games yet</h2><p class="sub">Play a few games and your projected Elo, graphs and what to work on show up here.</p><div style="width:100%;margin-top:12px"><button class="btn primary big" id="pp">${I('play')} Play a bot</button></div></div>`, { wide: true });
@@ -1740,7 +1793,7 @@ function showProgress() {
   screen('progress', `${pageHead('Progress', 'How you are doing and what to work on next.')}
     <div class="pgrid">
       <div class="card elo"><div class="sub">Projected Elo${prov && est != null ? ' <span class="chip">Provisional</span>' : ''}</div><div class="elo-n">${est ?? '–'}${prov && est != null ? '<span class="q">?</span>' : ''}</div>
-        <div class="sub">${est == null ? 'Play a few games to get a number.' : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
+        <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? `Starts from your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and adds your games against Kairos bots, the way Chess.com works it out.${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}. <button class="linkbtn" id="eloCC">Import from Chess.com</button> to start from your real rating.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
@@ -1754,6 +1807,7 @@ function showProgress() {
       : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}`, { wide: true });
   $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
+  $('#eloCC')?.addEventListener('click', importSheet);
   $('#chkAll')?.addEventListener('click', () => checkAll(unchecked.map(g => g.id)));
 }
 async function checkAll(ids) {
@@ -1772,7 +1826,7 @@ async function checkAll(ids) {
         if (view !== 'progress') return;
       }
     } catch { const st = $('#chkStat'); if (st) st.textContent = "The chess engine didn't load. Check your connection and try again."; if (btn) btn.disabled = false; return; }
-    const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g));
+    const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g), 0, bookPly(g));
     const all = store.get('games', []), j = all.findIndex(x => x.id === g.id);
     if (j >= 0) { all[j].review = { v: 3, ev }; all[j].acc = sideAcc(det); all[j].sum = summarize(all[j], det); store.set('games', all); }
   }
@@ -2224,8 +2278,8 @@ async function nextDrill() {
     const pool = [];
     for (const g of store.get('games', [])) {
       if (g.review?.v !== 3) continue;
-      const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g));
-      det.forEach((d, i) => { if (mine(g).has(d.mover) && ['blunder', 'mistake', 'miss'].includes(d.cls)) pool.push({ fen: rp.fens[i], ev0: g.review.ev[i], san: rp.moves[i].san, best: d.bestSan, why: d.goodWhy }); });
+      const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g));
+      det.forEach((d, i) => { if (mine(g).has(d.mover) && ['blunder', 'mistake', 'miss', 'missedWin'].includes(d.cls)) pool.push({ fen: rp.fens[i], ev0: g.review.ev[i], san: rp.moves[i].san, best: d.bestSan, why: d.goodWhy }); });
     }
     if (!pool.length) { $('#dans').innerHTML = `<p class="sub">No mistakes to practice yet. Play a game, open its review, and the positions where you went wrong show up here.</p>`; $('#dctl').innerHTML = `<button class="btn primary" id="dplay">${I('play')} Play a bot</button>`; $('#dplay').onclick = showBots; return; }
     p = pool[Math.floor(Math.random() * pool.length)];
@@ -2542,7 +2596,8 @@ function showTheme(tab = S.ttab || 'board') {
   if (tab === 'pieces') body = `<div class="swgrid">${Object.entries(PIECE_SETS).map(([k, n]) => `<button class="swp" data-p="${k}" aria-pressed="${S.set === k}"><span class="pp">${pieceSvg('n', 'w', '', k)}${pieceSvg('q', 'b', '', k)}</span><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'bg') body = `<div class="swgrid">${Object.entries(BGS).map(([k, [n, c]]) => `<button class="swb" data-bg="${k}" aria-pressed="${S.bg === k}"><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', SOUND_THEMES, S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>`;
-  if (tab === 'more') body = `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>
+  if (tab === 'more') body = `<button class="tile friendrow" id="toAcct2"><span class="ti">${I('users')}</span><span class="grow"><b>${account() ? 'Account: ' + esc(account().name) : 'Account'}</b><small>${account() ? 'Friends, sync, password' : 'Optional. Keep your games on every device, add friends'}</small></span>${I('next')}</button>
+    ${account() ? '' : `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>`}
     <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
     ${sw('hc', 'High contrast', 'Brighter text, clearer lines and bolder pieces', S.hc)}
     <div class="h">Highlight colour</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
@@ -2593,6 +2648,7 @@ function showTheme(tab = S.ttab || 'board') {
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => { upd(k, e.target.checked); cap(SW_N[k](e.target.checked)); }));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
+  $('#toAcct2')?.addEventListener('click', () => showAccount());
   $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
   $('#fbIdea')?.addEventListener('click', () => showFeedback('idea'));
   $('#getApp2')?.addEventListener('click', appSheet);
@@ -2699,7 +2755,7 @@ async function fetchLichess(name, max = 25) {
     const wn = x.players?.white?.user?.name || 'Anonymous', bn = x.players?.black?.user?.name || 'Anonymous';
     const me = wn.toLowerCase() === me0 ? 'w' : bn.toLowerCase() === me0 ? 'b' : null; if (!me) continue;
     const sans = x.moves.split(' '), left = (x.clocks || []).slice(0, x.moves.split(" ").length).map(c => c * 10), base = (x.clock?.initial || 0) * 1000, inc = (x.clock?.increment || 0) * 1000;
-    out.push({ ext: 'li:' + x.id, src: 'lichess', user: me, myName: me === 'w' ? wn : bn, oppName: me === 'w' ? bn : wn, sans, start: x.initialFen || null,
+    out.push({ ext: 'li:' + x.id, src: 'lichess', user: me, myName: me === 'w' ? wn : bn, oppName: me === 'w' ? bn : wn, myRating: x.players?.[me === 'w' ? 'white' : 'black']?.rating || null, oppRating: x.players?.[me === 'w' ? 'black' : 'white']?.rating || null, speed: x.speed || null, sans, start: x.initialFen || null,
       result: x.winner ? (x.winner === 'white' ? '1-0' : '0-1') : '1/2-1/2', reason: LI_REASON[x.status] || 'Game over', date: x.createdAt,
       mt: left.length === sans.length && base ? spentMs(left, base, inc) : [], tc: base ? { base, inc, all: 1 } : null });
   }
@@ -2724,7 +2780,7 @@ async function fetchChesscom(name, nMonths = 3) {
       const reason = result === '1/2-1/2' ? CC_DRAW[wr] || 'Draw' : CC_LOSS[result === '1-0' ? br : wr] || 'Game over';
       const tc = String(x.time_control || ''), left = [...x.pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(k => ((+k[1] * 60 + +k[2]) * 60 + +k[3]) * 1000);
       const timed = !tc.includes('/') && left.length === sans.length, base = parseFloat(tc) * 1000, inc = (parseFloat(tc.split('+')[1]) || 0) * 1000;
-      out.push({ ext: 'cc:' + (x.uuid || x.url), src: 'chesscom', user: me, myName: me === 'w' ? x.white.username : x.black.username, oppName: me === 'w' ? x.black.username : x.white.username,
+      out.push({ ext: 'cc:' + (x.uuid || x.url), src: 'chesscom', user: me, myName: me === 'w' ? x.white.username : x.black.username, oppName: me === 'w' ? x.black.username : x.white.username, myRating: (me === 'w' ? x.white : x.black).rating || null, oppRating: (me === 'w' ? x.black : x.white).rating || null, speed: x.time_class || null,
         sans, start, result, reason, date: (x.end_time || 0) * 1000, mt: timed && base ? spentMs(left, base, inc) : [], tc: timed && base ? { base, inc, all: 1 } : null });
     }
   }
@@ -2733,7 +2789,7 @@ async function fetchChesscom(name, nMonths = 3) {
 function addImported(list) {
   const games = store.get('games', []), have = new Set(games.map(g => g.ext).filter(Boolean)), ids = new Set(games.map(g => g.id));
   let n = 0, id = Date.now();
-  for (const x of list) { if (have.has(x.ext)) { const o = games.find(g => g.ext === x.ext); if (o && !o.tc && x.tc) Object.assign(o, { tc: x.tc, mt: x.mt }); continue; } while (ids.has(id)) id++; ids.add(id); games.push({ id, mode: 'import', hints: 0, ...x }); n++; }
+  for (const x of list) { if (have.has(x.ext)) { const o = games.find(g => g.ext === x.ext); if (o && !o.tc && x.tc) Object.assign(o, { tc: x.tc, mt: x.mt }); if (o && o.myRating == null && x.myRating != null) Object.assign(o, { myRating: x.myRating, oppRating: x.oppRating, speed: x.speed }); continue; } while (ids.has(id)) id++; ids.add(id); games.push({ id, mode: 'import', hints: 0, ...x }); n++; }
   games.sort((a, b) => (b.date || 0) - (a.date || 0));
   store.set('games', games.slice(0, 150));
   return n;
@@ -2743,7 +2799,7 @@ function addImported(list) {
 // Anyone who imported before this existed gets their last account checked automatically too.
 if (store.get('linked', null) === null) { const u = store.get('importUser', null); store.set('linked', u?.name ? { [u.site]: u.name } : {}); }
 const linkedAccounts = () => store.get('linked', {});
-function linkAccount(site, name, on) { const l = linkedAccounts(); if (on && name) l[site] = name; else delete l[site]; store.set('linked', l); }
+function linkAccount(site, name, on) { const l = linkedAccounts(); if (on && name) l[site] = name; else delete l[site]; store.set('linked', l); if (site === 'chesscom' && !on) store.set('eloCal', null); }
 function linkedHtml() {
   const l = Object.entries(linkedAccounts()); if (!l.length) return '';
   return `<p class="tiny linked">${I('retry')} New games come in by themselves from ${l.map(([s, n]) => `<b>${esc(n)}</b> on ${SRC[s]} <button class="tlink" data-unlink="${s}">Stop</button>`).join(' · ')}</p>`;
@@ -2758,6 +2814,7 @@ async function autoImport(force = false) {
     for (const [site, name] of l) {
       let list; try { list = site === 'lichess' ? await fetchLichess(name, 10) : await fetchChesscom(name, new Date().getDate() <= 2 ? 2 : 1); } catch { continue; }
       const n = addImported(list);
+      if (site === 'chesscom' && (n || Date.now() - (eloCal()?.at || 0) > 6 * 3600e3)) await chesscomRating(name).catch(() => {});
       if (n) { toast(`${n} new game${n > 1 ? 's' : ''} from ${SRC[site]}. Find ${n > 1 ? 'them' : 'it'} in Games.`); if (view === 'games') showGames(); else if (view === 'home') showHome(); }
     }
   } finally { autoBusy = false; }
@@ -2794,9 +2851,9 @@ function showLookup(site, name) {
   const recent = store.get('lookRecent', []);
   screen('lookup', `${topbar('Look up a player')}
     <div class="narrow lookup">
-      ${seg('lsite', [['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site)}
+      ${seg('lsite', [['kairos', 'Kairos'], ['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site)}
       <form class="lform" id="lform"><input id="lname" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(name)}" aria-label="Username"><button class="btn primary" type="submit">Search</button></form>
-      ${recent.length ? `<div class="lchips">${recent.map(r => `<button class="lchip" data-look="${r.site}:${esc(r.name)}">${esc(r.name)} <span class="sub">${SRC[r.site]}</span></button>`).join('')}</div>` : ''}
+      ${recent.length ? `<div class="lchips">${recent.filter(r => SRC[r.site]).map(r => `<button class="lchip" data-look="${r.site}:${esc(r.name)}">${esc(r.name)} <span class="sub">${SRC[r.site]}</span></button>`).join('')}</div>` : ''}
       <div id="lout"><p class="sub">See anyone's ratings and recent games. Only public profiles are read, and nothing is saved except your recent searches on this device.</p></div>
     </div>`, { nav: 'games' });
   let cur = site;
@@ -2804,6 +2861,7 @@ function showLookup(site, name) {
   const run = async (s, n) => {
     if (needNet('Looking up players')) return;
     const out = $('#lout');
+    if (s === 'kairos') return kairosLook(n, out);
     if (!/^[A-Za-z0-9_-]{2,30}$/.test(n)) { out.innerHTML = '<p class="sub">Type a username (letters, numbers, - and _ only).</p>'; return; }
     out.innerHTML = `<div class="card center"><div class="spinner"></div><p class="sub">Looking up ${esc(n)} on ${SRC[s]}…</p></div>`;
     let p, games = [];
@@ -2833,6 +2891,248 @@ function showLookup(site, name) {
   $$('[data-look]').forEach(b => b.onclick = () => { const [s, n] = b.dataset.look.split(':'); cur = s; store.set('lookSite', s); $$('[data-seg="lsite"] [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s)); $('#lname').value = n; run(s, n); });
   if (name) run(site, name);
 }
+async function kairosLook(n, out) {
+  if (!/^[A-Za-z0-9_]{1,20}$/.test(n)) { out.innerHTML = '<p class="sub">Kairos usernames are letters, numbers and _.</p>'; return; }
+  out.innerHTML = `<div class="card center"><div class="spinner"></div><p class="sub">Looking up ${esc(n)} on Kairos…</p></div>`;
+  let r; try { r = await findPlayer(n); } catch { if (view === 'lookup') out.innerHTML = "<p class=\"sub\">Couldn't reach Kairos. Check your connection and try again.</p>"; return; }
+  if (view !== 'lookup') return;
+  LOOK = { site: 'kairos', name: n };
+  out.innerHTML = r.length ? `<div class="list">${r.map(p => playerRow(p)).join('')}</div>` : `<p class="sub">There's no Kairos player called <b>${esc(n)}</b>. Players only show up here if they made an account.</p>`;
+  out.querySelectorAll('[data-p]').forEach(b => b.onclick = () => showProfile(b.dataset.p));
+}
+
+// ---------- Optional accounts: username + password, friends, challenges, the same progress on every device ----------
+const onlineText = p => isOnline(p) ? '<i class="odot on"></i>Online now' : `<i class="odot"></i>Online ${ago(p.seen?.toMillis?.() || 0)}`;
+const pdate = t => t?.toMillis?.() || 0;
+// What other players see on your profile: totals from your Kairos games (bots and online), and your last 10 games.
+function profileData() {
+  const gs = store.get('games', []).filter(g => g.mode === 'bot' || g.mode === 'online');
+  const stats = { games: gs.length, win: 0, loss: 0, draw: 0 };
+  for (const g of gs) { const o = outcome(g); if (o in stats) stats[o]++; }
+  const e = gs.length ? projectElo(gs.slice(0, 15), true) : null;
+  if (e?.elo != null) { stats.elo = e.elo; stats.sure = e.n >= ELO_STEADY; }
+  const recent = store.get('profShow', true) ? gs.slice(0, 10).map(g => ({ o: outcome(g), opp: oppNameOf(g).slice(0, 30), m: g.mode, n: Math.ceil(g.sans.length / 2), r: String(g.reason || '').slice(0, 30), d: g.date || 0, l: g.link || null })) : [];
+  return { stats, recent };
+}
+setHooks({
+  profile: profileData,
+  onPulled(keys) {
+    if (keys.includes('prefs')) { Object.assign(S, DEF, store.get('prefs', {})); if (account()) S.name = account().name; apply(); }
+    if (['home', 'games', 'progress', 'account'].includes(view) && !$('.scrim')) go(view);
+  },
+  onSignedOut() { toast('You were signed out. Sign in again under Theme › More › Account.'); if (view === 'account') showAccount(); },
+  onFriends(fresh) { if (fresh.length) toast(fresh.length > 1 ? `${fresh.length} new friend requests` : 'New friend request. See Friends.'); if (view === 'friends') showFriends(); },
+  onChallenge(list) { for (const c of list) challengeBar(c); },
+});
+if (account() && S.name !== account().name) { S.name = account().name; save(); }
+function challengeBar(c) {
+  $('#chbar')?.remove();
+  const d = document.createElement('div'); d.id = 'chbar'; d.className = 'updbar'; d.setAttribute('role', 'alert');
+  d.innerHTML = `<span><b>${esc(c.fromName)}</b> challenges you${TIME_LABEL[c.time] && c.time !== 'none' ? ` (${TIME_LABEL[c.time]})` : ''}</span><button class="btn sm primary" id="chGo">Play</button><button class="ib" id="chNo" aria-label="No thanks">${I('x')}</button>`;
+  document.body.append(d); sound.play('pop');
+  d.querySelector('#chNo').onclick = () => { d.remove(); dropChallenge(c.id); };
+  d.querySelector('#chGo').onclick = () => {
+    if (view === 'game' && G && !G.result && G.mode === 'online') return toast('Finish your online game first.');
+    d.remove(); dropChallenge(c.id); showJoin(c.code, true);
+  };
+  setTimeout(() => d.isConnected && d.remove(), 5 * 60000);
+}
+function challengeFriend(p) {
+  if (needNet('Challenging a friend')) return;
+  if (!isOnline(p)) toast(`${p.name} isn't online right now. They'll see your challenge if they open Kairos in the next 15 minutes.`);
+  showInvite({ to: p });
+}
+function showAccount(mode = 'make') {
+  const a = account();
+  if (a) {
+    screen('account', `${topbar('Account')}
+      <div class="narrow acct">
+        <div class="card lcard"><div class="lhead"><span class="av friend">${esc(a.name[0].toUpperCase())}</span><div class="grow"><b>${esc(a.name)}</b><small>Signed in. Your games, progress and settings are saved to your account.</small></div></div></div>
+        <div class="stack"><button class="btn" id="afr">${I('users')} Friends</button><button class="btn" id="aprof">${I('eye')} Your public profile</button><button class="btn" id="async">${I('retry')} Sync now</button></div>
+        ${sw('pshow', 'Show my recent games on my profile', 'Other players see your last 10 games. Your totals are always shown.', store.get('profShow', true))}
+        <div class="h">Sign-in</div>
+        <div class="stack"><button class="btn" id="apwc">Change password</button><button class="btn" id="aout">Sign out</button><button class="btn danger" id="adel">Delete account</button></div>
+        <p class="tiny">There's no email on your account, so a forgotten password can't be reset. Keep it somewhere safe.</p>
+      </div>`, { nav: 'theme' });
+    $('#afr').onclick = showFriends;
+    $('#aprof').onclick = () => showProfile(a.uid);
+    $('#async').onclick = async () => { if (needNet('Syncing')) return; $('#async').disabled = true; await syncNow(true); await pushNow().catch(() => {}); toast('Synced'); if (view === 'account') $('#async').disabled = false; };
+    $('#pshow').onchange = e => store.set('profShow', e.target.checked);
+    $('#apwc').onclick = passwordSheet;
+    $('#aout').onclick = signOutSheet;
+    $('#adel').onclick = deleteSheet;
+    return;
+  }
+  const make = mode === 'make';
+  screen('account', `${topbar('Account')}
+    <div class="narrow acct">
+      <p class="sub">Accounts are optional. Everything in Kairos works without one. With an account:</p>
+      <ul class="perks"><li>Your games and progress are kept if you switch phones or clear your browser</li><li>The same games, stats and settings on your phone and computer</li><li>Friends, who's online, and challenges</li><li>Other players can look you up by username</li></ul>
+      ${seg('amode', [['make', 'Make an account'], ['in', 'Sign in']], mode)}
+      <form class="card aform" id="aform" novalidate>
+        <label class="field"><span>Username</span><input id="aname" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="${make ? '3 to 20 letters, numbers or _' : ''}"></label>
+        <p class="tiny ahint" id="ahint" aria-live="polite"></p>
+        <label class="field"><span>Password</span><input id="apw" type="password" maxlength="100" autocomplete="${make ? 'new-password' : 'current-password'}" placeholder="${make ? 'At least 8 characters' : ''}"></label>
+        ${make ? '<label class="field"><span>Password again</span><input id="apw2" type="password" maxlength="100" autocomplete="new-password"></label>' : ''}
+        <label class="chk"><input type="checkbox" id="ashow"> Show password</label>
+        <p class="sub amsg" id="amsg" aria-live="polite"></p>
+        <button class="btn primary big" type="submit" id="ago">${make ? 'Make my account' : 'Sign in'}</button>
+        ${make ? "<p class=\"tiny\">No email needed. Write your password down somewhere safe: without an email, a forgotten password can't be reset.</p>" : ''}
+      </form>
+      <p class="tiny">Public to other Kairos players: your username, when you joined and were last online, your totals and (unless you hide them) your last 10 games. Your settings and progress stay private.</p>
+    </div>`, { nav: 'theme' });
+  bindSeg('amode', v => showAccount(v));
+  $('#ashow').onchange = e => $$('#apw, #apw2').forEach(i => i.type = e.target.checked ? 'text' : 'password');
+  let chk = 0;
+  if (make) $('#aname').oninput = () => {
+    const n = $('#aname').value.trim(), h = $('#ahint'), my = ++chk, bad = nameProblem(n);
+    h.className = 'tiny ahint'; h.textContent = n.length >= 3 ? bad : '';
+    if (bad || !navigator.onLine) return;
+    setTimeout(async () => { if (my !== chk) return; try { const t = await nameTaken(n); if (my === chk && view === 'account') { h.textContent = t ? 'That username is taken.' : `${n} is free.`; h.className = 'tiny ahint ' + (t ? 'bad' : 'ok'); } } catch {} }, 450);
+  };
+  $('#aform').onsubmit = async e => {
+    e.preventDefault();
+    const n = $('#aname').value.trim(), pw = $('#apw').value, msg = $('#amsg');
+    if (needNet(make ? 'Making an account' : 'Signing in')) return;
+    if (make) { const p = nameProblem(n) || pwProblem(pw) || (pw !== $('#apw2').value ? "The two passwords don't match." : ''); if (p) { msg.textContent = p; return; } }
+    $('#ago').disabled = true; msg.textContent = make ? 'Making your account…' : 'Signing in…';
+    try {
+      const a = await (make ? signUp(n, pw) : signIn(n, pw));
+      S.name = a.name; save();
+      toast(make ? `Welcome, ${a.name}. Your games and progress now save to your account.` : `Signed in as ${a.name}. Bringing in your games…`);
+      showAccount();
+    } catch (err) { if (view !== 'account') return; msg.textContent = err.message; $('#ago').disabled = false; }
+  };
+}
+function passwordSheet() {
+  const sh = openSheet(`<h2>Change password</h2>
+    <label class="field"><span>Current password</span><input id="p0" type="password" autocomplete="current-password"></label>
+    <label class="field"><span>New password</span><input id="p1" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+    <label class="field"><span>New password again</span><input id="p2" type="password" autocomplete="new-password"></label>
+    <p class="sub" id="pm" aria-live="polite"></p>
+    <div class="stack"><button class="btn primary big" id="pgo">Change password</button><button class="btn big" id="pcl">Cancel</button></div>`);
+  sh.querySelector('#pcl').onclick = closeSheet;
+  sh.querySelector('#pgo').onclick = async () => {
+    const [a, b, c] = ['#p0', '#p1', '#p2'].map(s => sh.querySelector(s).value), m = sh.querySelector('#pm');
+    if (needNet('Changing your password')) return;
+    if (b !== c) { m.textContent = "The new passwords don't match."; return; }
+    sh.querySelector('#pgo').disabled = true; m.textContent = 'Changing…';
+    try { await changePassword(a, b); closeSheet(); toast('Password changed'); } catch (e) { m.textContent = e.message; sh.querySelector('#pgo').disabled = false; }
+  };
+}
+function signOutSheet() {
+  const sh = openSheet(`<h2>Sign out?</h2><p>Your games and progress stay saved in your account. Do you also want them removed from this device (for a shared phone or computer)?</p>
+    <div class="stack"><button class="btn primary big" id="o1">Sign out, keep them here</button><button class="btn big" id="o2">Sign out and remove them from this device</button><button class="btn big" id="o3">Cancel</button></div>`);
+  sh.querySelector('#o3').onclick = closeSheet;
+  const out = async clear => { sh.querySelectorAll('button').forEach(b => b.disabled = true); await signOut(clear); closeSheet(); if (clear) { location.reload(); return; } toast('Signed out'); showAccount('in'); };
+  sh.querySelector('#o1').onclick = () => out(false);
+  sh.querySelector('#o2').onclick = () => out(true);
+}
+function deleteSheet() {
+  const sh = openSheet(`<h2>Delete your account?</h2><p>This deletes your username, profile, friends and everything saved to your account online. It can't be undone.</p>
+    <label class="field"><span>Your password</span><input id="d0" type="password" autocomplete="current-password"></label>
+    <label class="chk"><input type="checkbox" id="d1"> Also remove my games and progress from this device</label>
+    <p class="sub" id="dm" aria-live="polite"></p>
+    <div class="stack"><button class="btn danger big" id="dgo">Delete my account</button><button class="btn big" id="dcl">Cancel</button></div>`);
+  sh.querySelector('#dcl').onclick = closeSheet;
+  sh.querySelector('#dgo').onclick = async () => {
+    const m = sh.querySelector('#dm'), clear = sh.querySelector('#d1').checked;
+    if (needNet('Deleting your account')) return;
+    sh.querySelector('#dgo').disabled = true; m.textContent = 'Deleting…';
+    try { await deleteAccount(sh.querySelector('#d0').value, clear); closeSheet(); if (clear) { location.reload(); return; } toast('Account deleted. Your games are still on this device.'); showAccount(); }
+    catch (e) { m.textContent = e.message; sh.querySelector('#dgo').disabled = false; }
+  };
+}
+function reportName(p) {
+  const R = [['rude', 'Rude or offensive'], ['fake', 'Pretending to be someone'], ['other', 'Something else']];
+  let why = 'rude';
+  const sh = openSheet(`<h2>Report ${esc(p.name)}</h2><p class="sub">Tell us what's wrong with this username. We'll look at it and may remove it.</p>${seg('rwhy', R, why)}
+    <label class="field" style="margin-top:12px"><span>More details (optional)</span><input id="rtx" maxlength="200"></label><p class="sub" id="rm"></p>
+    <div class="stack"><button class="btn primary big" id="rgo">Send report</button><button class="btn big" id="rcl">Cancel</button></div>`);
+  bindSeg('rwhy', v => { why = v; });
+  sh.querySelector('#rcl').onclick = closeSheet;
+  sh.querySelector('#rgo').onclick = async () => {
+    if (needNet('Reporting')) return;
+    sh.querySelector('#rgo').disabled = true;
+    const label = R.find(r => r[0] === why)[1], more = sh.querySelector('#rtx').value.trim();
+    try { await sendFeedback('report', `Player name: ${p.name} (account ${p.uid}). Reason: ${label}.${more ? ' ' + more : ''}`); closeSheet(); toast('Thanks. Report sent.'); }
+    catch { sh.querySelector('#rm').textContent = "Couldn't send. Check your connection and try again."; sh.querySelector('#rgo').disabled = false; }
+  };
+}
+async function showProfile(uid) {
+  screen('profile', `${topbar('Player')}<div class="narrow" id="pout"><div class="card center"><div class="spinner"></div></div></div>`, { nav: 'games' });
+  let p; try { p = await getProfile(uid); } catch {}
+  if (view !== 'profile') return;
+  if (!p) { $('#pout').innerHTML = `<p class="sub">${navigator.onLine ? "This player doesn't exist any more." : "You're offline. Profiles need internet."}</p>`; return; }
+  const a = account(), mine = a?.uid === uid, st = p.stats || {}, tot = (st.win || 0) + (st.loss || 0) + (st.draw || 0), pc = k => tot ? Math.round((st[k] || 0) / tot * 100) : 0;
+  const fs = a && !mine ? friendState(uid) : null;
+  const act = mine ? '<p class="tiny">This is how other players see your profile.</p>'
+    : !a ? `<p class="tiny"><button class="linkbtn" id="toAcct">Make a free account</button> to add ${esc(p.name)} as a friend and challenge them.</p>`
+    : `<div class="row2">${fs === 'friends' ? `<button class="btn primary" id="pch">${I('play')} Challenge</button><button class="btn" id="prm">Remove friend</button>` : fs === 'sent' ? '<button class="btn" disabled>Friend request sent</button>' : fs === 'received' ? `<button class="btn primary" id="padd">Accept friend request</button>` : `<button class="btn primary" id="padd">${I('users')} Add friend</button>`}</div>`;
+  $('#pout').innerHTML = `<div class="card lcard">
+      <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)} · joined ${fmtDay(pdate(p.joined))}</small></div></div>
+      <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div></div>
+      ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${st.win || 0} won · ${st.draw || 0} drawn · ${st.loss || 0} lost</small></div>` : ''}
+      ${act}</div>
+    <div class="h">Recent games</div>
+    <div class="list">${(p.recent || []).length ? p.recent.map((g, i) => { const w = { win: 'W', loss: 'L', draw: '½' }[g.o] || '·';
+      const inner = `<span class="res ${esc(g.o)}">${w}</span><span class="grow"><b>${g.o === 'win' ? 'Won' : g.o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.opp)}</b><small>${g.m === 'bot' ? 'Bot' : 'Online'} · ${esc(g.r)} · ${g.n} moves · ${ago(g.d)}</small></span>`;
+      return g.l && gameIdOk(g.l) ? `<button class="row" data-pl="${i}">${inner}${I('next')}</button>` : `<div class="row">${inner}</div>`; }).join('') : `<p class="sub">${mine && !store.get('profShow', true) ? 'You hid your recent games.' : 'No games to show.'}</p>`}</div>
+    ${mine ? '' : `<p class="tiny"><button class="linkbtn" id="prep">Report this username</button></p>`}`;
+  $$('[data-pl]').forEach(b => b.onclick = () => openGoLink(linkPath(p.recent[+b.dataset.pl].l, 'replay')));
+  $('#toAcct')?.addEventListener('click', () => showAccount());
+  $('#prep')?.addEventListener('click', () => reportName(p));
+  $('#pch')?.addEventListener('click', () => challengeFriend(p));
+  $('#prm')?.addEventListener('click', async () => { if (!confirm(`Remove ${p.name} from your friends?`)) return; await removeFriend(uid).catch(() => {}); toast('Removed'); showProfile(uid); });
+  $('#padd')?.addEventListener('click', async e => { if (needNet('Adding friends')) return; e.target.disabled = true; try { await addFriend(uid); toast(fs === 'received' ? `You and ${p.name} are now friends` : 'Friend request sent'); } catch { toast("Couldn't send. Try again."); } if (view === 'profile') setTimeout(() => showProfile(uid), 400); });
+}
+const playerRow = (p, extra = '') => `<div class="row prow"><button class="grow popen" data-p="${esc(p.uid)}"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)}</small></span></button>${extra}</div>`;
+async function showFriends() {
+  const a = account();
+  screen('friends', `${topbar('Friends')}<div class="narrow">
+    ${a ? '' : `<div class="card"><p>Make a free account to add friends, see who's online and challenge them. No email needed.</p><button class="btn primary" id="toAcct">Make an account</button></div>`}
+    <form class="lform" id="fsearch"><input id="fq" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Find a Kairos player by username" aria-label="Username"><button class="btn primary" type="submit">Search</button></form>
+    <div id="fres"></div><div id="flist">${a ? '<div class="card center"><div class="spinner"></div></div>' : ''}</div></div>`, { nav: 'bots' });
+  $('#toAcct')?.addEventListener('click', () => showAccount());
+  const bindRows = root => root.querySelectorAll('[data-p]').forEach(b => b.onclick = () => showProfile(b.dataset.p));
+  $('#fsearch').onsubmit = async e => {
+    e.preventDefault(); const q = $('#fq').value.trim(), out = $('#fres');
+    if (needNet('Finding players')) return;
+    if (!/^[A-Za-z0-9_]{1,20}$/.test(q)) { out.innerHTML = '<p class="sub">Usernames are letters, numbers and _.</p>'; return; }
+    out.innerHTML = '<p class="sub">Searching…</p>';
+    let r = []; try { r = await findPlayer(q); } catch { out.innerHTML = "<p class=\"sub\">Couldn't search. Check your connection.</p>"; return; }
+    if (view !== 'friends') return;
+    out.innerHTML = r.length ? `<div class="h">Players</div><div class="list">${r.map(p => playerRow(p)).join('')}</div>` : `<p class="sub">No Kairos player called ${esc(q)}.</p>`;
+    bindRows(out);
+  };
+  if (!a) return;
+  if (needNet('Friends')) { $('#flist').innerHTML = ''; return; }
+  let L; try { L = await friendList(); } catch { if (view === 'friends') $('#flist').innerHTML = "<p class=\"sub\">Couldn't load your friends. Check your connection.</p>"; return; }
+  if (view !== 'friends') return;
+  $('#flist').innerHTML = `
+    ${L.incoming.length ? `<div class="h">Friend requests</div><div class="list">${L.incoming.map(r => playerRow(r.p, `<button class="btn sm primary" data-acc="${esc(r.p.uid)}">Accept</button><button class="btn sm" data-dec="${esc(r.p.uid)}">Decline</button>`)).join('')}</div>` : ''}
+    <div class="h">Your friends</div>
+    <div class="list">${L.friends.length ? L.friends.map(r => playerRow(r.p, `<button class="btn sm${isOnline(r.p) ? ' primary' : ''}" data-ch="${esc(r.p.uid)}">Challenge</button>`)).join('') : '<p class="sub">No friends yet. Search for a username above, then tap Add friend.</p>'}</div>
+    ${L.sent.length ? `<div class="h">Waiting for them to accept</div><div class="list">${L.sent.map(r => playerRow(r.p, `<button class="btn sm" data-dec="${esc(r.p.uid)}">Cancel</button>`)).join('')}</div>` : ''}
+    <p class="tiny">Your username: <b>${esc(a.name)}</b>. Friends can find you with it.</p>`;
+  bindRows($('#flist'));
+  const all = [...L.friends, ...L.incoming, ...L.sent].map(r => r.p);
+  $$('[data-acc]').forEach(b => b.onclick = async () => { b.disabled = true; await addFriend(b.dataset.acc).catch(() => toast("Couldn't accept. Try again.")); showFriends(); });
+  $$('[data-dec]').forEach(b => b.onclick = async () => { b.disabled = true; await removeFriend(b.dataset.dec).catch(() => {}); showFriends(); });
+  $$('[data-ch]').forEach(b => b.onclick = () => challengeFriend(all.find(p => p.uid === b.dataset.ch)));
+}
+// Friends who are online, on the Play a friend screen.
+async function friendStrip() {
+  const box = $('#fstrip'); if (!box) return;
+  if (!account()) { box.innerHTML = `<button class="tile friendrow" id="fsAcct"><span class="ti">${I('users')}</span><span class="grow"><b>Friends</b><small>Optional free account: add friends and challenge them</small></span>${I('next')}</button>`; $('#fsAcct').onclick = () => showFriends(); return; }
+  box.innerHTML = `<button class="tile friendrow" id="fsAll"><span class="ti">${I('users')}</span><span class="grow"><b>Friends</b><small id="fsSub">Loading…</small></span>${I('next')}</button>`;
+  $('#fsAll').onclick = () => showFriends();
+  if (!navigator.onLine) { $('#fsSub').textContent = 'Offline'; return; }
+  try { const L = await friendList(), on = L.friends.filter(r => isOnline(r.p)); if (view !== 'friend') return;
+    $('#fsSub').textContent = L.friends.length ? `${on.length} online${on.length ? ': ' + on.slice(0, 3).map(r => r.p.name).join(', ') : ''}${L.incoming.length ? ` · ${L.incoming.length} request${L.incoming.length > 1 ? 's' : ''}` : ''}` : L.incoming.length ? `${L.incoming.length} friend request${L.incoming.length > 1 ? 's' : ''}` : 'Add friends and challenge them';
+  } catch { if (view === 'friend') $('#fsSub').textContent = 'Couldn\'t load'; }
+}
+
 function importSheet() {
 
 
@@ -2856,6 +3156,7 @@ function importSheet() {
       store.set('importUser', { site, name });
       linkAccount(site, name, sh.querySelector('#iauto').checked);
       const n = addImported(list); closeSheet();
+      if (site === 'chesscom') chesscomRating(name, false).catch(() => {});
       toast(n ? `Imported ${n} game${n > 1 ? 's' : ''} from ${SRC[site]}. Tap one to review it.` : list.length ? 'No new games. You already have these.' : `No finished games found for ${name}.`);
       if (view === 'games') showGames();
     } catch (e) {
