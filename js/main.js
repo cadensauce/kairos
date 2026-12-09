@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=47';
-import { engine, evaluate } from './engine.js?v=47';
-import { sound, SOUND_THEMES } from './sound.js?v=47';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=47';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=47';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=47';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=48';
+import { engine, evaluate } from './engine.js?v=48';
+import { sound, SOUND_THEMES } from './sound.js?v=48';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=48';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=48';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=48';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=47';
-import { WORDS, WORD_GROUPS } from './words.js?v=47';
-import { PUZZLES } from './puzzles.js?v=47';
-import { ENDGAMES } from './endgames.js?v=47';
-import { sendFeedback, device } from './feedback.js?v=47';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=47';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=48';
+import { WORDS, WORD_GROUPS } from './words.js?v=48';
+import { PUZZLES } from './puzzles.js?v=48';
+import { ENDGAMES } from './endgames.js?v=48';
+import { sendFeedback, device } from './feedback.js?v=48';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=48';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -97,7 +97,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -363,6 +363,7 @@ function showBots() {
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
+        ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
@@ -383,6 +384,7 @@ function showBots() {
   const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
   gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
+  $('#rated').onchange = e => { S.rated = e.target.checked; save(); };
   $('#play').onclick = () => {
     const cur = store.get('current', null);
     if (cur && cur.sans.length > 1 && !confirm('Start a new game? Your unfinished game will be lost.')) return;
@@ -831,6 +833,7 @@ function startGame(cfg) {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
     help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    rated: cfg.mode === 'bot' && !cfg.goal ? S.rated !== false : undefined,
   };
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
@@ -846,7 +849,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -906,11 +909,11 @@ function showGame() {
   drawWatchers();
   if (G.clock) timers.push(setInterval(tick, 200));
 }
-// The coach's verdict sits on the piece you just moved; it stays after the bot replies unless that piece was taken.
+// The coach's verdict sits on the square you just moved to; it stays after the bot replies, also if the bot took that piece.
 function gameBadge() {
   const n = G?.sans.length || 0, b = G?.badges; if (!b || !n) return null;
   if (b[n - 1]) return b[n - 1];
-  return b[n - 2] && lastOf(C)?.to !== b[n - 2].sq ? b[n - 2] : null;
+  return b[n - 2] || null;   // kept even if the bot took that piece, so a blunder still shows its icon
 }
 function syncBoard(animate = true) {
   if (view !== 'game' || !board) return;
@@ -1070,7 +1073,26 @@ function userMove(from, to, promotion) {
   if (!gameMovable()) { syncBoard(); return; }
   const fenBefore = C.fen();
   let mv; try { mv = C.move({ from, to, promotion }); } catch { syncBoard(); return; }
+  // Practice games: a move that throws away a won game as a draw asks first.
+  if (G.mode === 'bot' && G.help !== false && !G.goal && C.isDraw()) {
+    const lead = matLead(fenBefore, mv.color);
+    if (lead >= 3) {
+      const why = C.isStalemate() ? "It's stalemate: their king can't move but isn't in check" : C.isThreefoldRepetition() ? 'The same position would come up a third time' : C.isInsufficientMaterial() ? "Neither side would have enough pieces left to checkmate" : '50 moves would pass with no capture or pawn move';
+      C.undo(); syncBoard();
+      confirmSheet('This move makes it a draw', `${why}. You're ahead by ${lead}, so you can still win this. Play it anyway?`, 'Play it anyway', () => {
+        if (!G || C.fen() !== fenBefore) return;
+        let m; try { m = C.move({ from, to, promotion }); } catch { return; }
+        afterMove(m, true, fenBefore);
+      });
+      return;
+    }
+  }
   afterMove(mv, true, fenBefore);
+}
+// Material lead for one side, in points (pawn 1, knight/bishop 3, rook 5, queen 9).
+function matLead(fen, color) {
+  let s = 0; for (const ch of fen.split(' ')[0]) { const v = VAL[ch.toLowerCase()]; if (v && ch.toLowerCase() !== 'k') s += ch === ch.toUpperCase() ? v : -v; }
+  return color === 'w' ? s : -s;
 }
 function afterMove(mv, byUser, fenBefore) {
   if (G.clock) {
@@ -1108,7 +1130,7 @@ function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}) };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
@@ -1263,7 +1285,7 @@ function situationTip() {
   if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ box: "tipBox", tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
 }
 async function coachCheck(mv, fenBefore) {
-  const id = G.id, fenAfter = C.fen(), uci = uciOf(mv);
+  const id = G.id, fenAfter = C.fen(), uci = uciOf(mv), ply0 = G.sans.length - 1;
   thinking = id; drawStrips(); drawControls();
   // Your move and the best move are scored in the same search from the same position (searchmoves), so the
   // difference is real and not noise between two separate searches.
@@ -1273,11 +1295,12 @@ async function coachCheck(mv, fenBefore) {
     evP = !evB ? null : evB.best === uci ? evB : await evaluate(fenBefore, `${COACH_GO} searchmoves ${uci}`);
   } catch {}
   if (thinking === id) thinking = null;
-  if (!G || G.id !== id || C.fen() !== fenAfter) return;
+  if (!G || G.id !== id || G.sans[ply0] !== mv.san) return;   // game over / move taken back
+  const stale = C.fen() !== fenAfter;   // play moved on: still give the move its icon, skip the coach note
   if (evB && evP) {
     const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
     if (evA.mate != null && evA.mate === 0) evA.mate = null;
-    const ply = G.sans.length - 1, opp = BOTS[G.bot].name, legal = new Chess(fenBefore).moves().length;
+    const ply = ply0, opp = BOTS[G.bot].name, legal = new Chess(fenBefore).moves().length;
     const loss = lossFor(evB, evA, mv.color);
     const bad = uci === evB.best ? { text: '', kind: null } : whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply, opp });
     const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
@@ -1289,6 +1312,7 @@ async function coachCheck(mv, fenBefore) {
     const lineP = s => s.length > 1 ? `<p class="line">The idea: ${esc(lineText(fenBefore, s))}</p>` : '';
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
     (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
+    if (stale) { (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; return; }
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
     const canUndo = G.help !== false && G.coach && !G.goal;
@@ -1743,7 +1767,7 @@ function glicko(r, rd, oR, oRD, s, w = 1) {
 const eloCal = () => store.get('eloCal', null);   // { site, name, tc, r, rd, date, games, acc }
 function projectElo(list, withInfo) {
   const a = eloCal()?.r ? eloCal() : null;
-  const games = list.filter(g => g.mode === 'bot' && BOTS[g.bot] && g.result).slice().reverse();   // oldest first
+  const games = list.filter(g => g.mode === 'bot' && BOTS[g.bot] && g.result && g.rated !== false).slice().reverse();   // oldest first
   let r = a ? a.r : ELO_START, rd = a ? clamp(a.rd || 80, 45, RD_NEW) : RD_NEW, t = a ? a.date : null, n = 0;
   for (const g of games) {
     const s = { win: 1, loss: 0, draw: .5 }[outcome(g)]; if (s == null) continue;
@@ -1754,7 +1778,7 @@ function projectElo(list, withInfo) {
   // How well you played: checked Kairos games (bots and online) each give a rating from accuracy (learned from real
   // Chess.com players, see ratingFromAcc). Averaged, then mixed with the results above by how reliable each one is.
   // (Imported games are skipped once your Chess.com rating is the starting point: that rating already covers them.)
-  const accs = list.filter(g => g.mode !== 'local' && g.sum?.n >= 10 && g.sum.acc != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.acc);
+  const accs = list.filter(g => g.mode !== 'local' && g.rated !== false && g.sum?.n >= 10 && g.sum.acc != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.acc);
   if (accs.length) {
     const m = accRating(accs.reduce((s, x) => s + x, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
     if (!a && !n) { r = m; rd = Math.sqrt(v); }
