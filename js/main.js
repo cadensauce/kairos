@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=48';
-import { engine, evaluate } from './engine.js?v=48';
-import { sound, SOUND_THEMES } from './sound.js?v=48';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=48';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=48';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=48';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=53';
+import { engine, evaluate } from './engine.js?v=53';
+import { sound, SOUND_THEMES } from './sound.js?v=53';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=53';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=53';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=53';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=48';
-import { WORDS, WORD_GROUPS } from './words.js?v=48';
-import { PUZZLES } from './puzzles.js?v=48';
-import { ENDGAMES } from './endgames.js?v=48';
-import { sendFeedback, device } from './feedback.js?v=48';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=48';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=53';
+import { WORDS, WORD_GROUPS } from './words.js?v=53';
+import { PUZZLES } from './puzzles.js?v=53';
+import { ENDGAMES } from './endgames.js?v=53';
+import { sendFeedback, device } from './feedback.js?v=53';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=53';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -94,10 +94,10 @@ const BOARDS = {
   meadow: ['Meadow', '#e4e8cf', '#7f9a62'], mint: ['Mint', '#e3f1ea', '#6fa89a'], ice: ['Ice', '#e8eef4', '#8aa4bf'], plum: ['Plum', '#ece0ed', '#9c7fa4'],
   coral: ['Coral', '#f3ddd2', '#c97f6b'], rose: ['Rose', '#f4dede', '#c48b95'], stone: ['Stone', '#d8d4cc', '#8c857a'], night: ['Night', '#6b7080', '#454956'],
 };
-const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'] };
+const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { look: 'colorful', accent: 'blue', rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -137,9 +137,11 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('dblclick', e => { if (!e.target.closest?.('.bsz')) return; S.size = 100; document.documentElement.style.setProperty('--bscale', 1); save(); });
 function save() { const o = {}; for (const k of Object.keys(DEF)) o[k] = S[k]; store.set('prefs', o); }
+// Main color for the Colorful look (buttons, menu, highlights).
+const ACCENTS = { blue: ['Blue', '#4aa3ff'], green: ['Green', '#6cc551'], purple: ['Purple', '#a87bff'], orange: ['Orange', '#ff9d3a'], pink: ['Pink', '#ff6f9c'], teal: ['Teal', '#2fcfbf'], red: ['Red', '#f25c54'] };
 function apply() {
   const h = document.documentElement;
-  h.dataset.theme = S.theme; h.dataset.bg = S.bg; h.dataset.ts = S.ts; h.dataset.hl = S.hl; h.toggleAttribute('data-hc', !!S.hc);
+  h.dataset.look = S.look === 'minimal' ? 'minimal' : 'colorful'; h.dataset.accent = ACCENTS[S.accent] ? S.accent : 'blue'; h.dataset.theme = S.theme; h.dataset.bg = S.bg; h.dataset.ts = S.ts; h.dataset.hl = S.hl; h.toggleAttribute('data-hc', !!S.hc);
   Object.assign(PREFS, { set: S.set, coords: S.coords, dots: S.dots, last: S.last, autoQueen: S.autoQueen, ms: ANIM[S.anim] ?? 220 });
   h.style.setProperty('--move-ms', PREFS.ms + 'ms'); h.style.setProperty('--bscale', S.size / 100);
   sound.config(S.snd, S.vol / 100, S.soundOn);
@@ -190,11 +192,24 @@ let view = 'home', G = null, C = null, board = null, R = null, link = null, time
 const NAV = [['home', 'Home', 'home'], ['bots', 'Play', 'play'], ['learn', 'Learn', 'book'], ["games", "Games", "chart"], ["progress", "Progress", "trend"], ["theme", "Theme", "brush"]];
 const TABS = ["home", "bots", "learn", "progress", "theme"];
 function shell() {
-  $('#side').innerHTML = `<button class="brand" data-nav="home" aria-label="Home"><span class="mark">${KN()}</span><b>Kairos</b></button>` +
+  $('#side').innerHTML = `<i class="navind" aria-hidden="true"></i><button class="brand" data-nav="home" aria-label="Home"><span class="mark">${KN()}</span><b>Kairos</b></button>` +
     NAV.map(([k, l, ic]) => `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`).join('') +
     `<div class="grow"></div><button class="nv" data-sound>${I('sound')}<span>Sound</span></button>`;
-  $('#tabs').innerHTML = TABS.map(k => { const [, l, ic] = NAV.find(n => n[0] === k); return `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`; }).join('');
+  $('#tabs').innerHTML = '<i class="navind" aria-hidden="true"></i>' + TABS.map(k => { const [, l, ic] = NAV.find(n => n[0] === k); return `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`; }).join('');
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
+  addEventListener('resize', () => moveNavInd(false)); document.fonts?.ready.then(() => moveNavInd(false));
+}
+// The highlight behind the current menu button slides from the old button to the new one.
+function moveNavInd(animate = true) {
+  for (const box of [$('#side'), $('#tabs')]) {
+    const ind = box?.querySelector('.navind'), b = box?.querySelector('.nv.on');
+    if (!ind) continue;
+    if (!b || !b.offsetWidth) { ind.style.opacity = 0; continue; }
+    if (!animate || ind.style.opacity !== '1') ind.style.transition = 'none';
+    ind.style.width = b.offsetWidth + 'px'; ind.style.height = b.offsetHeight + 'px';
+    ind.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`; ind.style.opacity = 1;
+    if (ind.style.transition === 'none') { ind.offsetWidth; ind.style.transition = ''; }
+  }
 }
 function go(k) {
   if (view === 'game' && G?.mode === 'online' && !G.result) return goBack(() => go(k));
@@ -208,7 +223,7 @@ function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   view = name; app.className = 'app' + (wide ? ' wide' : '');
   document.body.classList.toggle('focus', focus);
   app.innerHTML = `<div class="screen">${html.includes('<header class="top"') ? '' : `<header class="top appbar phone-only"><span class="mark">${KN()}</span><b class="grow">Kairos</b><button class="ib" data-sound aria-label="Sound"></button></header>`}${html}</div>`; window.scrollTo(0, 0);
-  $$('.nv[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === nav));
+  $$('.nv[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === nav)); moveNavInd();
   $$('#app [data-home]').forEach(b => b.onclick = () => (navStack.length && !(view === 'game' && G?.mode === 'online' && !G.result) ? history.back() : goBack()));
   chrome();
   requestAnimationFrame(fitBoard); fitObs();
@@ -1943,28 +1958,55 @@ const DRILLS = {
 function showLearn() {
   const dr = store.get('drills', {}), done = store.get('openingsDone', {}), egDone = store.get('endDone', {});
   const pz = pzStats(), dl = dailyPuzzle();
-  screen('learn', `${pageHead('Learn & practice', 'Puzzles, openings, drills and endgames. Everything explains why.')}
-    <div class="tiles">
-      <button class="tile" id="toRev"><span class="ti">${I('retry')}</span><span class="grow"><b>Review</b><small>${srsInfo() || 'Openings you learn and puzzles you miss come back here, right before you would forget them.'}</small></span>${srsDue().length ? `<span class="chip">${srsDue().length}</span>` : I('next')}</button>
-      <button class="tile" id="toPuz"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''} · ${dl.done ? 'Daily puzzle done' : 'Daily puzzle waiting'}</small></span>${I('next')}</button>
-      <button class="tile" id="toOpen"><span class="ti">${I('open')}</span><span class="grow"><b>Openings</b><small>${Object.keys(done).length} of ${OPENINGS.length} learned. Step through the moves, then quiz yourself.</small></span>${I('next')}</button>
-      <button class="tile" id="toWords"><span class="ti">${I('book')}</span><span class="grow"><b>Chess words</b><small>${WORDS.length} words strong players use, like fork, pin and zugzwang.</small></span>${I('next')}</button>
-      <button class="tile" id="toAna"><span class="ti">${I("target")}</span><span class="grow"><b>Analysis board</b><small>Set up any position or paste a game, then see what the engine thinks and why.</small></span>${I("next")}</button>
-      <button class="tile" id="toCoords"><span class="ti">${I("eye")}</span><span class="grow"><b>Coordinates</b><small>${(b => b.w || b.b ? `Best ${b.w ?? "–"} as White · ${b.b ?? "–"} as Black` : "Learn the square names, so you can follow games and lessons.")(store.get("coordBest", {}))}</small></span>${I("next")}</button>
+  // Four tabs so each part has room: Learn (study), Practice (puzzles and drills), Endgames, Tips.
+  const tab = ['learn', 'practice', 'endgames', 'tips'].includes(S.ltab) ? S.ltab : 'learn';
+  const bar = (n, of) => `<span class="lbar" aria-hidden="true"><i style="width:${of ? Math.round(100 * n / of) : 0}%"></i></span>`;
+  // Featured card on top of each tab: a small board (or a big icon), what's next, and progress.
+  const feat = (id, kicker, title, sub, prog, fen, flip, icon) => `<button class="feat" id="${id}">
+      ${fen ? `<div class="fb" data-ffen="${fen}" data-flip="${flip ? 1 : 0}"></div>` : `<span class="fi">${icon}</span>`}
+      <span class="grow"><span class="kick">${kicker}</span><b>${title}</b><small>${sub}</small>${prog || ''}</span>${I('next')}</button>`;
+  const nextOp = OPENINGS.find(o => !done[o.id]) || OPENINGS[0], opFen = (() => { const c = new Chess(); for (const m of nextOp.moves) c.move(m); return c.fen(); })();
+  const dPz = (() => { const a = PUZZLES.find(x => x[0] === dl.id); if (!a) return null; try { const c = new Chess(a[1]); c.move(a[2].split(' ')[0]); return c; } catch { return null; } })();
+  const nextEg = ENDGAMES.find(e => !egDone[e.id]) || ENDGAMES[0], egN = ENDGAMES.filter(e => egDone[e.id]).length, opN = Object.keys(done).length;
+  const tile = (id, icon, title, sub, end = I('next')) => `<button class="tile" id="${id}"><span class="ti">${I(icon)}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${end}</button>`;
+  const body = {
+    learn: `${feat('ftOp', opN ? 'Next opening' : 'Start here', nextOp.name, nextOp.blurb, `<span class="prog">${bar(opN, OPENINGS.length)}<em>${opN} of ${OPENINGS.length} learned</em></span>`, opFen, nextOp.side === 'b')}
+    <div class="tiles roomy">
+      ${tile('toOpen', 'open', 'All openings', 'Step through the moves, then quiz yourself.')}
+      ${tile('toWords', 'book', 'Chess words', `${WORDS.length} words strong players use, like fork, pin and zugzwang.`)}
+      ${tile('toCoords', 'eye', 'Coordinates', (b => b.w || b.b ? `Best ${b.w ?? '–'} as White · ${b.b ?? '–'} as Black` : 'Learn the square names, so you can follow games and lessons.')(store.get('coordBest', {})))}
+      ${tile('toAna', 'target', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
+    </div>`,
+    practice: `${feat('ftPz', 'Daily puzzle', dl.done ? (dl.ok ? 'Solved. New one tomorrow' : 'Tried. New one tomorrow') : `${dPz ? (dPz.turn() === 'w' ? 'White' : 'Black') : 'You'} to move`, dl.done ? 'Open it again to see the answer and why it works.' : 'One puzzle a day, picked for your rating. Find the best move.', `<span class="prog"><em>Puzzle rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''}</em></span>`, dPz?.fen(), dPz?.turn() === 'b')}
+    <div class="tiles roomy">
+      ${tile('toPuz', 'target', 'Puzzles', 'Endless puzzles at your level, by theme.')}
+      ${tile('toRev', 'retry', 'Review', srsInfo() || 'Openings you learn and puzzles you miss come back here, right before you would forget them.', srsDue().length ? `<span class="chip">${srsDue().length}</span>` : I('next'))}
     </div>
-    <div class="h">Practice drills</div>
-    <div class="drillgrid">${Object.entries(DRILLS).map(([k, d]) => `<button class="dcard" data-drill="${k}"><span class="di">${d.icon}</span><b>${d.title}</b><small>${d.desc}</small><span class="chip">${dr[k] ? `Best streak ${dr[k].best} · ${dr[k].right}/${dr[k].total}` : 'Not tried yet'}</span></button>`).join('')}</div>
-    <div class="h">Endgames</div>
-    <div class="sitgrid">${ENDGAMES.map(e => `<button class="scard" data-eg="${e.id}"><b>${e.title}</b><span class="sub">${egDone[e.id] ? 'Done' : e.level}</span><small>${e.when}</small>${I('next')}</button>`).join('')}</div>
-    <div class="h">What to do when…</div>
-    <div class="sitgrid">${SITUATIONS.map(s => `<button class="scard" data-sit="${s.id}"><b>${s.title}</b><small>${s.when}</small>${I('next')}</button>`).join('')}</div>`, { wide: true });
-  $('#toPuz').onclick = showPuzzles;
-  $('#toRev').onclick = () => srsDue().length ? runReview() : toast(srsInfo() ? 'All caught up. Come back when something is due.' : 'Learn an opening with Quiz me, or try some puzzles. They show up here to review.');
+    <div class="h">Drills</div>
+    <div class="tiles roomy">${Object.entries(DRILLS).map(([k, d]) => `<button class="tile" data-drill="${k}"><span class="ti">${d.icon}</span><span class="grow"><b>${d.title}</b><small>${d.desc}</small>${dr[k] ? `<span class="prog">${bar(dr[k].right, dr[k].total)}<em>Best streak ${dr[k].best} · ${dr[k].right}/${dr[k].total} right</em></span>` : '<span class="chip dchip">Not tried yet</span>'}</span>${I('next')}</button>`).join('')}</div>`,
+    endgames: `${feat('ftEg', egN ? 'Next endgame' : 'Start here', nextEg.title, nextEg.when, `<span class="prog">${bar(egN, ENDGAMES.length)}<em>${egN} of ${ENDGAMES.length} done</em></span>`, nextEg.fen, nextEg.user === 'b')}
+    <p class="sub lsub">Win the endings you should win, and hold the draws you can hold.</p>
+    <div class="sitgrid roomy">${ENDGAMES.map(e => `<button class="scard" data-eg="${e.id}"><b>${e.title}</b><span class="lvl ${egDone[e.id] ? 'done' : e.level.toLowerCase()}">${egDone[e.id] ? 'Done' : e.level}</span><small>${e.when}</small>${I('next')}</button>`).join('')}</div>`,
+    tips: `${feat('ftTip', 'Most useful habit', SITUATIONS[0].title, 'A 10-second check before you touch a piece. It stops most blunders.', '', null, false, I('bulb'))}
+    <p class="sub lsub">What to do when… Pick the situation you're in for a short checklist.</p>
+    <div class="sitgrid roomy">${SITUATIONS.map(s => `<button class="scard" data-sit="${s.id}"><b>${s.title}</b><small>${s.when}</small>${I('next')}</button>`).join('')}</div>`,
+  }[tab];
+  screen('learn', `${pageHead('Learn & practice', 'Puzzles, openings, drills and endgames. Everything explains why.')}
+    <div class="ltabs">${seg('ltab', [['learn', `${I('book')}<span>Learn</span>`], ['practice', `${I('target')}<span>Practice</span>`], ['endgames', `${I('crown')}<span>Endgames</span>`], ['tips', `${I('bulb')}<span>Tips</span>`]], tab)}</div>
+    ${body}`, { wide: true });
+  bindSeg('ltab', v => { S.ltab = v; save(); showLearn(); });
+  $$('.fb').forEach(el => { const bb = new Board(el, { static: true }); bb.setFlip(el.dataset.flip === '1'); bb.set(el.dataset.ffen, { animate: false }); });
+  $('#ftOp')?.addEventListener('click', () => showLesson(nextOp.id));
+  $('#ftPz')?.addEventListener('click', () => { const a = PUZZLES.find(x => x[0] === dl.id); if (a) solvePuzzle(pzObj(a), true); });
+  $('#ftEg')?.addEventListener('click', () => showEndgame(nextEg.id));
+  $('#ftTip')?.addEventListener('click', () => showSituation(SITUATIONS[0].id));
+  $('#toPuz')?.addEventListener('click', showPuzzles);
+  $('#toRev')?.addEventListener('click', () => srsDue().length ? runReview() : toast(srsInfo() ? 'All caught up. Come back when something is due.' : 'Learn an opening with Quiz me, or try some puzzles. They show up here to review.'));
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
-  $('#toOpen').onclick = showOpenings;
-  $('#toWords').onclick = () => showWords();
-  $("#toAna").onclick = () => showAnalysis(); $("#toCoords").onclick = showCoords;
+  $('#toOpen')?.addEventListener('click', showOpenings);
+  $('#toWords')?.addEventListener('click', () => showWords());
+  $('#toAna')?.addEventListener('click', () => showAnalysis()); $('#toCoords')?.addEventListener('click', showCoords);
   $$('[data-eg]').forEach(b => b.onclick = () => showEndgame(b.dataset.eg));
 }
 
@@ -2687,10 +2729,15 @@ function lessonDone() {
 }
 
 // ---------- Theme ----------
-function showTheme(tab = S.ttab || 'board') {
+function showTheme(tab = S.ttab || 'look') {
   S.ttab = tab;
-  const tabs = [['board', 'Board'], ['pieces', 'Pieces'], ['bg', 'Background'], ['sounds', 'Sounds'], ['more', 'More']];
+  const tabs = [['look', 'Look'], ['board', 'Board'], ['pieces', 'Pieces'], ['bg', 'Background'], ['sounds', 'Sounds'], ['more', 'More']];
   let body = '';
+  // Look: the whole app's style. Minimal = quiet, flat and monochrome. Colorful = bright accents, chunky buttons, livelier motion.
+  if (tab === 'look') body = `<div class="looks">${[['colorful', 'Colorful', 'Bright colors, bouncy buttons and smooth motion. More personality.'], ['minimal', 'Minimal', 'Quiet and flat. Black, white and grey, so nothing distracts you.']].map(([k, n, d]) => `<button class="lookc" data-look="${k}" aria-pressed="${(S.look === 'minimal' ? 'minimal' : 'colorful') === k}">
+      <span class="lk lk-${k}"><i></i><i></i><i></i><i></i><b></b></span><span class="grow"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
+    <div class="accwrap"><div class="h">Main color</div><div class="accents">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button class="acc" data-acc="${k}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${(ACCENTS[S.accent] ? S.accent : 'blue') === k}"></button>`).join('')}</div>
+    <p class="sub">Used for buttons, the menu and highlights.</p></div>`;
   if (tab === 'board') body = `<div class="swgrid">${Object.entries(BOARDS).map(([k, [n, a, b]]) => `<button class="swb" data-t="${k}" aria-pressed="${S.theme === k}"><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'pieces') body = `<div class="swgrid">${Object.entries(PIECE_SETS).map(([k, n]) => `<button class="swp" data-p="${k}" aria-pressed="${S.set === k}"><span class="pp">${pieceSvg('n', 'w', '', k)}${pieceSvg('q', 'b', '', k)}</span><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'bg') body = `<div class="swgrid">${Object.entries(BGS).map(([k, [n, c]]) => `<button class="swb" data-bg="${k}" aria-pressed="${S.bg === k}"><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`;
@@ -2713,6 +2760,8 @@ function showTheme(tab = S.ttab || 'board') {
   board.set('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3', { animate: false, last: { from: 'f1', to: 'c4' } });
   $$('[data-tab]').forEach(b => b.onclick = () => showTheme(b.dataset.tab));
   const upd = (k, v) => { S[k] = v; save(); apply(); };
+  $$('.acc').forEach(b => b.onclick = () => { upd('accent', b.dataset.acc); $$('.acc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
+  $$('.lookc').forEach(b => b.onclick = () => { upd('look', b.dataset.look); $$('.lookc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.swb[data-t]').forEach(b => b.onclick = () => { upd('theme', b.dataset.t); $$('.swb[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.swp[data-p]').forEach(b => b.onclick = () => { upd('set', b.dataset.p); $$('.swp[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.deal(); sound.play('pop'); });
   $$('.swb[data-bg]').forEach(b => b.onclick = () => { upd('bg', b.dataset.bg); $$('.swb[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
