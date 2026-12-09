@@ -1,13 +1,14 @@
 // Kairos chess board: smooth piece moves with landing/capture/check animations, drag or tap to move,
 // right-click arrows and circles, swappable piece sets.
-import { SYM as BADGE } from './coach.js?v=44';   // same move-label icons as the game review
+import { SYM as BADGE } from './coach.js?v=45';   // same move-label icons as the game review
 const FILES = 'abcdefgh';
 export const PIECE_SETS = {
   mpchess: 'Bold', kiwen: 'Kiwen', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
-  fantasy: 'Fantasy', celtic: 'Celtic', rhosgfx: 'Toy', shapes: 'Shapes',
+  fantasy: 'Fantasy', celtic: 'Celtic', rhosgfx: 'Toy', shapes: 'Shapes', invisible: 'Invisible',
 };
 export const PREFS = { set: 'cburnett', coords: true, dots: true, last: true, autoQueen: false, ms: 220 };
-export const pieceSvg = (t, c, cls = 'pc', set = PREFS.set) => `<img class="${cls} ${c}" src="pieces/${set}/${c}${t.toUpperCase()}.svg" alt="" draggable="false">`;
+// "Invisible" (blindfold): the pieces are still there to move, you just can't see them on the board.
+export const pieceSvg = (t, c, cls = 'pc', set = PREFS.set) => `<img class="${cls} ${c}${set === 'invisible' ? ' inv' : ''}" src="pieces/${set === 'invisible' ? 'cburnett' : set}/${c}${t.toUpperCase()}.svg" alt="" draggable="false">`;
 const COLORS = {
   mark: 'rgba(255,170,0,.82)', green: 'rgba(110,200,110,.85)', red: 'rgba(235,90,80,.85)', blue: 'rgba(80,170,230,.85)',
   best: 'rgba(120,210,160,.9)', hint: 'rgba(239,199,94,.95)', bad: 'rgba(240,120,110,.85)',
@@ -86,6 +87,8 @@ export class Board {
   deal() { let i = 0; this.pieces.forEach(el => { el.style.animationDelay = (i++ * 14) + 'ms'; this.fx(el, 'deal', 900); }); }
   set(fen, { last = null, check = null, animate = true } = {}) {
     // Your drawn arrows and circles stay when the position changes (e.g. the bot replies); a left click on the board clears them.
+    // A piece you're holding (dragging or picked up) stays in your hand when the other side moves, so you can still play it.
+    const held = this.sel, heldEl = held && this.pieces.get(held);
     if (fen !== this.fen) { this.sel = null; this.dests = []; }
     const oldCheck = this.check;
     this.fen = fen; this.last = last; this.check = check;
@@ -101,7 +104,10 @@ export class Board {
       next.set(sq, el);
     }
     for (const [, el] of free) if (el) { if (animate) { el.classList.add('cap'); setTimeout(() => el.remove(), 380); } else el.remove(); }
-    this.pieces = next; this.paint();
+    this.pieces = next;
+    if (held && !this.sel && this.pieces.get(held) === heldEl && this.canPick(heldEl.dataset.p)) this.select(held);
+    else if (this.drag && this.pieces.get(this.drag.sq) !== this.drag.el) this.drag = null;   // your held piece was taken
+    this.paint();
     if (animate && PREFS.ms) {
       moved.forEach(el => { el.classList.add('moving'); setTimeout(() => { el.classList.remove('moving'); this.fx(el, 'land', 300); }, PREFS.ms); });
       if (check && check !== oldCheck) setTimeout(() => { const k = this.pieces.get(check); if (k) this.fx(k, 'shake', 520); }, PREFS.ms);

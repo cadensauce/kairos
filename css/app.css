@@ -926,3 +926,30 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
 .gi .mi { width: 13px; height: 13px; vertical-align: 0; }
 .gi { letter-spacing: -.04em; }
 .bd .mi { width: 64%; height: 64%; vertical-align: 0; }
+/* Board resize handle (computer screens only) */
+.bsz { display: none; }
+@media (min-width: 1000px) and (hover: hover) {
+  .bsz { display: block; position: absolute; right: -14px; bottom: -14px; width: 22px; height: 22px; cursor: nwse-resize; z-index: 6; opacity: .45; transition: opacity var(--t-fast);
+    background: linear-gradient(135deg, transparent 0 46%, var(--muted) 46% 54%, transparent 54% 64%, var(--muted) 64% 72%, transparent 72%); }
+  .boardbox:hover .bsz, body.resizing .bsz { opacity: 1; }
+  body.resizing, body.resizing * { cursor: nwse-resize !important; user-select: none; }
+}
+/* Short laptop screens (Chromebooks): slimmer name bars so the board can be bigger */
+@media (min-width: 1000px) and (max-height: 820px) {
+  .pstrip { min-height: 40px; padding: 2px 0; }
+  :root { --bw: min(calc((100dvh - 168px) * var(--bscale)), calc(100vw - var(--side) - 480px)); }
+  .play.rvw { --bw: min(calc((100dvh - 218px) * var(--bscale)), calc(100vw - var(--side) - 500px)); }
+}
+/* Invisible piece set: pieces can still be moved, they just aren't shown (swatch shows a faint preview) */
+.cb img.inv { opacity: 0; }
+.swp img.inv { opacity: .25; }
+/* Anti-cheat: pieces hidden while Kairos isn't in front during a game */
+body.nopcs .cb .pw { visibility: hidden; }
+body.nopcs .boardbox::after { content: "Pieces hidden while Kairos isn't in front. Click to continue."; position: absolute; inset: 0; display: grid; place-items: center; padding: 20%; text-align: center; color: var(--text); font-weight: 700; font-size: var(--fs-sm); background: color-mix(in srgb, var(--bg) 55%, transparent); z-index: 7; pointer-events: none; }
+/* Computer screens: board sized by fitBoard() (main.js) so everything fits without scrolling */
+@media (min-width: 1000px) {
+  :root { --bw: min(calc(var(--fitH, calc(100dvh - 200px)) * var(--bscale)), calc(100vw - var(--side) - 480px)); --lw: min(calc(var(--fitH, calc(100dvh - 120px)) * var(--bscale)), calc(100vw - var(--side) - 520px)); }
+  .play.rvw { --bw: min(calc(var(--fitH, calc(100dvh - 250px)) * var(--bscale)), calc(100vw - var(--side) - 500px)); }
+  :fullscreen body.focus { --bw: min(calc(var(--fitH, calc(100dvh - 170px)) * var(--bscale)), calc(100vw - 500px)); --lw: min(calc(var(--fitH, calc(100dvh - 100px)) * var(--bscale)), calc(100vw - 540px)); }
+  :fullscreen body.focus .play.rvw { --bw: min(calc(var(--fitH, calc(100dvh - 220px)) * var(--bscale)), calc(100vw - 520px)); }
+}

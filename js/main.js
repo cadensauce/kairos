@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=44';
-import { engine, evaluate } from './engine.js?v=44';
-import { sound, SOUND_THEMES } from './sound.js?v=44';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=44';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=44';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=44';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=45';
+import { engine, evaluate } from './engine.js?v=45';
+import { sound, SOUND_THEMES } from './sound.js?v=45';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=45';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=45';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=45';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=44';
-import { WORDS, WORD_GROUPS } from './words.js?v=44';
-import { PUZZLES } from './puzzles.js?v=44';
-import { ENDGAMES } from './endgames.js?v=44';
-import { sendFeedback, device } from './feedback.js?v=44';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=44';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=45';
+import { WORDS, WORD_GROUPS } from './words.js?v=45';
+import { PUZZLES } from './puzzles.js?v=45';
+import { ENDGAMES } from './endgames.js?v=45';
+import { sendFeedback, device } from './feedback.js?v=45';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=45';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -111,6 +111,29 @@ if (!store.get('setMig', 0)) { const p = store.get('prefs', {}); if (S.set === '
 if (!(S.bot >= 0 && S.bot < BOTS.length)) S.bot = DEF.bot;
 if (!BOARDS[S.theme]) S.theme = DEF.theme;
 if (!PIECE_SETS[S.set]) S.set = DEF.set;
+// Anti-cheat: during a game, hide the pieces whenever Kairos isn't in front (a snipping tool, another app or tab)
+// and the moment a screenshot key starts: Windows key (Win+Shift+S), Ctrl (every Chromebook screenshot shortcut
+// starts with Ctrl + Show windows), Print Screen. Chromebook screen capture also takes focus away. Browsers can't see phone
+// screenshots or the Print Screen key before the picture is taken, so this is a deterrent, not a lock.
+const guarded = () => view === 'game' && G && !G.result && G.mode !== 'local' && G.viewPly == null;
+let unhideT = null;
+const hidePcs = on => { clearTimeout(unhideT); document.body.classList.toggle('nopcs', !!on && guarded()); };
+addEventListener('blur', () => hidePcs(true));
+addEventListener('focus', () => { unhideT = setTimeout(() => hidePcs(false), 150); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidePcs(true); });
+addEventListener('keydown', e => { if (['Meta', 'OS', 'PrintScreen', 'Control', 'F5', 'LaunchApplication1'].includes(e.key)) hidePcs(true); }, true);
+addEventListener('keyup', e => { if (['Meta', 'OS', 'PrintScreen', 'Control', 'F5', 'LaunchApplication1'].includes(e.key)) unhideT = setTimeout(() => { if (document.hasFocus()) hidePcs(false); }, 1200); }, true);
+document.addEventListener('pointerdown', () => { if (document.body.classList.contains('nopcs') && document.hasFocus()) hidePcs(false); }, true);
+// Board resize handle (computer screens): drag the board's bottom-right corner. Same setting as Board size in Settings.
+document.addEventListener('pointerdown', e => {
+  const hd = e.target.closest?.('.bsz'); if (!hd || e.button !== 0) return;
+  e.preventDefault(); const b = document.querySelector('#board'), w0 = b.getBoundingClientRect().width, s0 = S.size, x0 = e.clientX, y0 = e.clientY;
+  const max = 170; document.body.classList.add('resizing');
+  const mv = ev => { const d = Math.max(ev.clientX - x0, ev.clientY - y0); S.size = clamp(Math.round(s0 * (w0 + d) / w0), 70, max); document.documentElement.style.setProperty('--bscale', S.size / 100); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('resizing'); save(); board?.refresh?.(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+document.addEventListener('dblclick', e => { if (!e.target.closest?.('.bsz')) return; S.size = 100; document.documentElement.style.setProperty('--bscale', 1); save(); });
 function save() { const o = {}; for (const k of Object.keys(DEF)) o[k] = S[k]; store.set('prefs', o); }
 function apply() {
   const h = document.documentElement;
@@ -186,7 +209,30 @@ function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   $$('.nv[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === nav));
   $$('#app [data-home]').forEach(b => b.onclick = () => (navStack.length && !(view === 'game' && G?.mode === 'online' && !G.result) ? history.back() : goBack()));
   chrome();
+  requestAnimationFrame(fitBoard); fitObs();
 }
+// Computer screens: size the board so the board, name bars and buttons fit on one screen without scrolling. It measures
+// what's really above and below the board on each screen (game, review, replay, lessons). Board size above 100% in
+// Settings (or the corner handle) can still make it bigger than the screen on purpose.
+function fitBoard() {
+  const root = document.documentElement;
+  if (innerWidth < 1000) { root.style.setProperty('--fitH', 'initial'); return; }
+  const st = document.querySelector('#app .stage') || document.querySelector('#app .lboard'), bd = st && st.querySelector('#board');
+  if (!st || !bd) return;
+  const r = st.getBoundingClientRect(), b = bd.getBoundingClientRect(); if (!b.height) return;
+  const extra = r.height - b.height, top = r.top + scrollY, pad = (parseFloat(getComputedStyle(app).paddingBottom) || 0) + 8;
+  const fit = Math.max(300, Math.floor(innerHeight - top - extra - pad));
+  if (Math.abs((parseFloat(root.style.getPropertyValue('--fitH')) || 0) - fit) > 1) root.style.setProperty('--fitH', fit + 'px');
+  for (const sd of document.querySelectorAll('#app .side, #app .lside')) { const t = sd.getBoundingClientRect().top + scrollY; sd.style.maxHeight = Math.max(300, innerHeight - t - pad) + 'px'; }
+}
+let fitRO = null;
+function fitObs() {
+  if (fitRO) fitRO.disconnect();
+  if (typeof ResizeObserver !== 'function') return;
+  const st = document.querySelector('#app .stage') || document.querySelector('#app .lboard'); if (!st) return;
+  fitRO = new ResizeObserver(() => requestAnimationFrame(fitBoard)); fitRO.observe(st); for (const s of st.children) if (s.id !== 'board') fitRO.observe(s);
+}
+addEventListener('resize', () => requestAnimationFrame(fitBoard));
 function chrome() {
   $$('[data-sound]').forEach(b => { const s = b.querySelector('span'); b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', I(sound.on ? 'sound' : 'mute')); if (s) s.textContent = sound.on ? 'Sound' : 'Muted'; b.setAttribute('aria-label', sound.on ? 'Mute sounds' : 'Turn sounds on'); b.onclick = () => { S.soundOn = !S.soundOn; save(); apply(); }; });
   $$('[data-fs]').forEach(b => { const s = b.querySelector('span'); b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', I(document.fullscreenElement ? 'shrink' : 'expand')); if (s) s.textContent = document.fullscreenElement ? 'Exit full' : 'Full screen'; b.setAttribute('aria-label', 'Full screen'); b.onclick = toggleFS; });
@@ -600,9 +646,9 @@ function showReplay(id, watched = false, given = null) {
   const names = gameNames(g, watched);
   RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length, badges: {} };
   RP.clocked = RP.timed && !!g.tc?.base;
-  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpRev" aria-label="Review this game">${I('chart')}<span class="bl"> Review</span></button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
-      <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div>
+      <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div>
         <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
       </div>
       <aside class="side">
@@ -625,6 +671,8 @@ function showReplay(id, watched = false, given = null) {
   });
   board.setFlip(!watched && g.mode !== 'local' && g.user === 'b');
   $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
+  // Review any watched game like your own: accuracy, good and bad moves for both players, labels, game ratings.
+  $("#rpRev").onclick = () => { rpPause(); openReview(null, { id: 'watch:' + (g.id || g.date), wid: watched ? g.id : null, watch: true, mode: 'local', user: 'w', wn: names.w, bn: names.b, sans: g.sans, start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], review: g.review }); };
   $("#rpShare").onclick = () => shareSheet(g, watched); $("#rpAna").onclick = () => { rpPause(); RP.ex ? showAnalysis(RP.ex.c.fen(), [], 0, board.flip) : showAnalysis(g.start, g.sans, RP.ply, board.flip); };
   $("#rpSave")?.addEventListener("click", () => saveShared(g));
   $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
@@ -726,7 +774,7 @@ function showWatch(m) {
   if (first) {
     history.replaceState(null, '', location.pathname);
     screen('watch', `${topbar('Watching live')}
-      <div class="play"><div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
+      <div class="play"><div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side"><div class="sidehead"><b id="wt"></b><span class="sub">Live game. Only the players can change it.</span></div><div id="wbar"></div><div id="wres"></div><div class="movelist" id="moves"></div>
       <p class="tiny pc-only">Right-click and drag to draw arrows.</p></aside></div>`, { wide: true, focus: true, nav: 'bots' });
     const cur = () => W.ex ? W.ex.c : liveChess(W.m);
@@ -838,11 +886,11 @@ function showGame() {
   const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
   screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
-      <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div></div><div class="pstrip" id="sBot"></div></div>
+      <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
         ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
-        <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, up to three moves ahead (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
+        <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, as many moves ahead as you like (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
   G.premoves = [];
@@ -968,7 +1016,7 @@ function confirmSheet(title, text, yes, fn) {
 // Premoves: every square your piece could reach by how it moves, like on big chess sites. The other side's
 // move can still open or close lines, so blockers are ignored; it's checked for real when it's your turn.
 // Several premoves: the queue plays one move per turn. The board shows them already made so you can plan the next.
-const PRE_MAX = 3;
+const PRE_MAX = Infinity;   // as many premoves in a row as you like
 function prePlace() {
   const m = {}, F = 'abcdefgh';
   C.fen().split(' ')[0].split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { m[F[f] + (8 - r)] = { type: ch.toLowerCase(), color: ch === ch.toLowerCase() ? 'b' : 'w' }; f++; } } });
@@ -1318,10 +1366,10 @@ async function showOpening() {
 }
 // ---------- Review ----------
 const mine = g => g.mode === 'local' ? new Set(['w', 'b']) : new Set([g.user]);
-const nameOf = (g, color) => g.mode === 'local' ? (color === 'w' ? 'White' : 'Black') : color === g.user ? (g.mode === "import" ? g.myName : S.name || "You") : oppNameOf(g);
+const nameOf = (g, color) => g.watch ? (color === 'w' ? g.wn : g.bn) : g.mode === 'local' ? (color === 'w' ? 'White' : 'Black') : color === g.user ? (g.mode === "import" ? g.myName : S.name || "You") : oppNameOf(g);
 const plyNo = (fen0, i) => { const [, side, , , , n] = (fen0 || 'x w - - 0 1').split(' '); const k = i + (side === 'b' ? 1 : 0); return `${(+n || 1) + Math.floor(k / 2)}${k % 2 ? '…' : '.'}`; };
-function openReview(id) {
-  const g = store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
+function openReview(id, given = null) {
+  const g = given || store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
   R = { g, ...replay(g.sans, g.start), ply: 0, det: null, explore: null, retry: null, tok: 0, evc: {} };
   R.first = g.start ? ((+g.start.split(' ')[5] || 1) - 1) * 2 + (g.start.split(' ')[1] === 'b' ? 1 : 0) : 0;
   if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g));
@@ -1371,6 +1419,8 @@ async function runAnalysis(r) {
   r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
+  // A watched game keeps its review with it, so opening it again is instant.
+  if (r.g.watch && r.g.wid) { const wl = store.get('watched', []), j = wl.findIndex(x => x.id === r.g.wid); if (j >= 0) { wl[j].review = r.g.review; store.set('watched', wl); } }
   if (R === r) { sound.play('good'); drawSummary(); drawPly(false); }
 }
 function ring(v, cls = '') { return `<div class="ring ${cls}"><svg viewBox="0 0 44 44"><circle class="rt" cx="22" cy="22" r="19" pathLength="100"/><circle class="rv" cx="22" cy="22" r="19" pathLength="100" style="--v:${v == null ? 0 : v.toFixed(1)}"/></svg><b>${v == null ? '–' : Math.round(v)}</b></div>`; }
@@ -1399,7 +1449,7 @@ function drawSummary() {
       <p class="rp-help">Accuracy is how close the moves were to the best ones. 100 is perfect.</p>
       ${KINDS.map(k => `<div class="rp-row t-${k}${cnt(a, k) + cnt(b, k) ? '' : ' zero'}"><span class="rp-l"><i class="gi">${SYM[k]}</i>${LABEL[k]}</span><span class="n">${cnt(a, k)}</span><span class="n">${cnt(b, k)}</span></div>`).join('')}
       <details class="rp-key"><summary>What do these mean?</summary>${KINDS.map(k => `<p><b class="t-${k}">${LABEL[k]}:</b> ${GRADE_HELP[k]}</p>`).join('')}</details>
-      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? accRating(acc[a]) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? accRating(acc[b]) ?? '–' : '–'}</span></div>
+      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? gameRating(R.g, a, acc[a], R.det.filter(d => d?.mover === a).length) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? gameRating(R.g, b, acc[b], R.det.filter(d => d?.mover === b).length) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
     <div id="graph"></div>
@@ -1529,7 +1579,7 @@ function drawCline() {
   if (!d) { el.innerHTML = `<div class="mcard"><p><b>${no}</b></p></div>`; return; }
   const my = mine(g).has(d.mover), ev0 = g.review.ev[i], ev1 = g.review.ev[i + 1];
   const weak = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'].includes(d.cls);
-  const who = my ? (g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
+  const who = my ? (g.watch ? esc(nameOf(g, d.mover)) : g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
   const list = a => `<ul>${(a || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const idea = (d.idea || d.goodWhy || []).slice(0, 2);
   // Written for beginners: plain headings, the score in words, one idea per line.
@@ -1643,7 +1693,7 @@ function summarize(g, det) {
   const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
   const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
   const acc = avg(mv);
-  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? accRating(acc) : null };
+  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
 }
 function ensureSummaries(games) {
   let changed = false;
@@ -1661,6 +1711,22 @@ const ownGames = gs => gs.filter(g => g.mode !== 'import');
 const ELO_START = 800, ELO_STEADY = 5, RD_NEW = 350, RD_DAY = 14, BOT_RD = 60;
 const GQ = Math.log(10) / 400, gOf = rd => 1 / Math.sqrt(1 + 3 * GQ * GQ * rd * rd / Math.PI ** 2);
 const botRating = b => b.elo || parseInt(b.tag) || 3500;
+// One game's rating (shown as a rough estimate). Accuracy alone swings wildly in a single game (a short, easy win can
+// hit 97%), so it's mixed with who you played and the result, the way a performance rating works. Longer games let
+// accuracy count for more. Numbers from the rating study (tools/elo-study.html).
+function gameRating(g, color, acc, n) {
+  const fromAcc = accRating(acc); if (fromAcc == null) return null;
+  // A bot's own game rating stays close to its known strength.
+  if (g.mode === 'bot' && BOTS[g.bot] && color !== g.user) { const br = botRating(BOTS[g.bot]), wa = .1; return Math.round(clamp(br * (1 - wa) + fromAcc * wa, 100, 3000) / 50) * 50; }
+  let opp = null;
+  if (g.mode === 'bot' && BOTS[g.bot]) opp = botRating(BOTS[g.bot]);
+  else if (g.mode === 'import') opp = color === g.user ? g.oppRating : g.myRating;
+  const s = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
+  const prior = opp ? opp + (s == null ? 0 : 150 * (2 * s - 1)) : 1200, sdP = opp ? 250 : 600;
+  const sdA = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10));
+  const w = 1 / (sdA * sdA), wp = 1 / (sdP * sdP);
+  return Math.round(clamp((fromAcc * w + prior * wp) / (w + wp), 100, 3000) / 50) * 50;
+}
 function glicko(r, rd, oR, oRD, s, w = 1) {
   const g = gOf(oRD), E = 1 / (1 + 10 ** (-g * (r - oR) / 400)), inv = w * GQ * GQ * g * g * E * (1 - E), den = 1 / (rd * rd) + inv;
   return [r + (GQ / den) * g * (s - E) * w, Math.max(Math.sqrt(1 / den), 45)];
@@ -2601,7 +2667,7 @@ function showTheme(tab = S.ttab || 'board') {
     <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
     ${sw('hc', 'High contrast', 'Brighter text, clearer lines and bolder pieces', S.hc)}
     <div class="h">Highlight colour</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
-    <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="100" value="${S.size}">
+    <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="170" value="${S.size}">
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
