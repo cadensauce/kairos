@@ -1,7 +1,7 @@
 // Bug reports and ideas: saved to a write-only list in Kairos's Firebase project (nobody can read it from the app).
 // Every hour a GitHub job turns new ones into checklist items (GitHub Issues), merging duplicates.
 // Only what the player types, the error text, the Kairos version and the device type are sent. No names, no accounts.
-import { fire } from './net.js?v=56';
+import { fire } from './net.js?v=57';
 export function device() {
   const u = navigator.userAgent;
   const os = /Android/.test(u) ? 'Android' : /iPhone|iPad|iPod/.test(u) ? 'iPhone/iPad' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'Chromebook' : /Linux/.test(u) ? 'Linux' : 'Other';

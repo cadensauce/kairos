@@ -1226,3 +1226,5 @@ html.lookfx body { transition: background-color .45s ease !important; }
 .onbacc.off { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 .onbacc .accents { padding: 4px 2px 6px; }
 .lookc { transition: border-color .3s, background-color .3s, transform .18s; }
+.vertap { margin-top: var(--s5); text-align: center; color: var(--muted); font-size: var(--fs-xs); user-select: none; cursor: default; }
+.admbox { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px dashed var(--line-hi, var(--line)); border-radius: var(--r-in); }
