@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=45';
-import { engine, evaluate } from './engine.js?v=45';
-import { sound, SOUND_THEMES } from './sound.js?v=45';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=45';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=45';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=45';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=46';
+import { engine, evaluate } from './engine.js?v=46';
+import { sound, SOUND_THEMES } from './sound.js?v=46';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=46';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=46';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=46';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=45';
-import { WORDS, WORD_GROUPS } from './words.js?v=45';
-import { PUZZLES } from './puzzles.js?v=45';
-import { ENDGAMES } from './endgames.js?v=45';
-import { sendFeedback, device } from './feedback.js?v=45';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=45';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=46';
+import { WORDS, WORD_GROUPS } from './words.js?v=46';
+import { PUZZLES } from './puzzles.js?v=46';
+import { ENDGAMES } from './endgames.js?v=46';
+import { sendFeedback, device } from './feedback.js?v=46';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=46';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -112,8 +112,8 @@ if (!(S.bot >= 0 && S.bot < BOTS.length)) S.bot = DEF.bot;
 if (!BOARDS[S.theme]) S.theme = DEF.theme;
 if (!PIECE_SETS[S.set]) S.set = DEF.set;
 // Anti-cheat: during a game, hide the pieces whenever Kairos isn't in front (a snipping tool, another app or tab)
-// and the moment a screenshot key starts: Windows key (Win+Shift+S), Ctrl (every Chromebook screenshot shortcut
-// starts with Ctrl + Show windows), Print Screen. Chromebook screen capture also takes focus away. Browsers can't see phone
+// and when a screenshot shortcut starts: Windows key (Win+Shift+S), Ctrl+Shift together (Chromebook partial
+// screenshot), Print Screen / Show windows if the system passes them on. Chromebook screen capture also takes focus. Browsers can't see phone
 // screenshots or the Print Screen key before the picture is taken, so this is a deterrent, not a lock.
 const guarded = () => view === 'game' && G && !G.result && G.mode !== 'local' && G.viewPly == null;
 let unhideT = null;
@@ -121,8 +121,10 @@ const hidePcs = on => { clearTimeout(unhideT); document.body.classList.toggle('n
 addEventListener('blur', () => hidePcs(true));
 addEventListener('focus', () => { unhideT = setTimeout(() => hidePcs(false), 150); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) hidePcs(true); });
-addEventListener('keydown', e => { if (['Meta', 'OS', 'PrintScreen', 'Control', 'F5', 'LaunchApplication1'].includes(e.key)) hidePcs(true); }, true);
-addEventListener('keyup', e => { if (['Meta', 'OS', 'PrintScreen', 'Control', 'F5', 'LaunchApplication1'].includes(e.key)) unhideT = setTimeout(() => { if (document.hasFocus()) hidePcs(false); }, 1200); }, true);
+const SHOT_KEYS = ['Meta', 'OS', 'PrintScreen', 'LaunchApplication1'];
+const shotKey = e => SHOT_KEYS.includes(e.key) || (e.ctrlKey && e.shiftKey) || (e.ctrlKey && e.key === 'F5');
+addEventListener('keydown', e => { if (shotKey(e)) hidePcs(true); }, true);
+addEventListener('keyup', e => { if (SHOT_KEYS.includes(e.key) || e.key === 'Control' || e.key === 'Shift') unhideT = setTimeout(() => { if (document.hasFocus()) hidePcs(false); }, 1200); }, true);
 document.addEventListener('pointerdown', () => { if (document.body.classList.contains('nopcs') && document.hasFocus()) hidePcs(false); }, true);
 // Board resize handle (computer screens): drag the board's bottom-right corner. Same setting as Board size in Settings.
 document.addEventListener('pointerdown', e => {
