@@ -1228,3 +1228,26 @@ html.lookfx body { transition: background-color .45s ease !important; }
 .lookc { transition: border-color .3s, background-color .3s, transform .18s; }
 .vertap { margin-top: var(--s5); text-align: center; color: var(--muted); font-size: var(--fs-xs); user-select: none; cursor: default; }
 .admbox { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px dashed var(--line-hi, var(--line)); border-radius: var(--r-in); }
+
+/* Bot pictures: flat colour with a line drawing */
+.av.bi { background: hsl(var(--h) 52% 44%); box-shadow: none; text-shadow: none; }
+.av.bi svg { width: 58%; height: 58%; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Daily streak and badges */
+.fl { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--card2, rgba(127,127,127,.12)); color: var(--muted); }
+.fl.on { color: #f08a24; }
+.fl svg.i { width: 22px; height: 22px; }
+.strk { display: flex; align-items: center; gap: var(--s3); }
+.strk small { display: block; color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
+.sbest { text-align: center; flex: none; }
+.sbest b { display: block; font-size: 1.4em; line-height: 1.1; }
+.sbest small { color: var(--muted); font-size: var(--fs-sm); }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s2); margin-bottom: var(--s4); }
+.bdg { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: var(--s3) var(--s2); border-radius: var(--r, 12px); border: 1px solid var(--line); opacity: .45; }
+.bdg .bm { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
+.bdg b { font-size: var(--fs-sm); }
+.bdg small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.bdg.got { opacity: 1; }
+.bdg.got .bm { color: #d9a72b; border-color: #d9a72b; }
+html[data-look="colorful"] .bdg.got { border-left: 3px solid var(--main); }
+@media (max-width: 380px) { .badges { grid-template-columns: repeat(2, 1fr); } }

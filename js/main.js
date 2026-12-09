@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=60';
-import { engine, evaluate } from './engine.js?v=60';
-import { sound, SOUND_THEMES } from './sound.js?v=60';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=60';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=60';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=60';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=61';
+import { engine, evaluate } from './engine.js?v=61';
+import { sound, SOUND_THEMES } from './sound.js?v=61';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=61';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=61';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=61';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=60';
-import { WORDS, WORD_GROUPS } from './words.js?v=60';
-import { PUZZLES } from './puzzles.js?v=60';
-import { ENDGAMES } from './endgames.js?v=60';
-import { sendFeedback, device } from './feedback.js?v=60';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=60';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=61';
+import { WORDS, WORD_GROUPS } from './words.js?v=61';
+import { PUZZLES } from './puzzles.js?v=61';
+import { ENDGAMES } from './endgames.js?v=61';
+import { sendFeedback, device } from './feedback.js?v=61';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=61';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,6 +24,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kairos:' + k, JSON.stringify(v)); } catch {} touched(k); },   // touched: sync to the account, if signed in
 };
 const P = {
+  flame: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.6 1 2.5 2 3 .5-3-.5-5.5 1-8.5z', medal: 'M8 3l2.5 5M16 3l-2.5 5M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 12.5l1 2 2 .3-1.5 1.4.4 2L12 17.2l-1.9 1 .4-2L9 14.8l2-.3z',
   back: 'M15 18l-6-6 6-6', save: 'M6 3h12v18l-6-4-6 4V3z', next: 'M9 18l6-6-6-6', first: 'M18 18l-6-6 6-6M6 6v12', last: 'M6 18l6-6-6-6M18 6v12',
   sound: 'M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14', mute: 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
   expand: 'M8 3H3v5M21 8V3h-5M3 16v5h5M16 21h5v-5', shrink: 'M3 8h5V3M16 3v5h5M8 21v-5H3M21 16h-5v5',
@@ -40,7 +41,9 @@ const P = {
 };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const KN = () => pieceSvg('n', 'w', 'kn');
-const avatar = (b, cls = '') => `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
+const avatar = (b, cls = '') => BOT_ICON[b.name] ? `<span class="av bi ${cls}" style="--h:${b.hue}"><svg viewBox="0 0 24 24" aria-hidden="true">${BOT_ICON[b.name]}</svg></span>` : `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
+// What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
+const botLine = (kind, shared = []) => { const v = VOICE[BOTS[G?.bot]?.name]?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
 // Things that need internet say so right away when offline, instead of spinning.
 const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
@@ -311,6 +314,7 @@ function gameRow(g) {
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
+  checkBadges();
   const games = store.get('games', []), cur = store.get('current', null);
   ensureSummaries(games);
   const wins = games.filter(g => outcome(g) === 'win').length;
@@ -333,6 +337,7 @@ function showHome() {
         <div class="hb"><div id="hb"></div></div>
       </section>
       <div class="hlinks">
+        ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="fl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
@@ -361,6 +366,7 @@ function showHome() {
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
   $('#toProg')?.addEventListener('click', showProgress);
+  $('#toStreak')?.addEventListener('click', () => { showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
   $('#noWin')?.addEventListener('click', () => { store.set('winDismissed', 1); $('.winapp')?.remove(); toast('Hidden. You can still get it in Theme > More.'); });
@@ -1198,11 +1204,11 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board && G && !G.result) { board.setFlip(orient()); drawStrips(); } }, 450);
   if (G.mode === 'bot') {
     if (byUser) {
-      if (mv.captured && VAL[mv.captured] >= 5) say(pick(LINES.loseBig).replace('{p}', NAME[mv.captured]));
+      if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
       G.coach ? coachCheck(mv, fenBefore) : maybeBot();
     } else {
-      if (mv.captured && VAL[mv.captured] >= 5) say(pick(LINES.takeBig).replace('{p}', NAME[mv.captured]));
-      else if (C.inCheck() && Math.random() < .5) say(pick(LINES.check));
+      if (mv.captured && VAL[mv.captured] >= 5) say(botLine('take', LINES.takeBig).replace('{p}', NAME[mv.captured]));
+      else if (C.inCheck() && Math.random() < .5) say(botLine('check', LINES.check));
       prepCoach(); explainBot(mv); situationTip();
     }
   }
@@ -1221,7 +1227,8 @@ function finish(result, reason, quiet) {
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
   sound.play('end'); hideCoach();
-  if (G.mode === 'bot') { const o = outcome(G); say(pick(o === 'win' ? LINES.botLoses : o === 'loss' ? LINES.botWins : LINES.draw)); }
+  if (G.mode === 'bot') { const o = outcome(G); say(o === 'win' ? botLine('lose', LINES.botLoses) : o === 'loss' ? botLine('win', LINES.botWins) : pick(LINES.draw)); }
+  if (G.mode !== 'local') markDay(1500);
   if (view === 'game') { drawStrips(); drawControls(); }
   if (outcome(G) === 'win' || (G.mode === 'local' && result !== '1/2-1/2')) setTimeout(confetti, 300);
   if (!quiet || view === 'game') setTimeout(resultSheet, 700);
@@ -1398,6 +1405,8 @@ async function coachCheck(mv, fenBefore) {
     const lineP = s => s.length > 1 ? `<p class="line">The idea: ${esc(lineText(fenBefore, s))}</p>` : '';
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
     (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
+    if (cls === 'brilliant') feat('brilliant');
+    if (!stale && G.mode === 'bot' && !G.result) { if (cls === 'brilliant' || cls === 'great') say(botLine('wow')); else if (cls === 'blunder' && Math.random() < .6) say(botLine('oops')); }
     if (stale) { (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; return; }
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
@@ -1530,6 +1539,7 @@ async function runAnalysis(r) {
   }
   if (!ECO_DB && !r.g.start) await loadEco();
   r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
+  if (r.g.mode !== 'import' && r.det.some(d => d?.cls === 'brilliant' && mine(r.g).has(d.mover))) feat('brilliant');
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
   // A watched game keeps its review with it, so opening it again is instant.
@@ -1961,12 +1971,77 @@ function barChart(games) {
   return `<div class="bars">${gs.map(g => `<button class="bar ${outcome(g)}" data-game="${g.id}" title="${Math.round(g.sum.acc)}% accuracy"><i style="height:${Math.max(4, g.sum.acc)}%"></i></button>`).join('')}</div>
     <div class="legend"><span><i class="win"></i>Win</span><span><i class="draw"></i>Draw</span><span><i class="loss"></i>Loss</span><span class="sub">Tap a bar to open that game</span></div>`;
 }
+// ---------- Daily streak and badges ----------
+// A day counts when you finish a game, solve a puzzle, or finish an endgame or opening lesson. Badges are worked out
+// from what's already saved, so older games count too. Stored on this device only.
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function allDays() {
+  let d = store.get('days', null);
+  if (!d) { d = [...new Set(store.get('games', []).filter(g => g.mode !== 'import' && g.date).map(g => dayKey(g.date)))]; store.set('days', d); }
+  return d;
+}
+function streakInfo() {
+  const d = new Set(allDays()), t = new Date(); t.setHours(12, 0, 0, 0);
+  const today = d.has(dayKey(t)); if (!today) t.setDate(t.getDate() - 1);
+  let n = 0; while (d.has(dayKey(t))) { n++; t.setDate(t.getDate() - 1); }
+  const best = Math.max(store.get('bestStreak', 0), n); if (best > store.get('bestStreak', 0)) store.set('bestStreak', best);
+  return { n, today, best };
+}
+function markDay(delay = 0) {
+  const d = allDays(), k = dayKey(), fresh = !d.includes(k);
+  if (fresh) { d.unshift(k); store.set('days', d.slice(0, 500)); }
+  const s = streakInfo();
+  setTimeout(() => { if (fresh && s.n > 1) toast(`${s.n}-day streak. Keep it going!`); checkBadges(fresh && s.n > 1 ? 1800 : 0); }, delay);
+}
+function feat(k) { const f = store.get('feats', {}); if (!f[k]) { f[k] = Date.now(); store.set('feats', f); setTimeout(() => checkBadges(), 1200); } }
+const BADGES = [
+  ['win1', 'First win', 'Beat a bot', c => c.wins.length >= 1],
+  ['mate', 'Checkmate!', 'Win a game by checkmate', c => c.mates >= 1],
+  ['mate10', 'Mate maker', 'Win 10 games by checkmate', c => c.mates >= 10],
+  ['clean', 'No help needed', 'Beat a bot with no hints or take-backs', c => c.wins.some(g => !g.hints && !g.undos)],
+  ['clock', 'Beat the clock', 'Win a game with a clock', c => c.all.some(g => outcome(g) === 'win' && g.tc && g.mode !== 'local')],
+  ['b1200', 'Rising star', 'Beat a bot rated 1200 or more', c => c.wins.some(g => (BOTS[g.bot]?.elo || 0) >= 1200)],
+  ['b2000', 'Giant slayer', 'Beat a bot rated 2000 or more', c => c.wins.some(g => (BOTS[g.bot]?.elo || 0) >= 2000)],
+  ['ball', 'Olympian', 'Beat every bot from Io to Apollo', c => BOTS.every((b, i) => b.lvl >= 4 || c.wins.some(g => g.bot === i))],
+  ['boss', 'Boss slayer', 'Beat one of the boss bots', c => c.wins.some(g => (BOTS[g.bot]?.lvl || 0) >= 5)],
+  ['friend', 'Friendly match', 'Finish a game against a friend', c => c.all.some(g => g.mode === 'online')],
+  ['brill', 'Brilliant!', 'Find a brilliant move', c => !!c.feats.brilliant],
+  ['g10', 'Getting started', 'Play 10 games', c => c.own >= 10],
+  ['g50', 'Regular', 'Play 50 games', c => c.own >= 50],
+  ['g100', 'Centurion', 'Play 100 games', c => c.own >= 100],
+  ['pz10', 'Puzzle solver', 'Solve 10 puzzles', c => c.puz.solved >= 10],
+  ['pz100', 'Puzzle master', 'Solve 100 puzzles', c => c.puz.solved >= 100],
+  ['pzrun', 'On a roll', 'Solve 5 puzzles in a row', c => c.puz.best >= 5],
+  ['eg3', 'Endgame student', 'Finish 3 endgame lessons', c => Object.keys(c.eg).length >= 3],
+  ['op5', 'Opening explorer', 'Learn 5 openings', c => Object.keys(c.op).length >= 5],
+  ['s3', 'Three days', 'Practice 3 days in a row', c => c.best >= 3],
+  ['s7', 'One week', 'Practice 7 days in a row', c => c.best >= 7],
+  ['s30', 'One month', 'Practice 30 days in a row', c => c.best >= 30],
+];
+function badgeCtx() {
+  const all = store.get('games', []), wins = all.filter(g => g.mode === 'bot' && outcome(g) === 'win');
+  return { all, wins, own: all.filter(g => g.mode !== 'import').length, mates: all.filter(g => g.mode !== 'local' && g.mode !== 'import' && outcome(g) === 'win' && g.reason === 'Checkmate').length,
+    puz: store.get('puz', null) || { solved: 0, best: 0 }, eg: store.get('endDone', {}), op: store.get('openingsDone', {}), feats: store.get('feats', {}), best: streakInfo().best };
+}
+function checkBadges(delay = 0) {
+  const c = badgeCtx(), first = store.get('badgesGot', null) == null, got = store.get('badgesGot', null) || {}, now = [];
+  for (const [id, t, , test] of BADGES) { let ok = false; try { ok = test(c); } catch {} if (ok && !got[id]) { got[id] = Date.now(); now.push(t); } }
+  store.set('badgesGot', got);
+  if (!first && now.length) setTimeout(() => toast(now.length > 1 ? `${now.length} new badges! See them in Progress.` : `New badge: ${now[0]}`), delay);
+}
+const badgeHtml = () => {
+  const got = store.get('badgesGot', {}), n = BADGES.filter(b => got[b[0]]).length;
+  return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges">${BADGES.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
+};
+const streakCard = s => `<div class="card strk"><span class="fl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
+const addStreak = () => app.querySelector('.screen')?.insertAdjacentHTML('beforeend', `<div class="h" id="streakH">Streak</div>${streakCard(streakInfo())}${badgeHtml()}`);
 function showProgress() {
+  checkBadges();
   refreshCal();
   const games = store.get('games', []); ensureSummaries(games);
   if (!games.length) {
     screen('progress', `${pageHead('Progress')}<div class="card center narrow"><h2>No games yet</h2><p class="sub">Play a few games and your projected Elo, graphs and what to work on show up here.</p><div style="width:100%;margin-top:12px"><button class="btn primary big" id="pp">${I('play')} Play a bot</button></div></div>`, { wide: true });
-    $('#pp').onclick = showBots; return;
+    $('#pp').onclick = showBots; addStreak(); return;
   }
   const recent = ownGames(games).slice(0, 15), info = projectElo(recent, true), est = info.elo, prov = info.n < ELO_STEADY, trend = eloTrend(ownGames(games).slice(0, 40));
   const prev = trend.length > 5 ? trend[trend.length - 6].v : null, delta = est != null && prev != null ? est - prev : null;
@@ -1990,6 +2065,7 @@ function showProgress() {
     <div class="h">Where you can improve</div>
     ${areas.length ? `<div class="areas">${areas.map(a => { const A = AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
       : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}`, { wide: true });
+  addStreak();
   $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
   $('#eloCC')?.addEventListener('click', importSheet);
@@ -2148,7 +2224,7 @@ function goalEnd(pass, text, result) {
   const e = ENDGAMES.find(x => x.id === G.goal);
   Object.assign(G, { result, reason: pass ? 'Goal reached' : 'Goal missed', date: Date.now() }); thinking = null; G.hold = false; G.premoves = [];
   store.set('current', null);
-  if (pass) { const d = store.get('endDone', {}); d[e.id] = (d[e.id] || 0) + 1; store.set('endDone', d); setTimeout(confetti, 300); }
+  if (pass) { const d = store.get('endDone', {}); d[e.id] = (d[e.id] || 0) + 1; store.set('endDone', d); markDay(1200); setTimeout(confetti, 300); }
   sound.play('end'); hideCoach(); if (view === 'game') { board?.setPremove(null); drawStrips(); drawControls(); }
   setTimeout(() => {
     if (view !== 'game' || G?.goal !== e.id) return;
@@ -2185,7 +2261,6 @@ function pzStats() {
   if (p.r == null) p.r = clamp(projectElo(ownGames(store.get('games', [])).slice(0, 10)) || 800, 400, 2400);
   return p;
 }
-const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function pickPuzzle() {
   const p = pzStats(), f = PZ_THEMES[S.pzt || 'mix']?.[1];
   for (const w of [125, 250, 450, 4000]) { const c = PUZZLES.filter(a => Math.abs(a[3] - p.r) <= w && !p.seen[a[0]] && (!f || f(a[4]))); if (c.length) return pzObj(c[Math.floor(Math.random() * c.length)]); }
@@ -2316,6 +2391,7 @@ function pzDone(clean) {
   const p = pzStats(), old = p.r, exp = 1 / (1 + Math.pow(10, (S0.pz.rating - p.r) / 400)), K = p.n < 20 ? 40 : 20;
   p.r = clamp(Math.round(p.r + K * ((clean ? 1 : 0) - exp)), 100, 3200); p.n++;
   if (clean) { p.solved++; p.streak++; p.best = Math.max(p.best, p.streak); } else p.streak = 0;
+  setTimeout(() => markDay(800));
   p.seen[S0.pz.id] = 1; if (S0.daily && p.daily) { p.daily.done = true; p.daily.ok = clean; }
   if (S0.review || !clean) srsMark('pz:' + S0.pz.id, clean);
   store.set('puz', p);
@@ -2794,7 +2870,7 @@ async function lessonMove(from, to, promotion) {
   lessonDraw(false);
 }
 function lessonDone() {
-  const done = store.get('openingsDone', {}); done[L.o.id] = Date.now(); store.set('openingsDone', done);
+  const done = store.get('openingsDone', {}); done[L.o.id] = Date.now(); store.set('openingsDone', done); markDay(1200);
   srsMark('op:' + L.o.id, !L.wrong);
   sound.play("good"); lessonDraw(false);
 }
@@ -2976,7 +3052,7 @@ function showWelcome(step = 0) {
       <div class="h">Pieces</div><div class="swgrid onbsw">${Object.entries(PIECE_SETS).filter(([v]) => v !== 'invisible').map(([v, n]) => `<button class="swp" data-ov="set" data-v="${v}" ${pressed(S.set, v)}><span class="pp">${pieceSvg('n', 'w', '', v)}${pieceSvg('q', 'b', '', v)}</span><span>${n}</span></button>`).join('')}</div>`,
     bg: `<h2>Background</h2><p class="sub">The color behind everything.</p><div class="swgrid onbsw">${Object.entries(BGS).map(([v, [n, c]]) => `<button class="swb" data-ov="bg" data-v="${v}" ${pressed(S.bg, v)}><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`,
     level: `<h2>How well do you play?</h2><p class="sub">We'll start you against a bot at your level. You can pick any bot later.</p>
-      <div class="looks">${LEVELS_ONB.map(([v, n, d, bot]) => `<button class="lookc onblvl" data-lvl="${bot}" ${pressed(S.bot, bot)}><span class="av" style="--h:${BOTS[bot].hue}">${BOTS[bot].name[0]}</span><span class="grow"><b>${n}</b><small>${d} · first bot: ${BOTS[bot].name} (${eloText(BOTS[bot])})</small></span></button>`).join('')}</div>`,
+      <div class="looks">${LEVELS_ONB.map(([v, n, d, bot]) => `<button class="lookc onblvl" data-lvl="${bot}" ${pressed(S.bot, bot)}>${avatar(BOTS[bot])}<span class="grow"><b>${n}</b><small>${d} · first bot: ${BOTS[bot].name} (${eloText(BOTS[bot])})</small></span></button>`).join('')}</div>`,
     done: `<span class="mark onbmark">${KN()}</span><h2>You're all set</h2><p class="sub">Everything is saved on this device. Change it any time in Theme.</p>`,
   }[k];
   const d = document.createElement('div'); d.id = 'onb'; d.className = 'onb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Welcome setup');
