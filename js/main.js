@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=61';
-import { engine, evaluate } from './engine.js?v=61';
-import { sound, SOUND_THEMES } from './sound.js?v=61';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=61';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=61';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=61';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=62';
+import { engine, evaluate } from './engine.js?v=62';
+import { sound, SOUND_THEMES } from './sound.js?v=62';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=62';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=62';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=62';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=61';
-import { WORDS, WORD_GROUPS } from './words.js?v=61';
-import { PUZZLES } from './puzzles.js?v=61';
-import { ENDGAMES } from './endgames.js?v=61';
-import { sendFeedback, device } from './feedback.js?v=61';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=61';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=62';
+import { WORDS, WORD_GROUPS } from './words.js?v=62';
+import { PUZZLES } from './puzzles.js?v=62';
+import { ENDGAMES } from './endgames.js?v=62';
+import { sendFeedback, device } from './feedback.js?v=62';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=62';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -3250,6 +3250,10 @@ function profileData() {
   for (const g of gs) { const o = outcome(g); if (o in stats) stats[o]++; }
   const e = gs.length ? projectElo(gs.slice(0, 15), true) : null;
   if (e?.elo != null) { stats.elo = e.elo; stats.sure = e.n >= ELO_STEADY; }
+  // Streak (with the day it was last kept, so it shows 0 once it lapses) and earned badges.
+  const s = streakInfo(), got = store.get('badgesGot', {});
+  stats.streak = s.n; stats.sbest = s.best; stats.sday = s.n ? dayKey(s.today ? Date.now() : Date.now() - 864e5) : '';
+  stats.bdg = BADGES.filter(b => got[b[0]]).map(b => b[0]);
   const recent = store.get('profShow', true) ? gs.slice(0, 10).map(g => ({ o: outcome(g), opp: oppNameOf(g).slice(0, 30), m: g.mode, n: Math.ceil(g.sans.length / 2), r: String(g.reason || '').slice(0, 30), d: g.date || 0, l: g.link || null })) : [];
   return { stats, recent };
 }
@@ -3398,6 +3402,8 @@ function reportName(p) {
     catch { sh.querySelector('#rm').textContent = "Couldn't send. Check your connection and try again."; sh.querySelector('#rgo').disabled = false; }
   };
 }
+// A friend's streak counts only if they kept it today or yesterday (their profile saves the day it was last kept).
+const liveStreak = st => st.streak && (st.sday === dayKey() || st.sday === dayKey(Date.now() - 864e5)) ? st.streak : 0;
 async function showProfile(uid) {
   screen('profile', `${topbar('Player')}<div class="narrow" id="pout"><div class="card center"><div class="spinner"></div></div></div>`, { nav: 'games' });
   let p; try { p = await getProfile(uid); } catch {}
@@ -3410,9 +3416,10 @@ async function showProfile(uid) {
     : `<div class="row2">${fs === 'friends' ? `<button class="btn primary" id="pch">${I('play')} Challenge</button><button class="btn" id="prm">Remove friend</button>` : fs === 'sent' ? '<button class="btn" disabled>Friend request sent</button>' : fs === 'received' ? `<button class="btn primary" id="padd">Accept friend request</button>` : `<button class="btn primary" id="padd">${I('users')} Add friend</button>`}</div>`;
   $('#pout').innerHTML = `<div class="card lcard">
       <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)} · joined ${fmtDay(pdate(p.joined))}</small></div></div>
-      <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div></div>
+      <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div><div><span>Streak</span><b>${liveStreak(st)}</b><small>best ${st.sbest || 0} days</small></div></div>
       ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${st.win || 0} won · ${st.draw || 0} drawn · ${st.loss || 0} lost</small></div>` : ''}
       ${act}</div>
+    ${(b => `<div class="h">Badges <span class="sub">${b.length} of ${BADGES.length}</span></div>${b.length ? `<div class="pbdgs">${b.map(([, t, d]) => `<span class="pbdg" title="${esc(d)}">${I('medal')}${esc(t)}</span>`).join('')}</div>` : `<p class="sub">${mine ? 'No badges yet. Win games and solve puzzles to earn them.' : 'No badges yet.'}</p>`}`)(BADGES.filter(x => (Array.isArray(st.bdg) ? st.bdg : []).includes(x[0])))}
     <div class="h">Recent games</div>
     <div class="list">${(p.recent || []).length ? p.recent.map((g, i) => { const w = { win: 'W', loss: 'L', draw: '½' }[g.o] || '·';
       const inner = `<span class="res ${esc(g.o)}">${w}</span><span class="grow"><b>${g.o === 'win' ? 'Won' : g.o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.opp)}</b><small>${g.m === 'bot' ? 'Bot' : 'Online'} · ${esc(g.r)} · ${g.n} moves · ${ago(g.d)}</small></span>`;

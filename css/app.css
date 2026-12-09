@@ -1251,3 +1251,9 @@ html.lookfx body { transition: background-color .45s ease !important; }
 .bdg.got .bm { color: #d9a72b; border-color: #d9a72b; }
 html[data-look="colorful"] .bdg.got { border-left: 3px solid var(--main); }
 @media (max-width: 380px) { .badges { grid-template-columns: repeat(2, 1fr); } }
+/* Badges on a player's profile */
+.pbdgs { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s4); }
+.pbdg { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; }
+.pbdg svg.i { width: 18px; height: 18px; color: #d9a72b; }
+html[data-look="colorful"] .pbdg { border-left: 3px solid var(--main); }
+@media (max-width: 380px) { .lrates:has(> div:nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); } .lrates:has(> div:nth-child(3):last-child) div { padding: var(--s2) 4px; } .lrates:has(> div:nth-child(3):last-child) b { font-size: var(--fs-lg, 1.25rem); } }
