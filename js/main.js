@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=53';
-import { engine, evaluate } from './engine.js?v=53';
-import { sound, SOUND_THEMES } from './sound.js?v=53';
-import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=53';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=53';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=53';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=55';
+import { engine, evaluate } from './engine.js?v=55';
+import { sound, SOUND_THEMES } from './sound.js?v=55';
+import { BOTS, LEVELS, LINES, eloText, pick } from './bots.js?v=55';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=55';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=55';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=53';
-import { WORDS, WORD_GROUPS } from './words.js?v=53';
-import { PUZZLES } from './puzzles.js?v=53';
-import { ENDGAMES } from './endgames.js?v=53';
-import { sendFeedback, device } from './feedback.js?v=53';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=53';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=55';
+import { WORDS, WORD_GROUPS } from './words.js?v=55';
+import { PUZZLES } from './puzzles.js?v=55';
+import { ENDGAMES } from './endgames.js?v=55';
+import { sendFeedback, device } from './feedback.js?v=55';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=55';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -97,7 +97,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { look: 'colorful', accent: 'blue', rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -105,6 +105,8 @@ if (store.get('botsV', 1) < 2) {
   const ob = store.get('bot', null); if (ob != null && map[ob] != null) store.set('prefs', { ...store.get('prefs', {}), bot: map[ob] });
   store.set('botsV', 2);
 }
+// First visit: nothing saved yet. The welcome setup shows once (it can be skipped; skipping keeps the Minimal look).
+const FIRST_VISIT = !store.get('prefs', null) && !store.get('games', []).length && !store.get('onb', 0);
 const S = { ...DEF, ...store.get('prefs', {}), flip: false };
 // 0.26: the old default piece set looked blocky on phones; move people who never picked a set to Classic (once).
 if (!store.get('setMig', 0)) { const p = store.get('prefs', {}); if (S.set === 'mpchess') { S.set = p.set = 'cburnett'; store.set('prefs', p); } store.set('setMig', 1); }
@@ -2737,7 +2739,8 @@ function showTheme(tab = S.ttab || 'look') {
   if (tab === 'look') body = `<div class="looks">${[['colorful', 'Colorful', 'Bright colors, bouncy buttons and smooth motion. More personality.'], ['minimal', 'Minimal', 'Quiet and flat. Black, white and grey, so nothing distracts you.']].map(([k, n, d]) => `<button class="lookc" data-look="${k}" aria-pressed="${(S.look === 'minimal' ? 'minimal' : 'colorful') === k}">
       <span class="lk lk-${k}"><i></i><i></i><i></i><i></i><b></b></span><span class="grow"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
     <div class="accwrap"><div class="h">Main color</div><div class="accents">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button class="acc" data-acc="${k}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${(ACCENTS[S.accent] ? S.accent : 'blue') === k}"></button>`).join('')}</div>
-    <p class="sub">Used for buttons, the menu and highlights.</p></div>`;
+    <p class="sub">Used for buttons, the menu and highlights.</p></div>
+    <div style="margin-top:20px"><button class="btn" id="reWelcome">Run the welcome setup again</button></div>`;
   if (tab === 'board') body = `<div class="swgrid">${Object.entries(BOARDS).map(([k, [n, a, b]]) => `<button class="swb" data-t="${k}" aria-pressed="${S.theme === k}"><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'pieces') body = `<div class="swgrid">${Object.entries(PIECE_SETS).map(([k, n]) => `<button class="swp" data-p="${k}" aria-pressed="${S.set === k}"><span class="pp">${pieceSvg('n', 'w', '', k)}${pieceSvg('q', 'b', '', k)}</span><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'bg') body = `<div class="swgrid">${Object.entries(BGS).map(([k, [n, c]]) => `<button class="swb" data-bg="${k}" aria-pressed="${S.bg === k}"><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`;
@@ -2760,6 +2763,7 @@ function showTheme(tab = S.ttab || 'look') {
   board.set('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3', { animate: false, last: { from: 'f1', to: 'c4' } });
   $$('[data-tab]').forEach(b => b.onclick = () => showTheme(b.dataset.tab));
   const upd = (k, v) => { S[k] = v; save(); apply(); };
+  $('#reWelcome')?.addEventListener('click', () => showWelcome());
   $$('.acc').forEach(b => b.onclick = () => { upd('accent', b.dataset.acc); $$('.acc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.lookc').forEach(b => b.onclick = () => { upd('look', b.dataset.look); $$('.lookc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.swb[data-t]').forEach(b => b.onclick = () => { upd('theme', b.dataset.t); $$('.swb[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
@@ -2883,6 +2887,41 @@ document.addEventListener('keydown', e => {
 });
 const app = $('#app');
 shell(); apply();
+// ---------- Welcome setup (first visit only): pick the look, board, pieces, background and your level ----------
+const LEVELS_ONB = [['new', 'New to chess', 'Learning how the pieces move', 0], ['casual', 'I know the rules', 'I play for fun now and then', 3], ['club', 'I play a lot', 'Around 1000 to 1400 online', 5], ['strong', "I'm strong", 'Over 1500 online', 7]];
+function showWelcome(step = 0) {
+  $('#onb')?.remove();
+  const steps = ['hi', 'look', 'board', 'bg', 'level', 'done'], k = steps[step], last = steps.length - 1;
+  const pressed = (a, b) => `aria-pressed="${a === b}"`;
+  const lookNow = S.look === 'colorful' ? 'colorful' : 'minimal';
+  const body = {
+    hi: `<span class="mark onbmark">${KN()}</span><h2>Welcome to Kairos</h2><p class="sub">Free chess practice with a coach that explains every move. Set it up your way in about 30 seconds. You can change all of it later in Theme.</p>`,
+    look: `<h2>Pick a look</h2><p class="sub">How the whole app looks. Try both, it changes right away.</p>
+      <div class="looks">${[['minimal', 'Minimal', 'Quiet and flat. Black, white and grey, so nothing distracts you.'], ['colorful', 'Colorful', 'Bright colors, bouncy buttons and smooth motion. More personality.']].map(([v, n, d]) => `<button class="lookc" data-ov="look" data-v="${v}" ${pressed(lookNow, v)}><span class="lk lk-${v}"><i></i><i></i><i></i><i></i><b></b></span><span class="grow"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
+      ${lookNow === 'colorful' ? `<div class="h">Main color</div><div class="accents">${Object.entries(ACCENTS).map(([v, [n, c]]) => `<button class="acc" data-ov="accent" data-v="${v}" style="--c:${c}" aria-label="${n}" title="${n}" ${pressed(ACCENTS[S.accent] ? S.accent : 'blue', v)}></button>`).join('')}</div>` : ''}`,
+    board: `<h2>Board and pieces</h2><div class="onbprev"><div class="onbb" id="onbB"></div></div>
+      <div class="h">Board</div><div class="swgrid onbsw">${Object.entries(BOARDS).map(([v, [n, a, b]]) => `<button class="swb" data-ov="theme" data-v="${v}" ${pressed(S.theme, v)}><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>
+      <div class="h">Pieces</div><div class="swgrid onbsw">${Object.entries(PIECE_SETS).filter(([v]) => v !== 'invisible').map(([v, n]) => `<button class="swp" data-ov="set" data-v="${v}" ${pressed(S.set, v)}><span class="pp">${pieceSvg('n', 'w', '', v)}${pieceSvg('q', 'b', '', v)}</span><span>${n}</span></button>`).join('')}</div>`,
+    bg: `<h2>Background</h2><p class="sub">The color behind everything.</p><div class="swgrid onbsw">${Object.entries(BGS).map(([v, [n, c]]) => `<button class="swb" data-ov="bg" data-v="${v}" ${pressed(S.bg, v)}><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`,
+    level: `<h2>How well do you play?</h2><p class="sub">We'll start you against a bot at your level. You can pick any bot later.</p>
+      <div class="looks">${LEVELS_ONB.map(([v, n, d, bot]) => `<button class="lookc onblvl" data-lvl="${bot}" ${pressed(S.bot, bot)}><span class="av" style="--h:${BOTS[bot].hue}">${BOTS[bot].name[0]}</span><span class="grow"><b>${n}</b><small>${d} · first bot: ${BOTS[bot].name} (${eloText(BOTS[bot])})</small></span></button>`).join('')}</div>`,
+    done: `<span class="mark onbmark">${KN()}</span><h2>You're all set</h2><p class="sub">Everything is saved on this device. Change it any time in Theme.</p>`,
+  }[k];
+  const d = document.createElement('div'); d.id = 'onb'; d.className = 'onb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Welcome setup');
+  d.innerHTML = `<div class="onbc">
+    <div class="onbtop"><span class="onbdots">${steps.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'past' : ''}"></i>`).join('')}</span>${step < last ? '<button class="linkbtn" id="onbSkip">Skip</button>' : ''}</div>
+    <div class="onbbody">${body}</div>
+    <div class="onbnav">${step > 0 && step < last ? `<button class="btn" id="onbBack">${I('back')} Back</button>` : '<span></span>'}<button class="btn primary big" id="onbNext">${step === 0 ? "Let's go" : step === last ? 'Start playing' : 'Next'}</button></div></div>`;
+  document.body.append(d);
+  const end = () => { store.set('onb', 1); save(); d.classList.add('out'); setTimeout(() => d.remove(), 250); showHome(); };
+  d.querySelector('#onbSkip')?.addEventListener('click', end);
+  d.querySelector('#onbBack')?.addEventListener('click', () => showWelcome(step - 1));
+  d.querySelector('#onbNext').onclick = () => step === last ? end() : showWelcome(step + 1);
+  d.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { S[b.dataset.ov] = b.dataset.v; save(); apply(); sound.play('pop'); const sc = d.querySelector('.onbbody').scrollTop; showWelcome(step); $('#onb .onbbody').scrollTop = sc; });
+  d.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => { S.bot = +b.dataset.lvl; save(); sound.play('pop'); showWelcome(step); });
+  const bel = d.querySelector('#onbB'); if (bel) { const bb = new Board(bel, { static: true }); bb.set(START_FEN, { animate: false }); }
+  if (step > 0 || $('#onb.seen')) d.classList.add('seen');
+}
 // ---------- Import your games from Lichess and Chess.com (their free public game lists). Imported games get the full review. ----------
 const SRC = { lichess: 'Lichess', chesscom: 'Chess.com' };
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -3621,7 +3660,7 @@ addEventListener('popstate', () => {
 const jc = new URLSearchParams(location.search).get('join'), goP = new URLSearchParams(location.search).get('go');
 const sharedG = location.hash.startsWith("#g=") ? location.hash.slice(3) : null;
 if (sharedG) history.replaceState(null, "", location.pathname + location.search);
-if (goP) { history.replaceState(null, '', location.pathname); openGoLink(goP); } else if (jc && /^\d{6}$/.test(jc)) showJoin(jc); else if (jc) { history.replaceState(null, '', location.pathname); showHome(); toast("That invite is from an older version of Kairos. Ask your friend for a new code."); } else if (!(sharedG && openShared(sharedG))) showHome();
+if (goP) { history.replaceState(null, '', location.pathname); openGoLink(goP); } else if (jc && /^\d{6}$/.test(jc)) showJoin(jc); else if (jc) { history.replaceState(null, '', location.pathname); showHome(); toast("That invite is from an older version of Kairos. Ask your friend for a new code."); } else if (!(sharedG && openShared(sharedG))) { showHome(); if (FIRST_VISIT || new URLSearchParams(location.search).has('welcome')) showWelcome(); }
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
