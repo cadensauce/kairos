@@ -4166,19 +4166,25 @@ function navPush() {
 // Refresh keeps you where you were: the current screen is remembered for this tab (sessionStorage, so a new tab
 // still opens Home) and opened again on load.
 const ROUTE_FN = {};
+const routeJson = r => [r[0].rk, r[1].some(x => x instanceof Event || typeof x === 'function') ? [] : r[1]];
 function saveRoute(r) {
   try {
+    sessionStorage.setItem('kairos:nav', JSON.stringify(navStack.filter(x => x[0]?.rk).slice(-20).map(routeJson)));
     if (!r) return sessionStorage.removeItem('kairos:route');
-    const a = r[1].some(x => x instanceof Event || typeof x === 'function') ? [] : r[1];
-    sessionStorage.setItem('kairos:route', JSON.stringify([r[0].rk, a]));
+    sessionStorage.setItem('kairos:route', JSON.stringify(routeJson(r)));
   } catch {}
 }
+// After a refresh, Back still goes to the pages you came from (the browser keeps this tab's history entries).
+let savedNav = null;
+function restoreNav() {
+  try { for (const [k, a] of savedNav || []) if (ROUTE_FN[k]) navStack.push([ROUTE_FN[k], a || []]); saveRoute(curRoute); } catch {}
+}
 function restoreRoute() {
-  let r; try { r = JSON.parse(sessionStorage.getItem('kairos:route') || 'null'); } catch {}
+  let r; try { r = JSON.parse(sessionStorage.getItem('kairos:route') || 'null'); savedNav = JSON.parse(sessionStorage.getItem("kairos:nav") || "[]"); } catch {}
   if (!r || !ROUTE_FN[r[0]] || r[0] === 'showHome' || r[0] === 'showFriend') return false;
   try {
-    if (r[0] === 'showGame') { const cur = store.get('current', null); if (!cur || cur.mode === 'online') return false; resumeGame(); return view === 'game'; }
-    ROUTE_FN[r[0]](...(r[1] || [])); return !!view && view !== 'home';
+    if (r[0] === 'showGame') { const cur = store.get('current', null); if (!cur || cur.mode === 'online') return false; resumeGame(); if (view === 'game') restoreNav(); return view === 'game'; }
+    ROUTE_FN[r[0]](...(r[1] || [])); if (view && view !== 'home') { restoreNav(); return true; } return false;
   } catch { return false; }
 }
 const routed = fn => { const w = function (...a) { pendingRoute = [w, a]; return fn.apply(this, a); }; w.rk = fn.name; ROUTE_FN[fn.name] = w; return w; };
