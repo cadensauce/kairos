@@ -10,6 +10,7 @@ import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePiec
 import { WORDS, WORD_GROUPS } from './words.js?v=75';
 import { PUZZLES } from './puzzles.js?v=75';
 import { ENDGAMES } from './endgames.js?v=75';
+import { CLASSICS } from './classics.js?v=75';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=75';
 import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=75';
 
@@ -2357,7 +2358,7 @@ function showProgress() {
 }
 // Games are checked automatically in the background, one at a time, whenever you're on a screen that doesn't use the
 // engine (it pauses during games, reviews, puzzles and lessons, and when the app is hidden, then carries on later).
-const ENGINE_VIEWS = new Set(['game', 'review', 'analysis', 'replay', 'watch', 'puzzle', 'drill', 'lesson', 'endgame', 'situation', 'coords']);
+const ENGINE_VIEWS = new Set(['guess', 'game', 'review', 'analysis', 'replay', 'watch', 'puzzle', 'drill', 'lesson', 'endgame', 'situation', 'coords']);
 let AC = null, acFail = 0;
 const uncheckedIds = () => store.get('games', []).filter(g => g.review?.v !== 3 && g.sans?.length >= 2).slice(0, 30).map(g => g.id);
 const chkText = () => AC ? `Game ${AC.k + 1} of ${AC.n}${AC.m ? `: move ${AC.i} of ${AC.m}` : ''}…` : acFail >= 3 ? "The chess engine didn't load. It'll try again later." : 'Starting…';
@@ -2422,6 +2423,7 @@ function showLearn() {
       ${tile('toTrain', 'retry', 'My openings', myOps().length ? `${myOps().length} picked · ${myOps().filter(opDue).length ? `${myOps().filter(opDue).length} ready to practice` : 'all practiced'}` : 'Pick the openings you play, then train them all in one go.')}
       ${tile('toWords', 'book', 'Chess words', `${WORDS.length} words strong players use, like fork, pin and zugzwang.`)}
       ${tile('toCoords', 'eye', 'Coordinates', (b => b.w || b.b ? `Best ${b.w ?? '–'} as White · ${b.b ?? '–'} as Black` : 'Learn the square names, so you can follow games and lessons.')(store.get('coordBest', {})))}
+      ${tile('toGuess', 'eye', 'Guess the move', 'Play through famous old games as the winner and guess each move.')}
       ${tile('toAna', 'target', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
     </div>`,
     practice: `${feat('ftPz', 'Daily puzzle', dl.done ? (dl.ok ? 'Solved. New one tomorrow' : 'Tried. New one tomorrow') : `${dPz ? (dPz.turn() === 'w' ? 'White' : 'Black') : 'You'} to move`, dl.done ? 'Open it again to see the answer and why it works.' : 'One a day, the same for everyone at your level. Find the best move.', `<span class="prog"><em>Puzzle rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''}</em></span>`, dPz?.fen(), dPz?.turn() === 'b')}
@@ -2457,7 +2459,7 @@ function showLearn() {
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
   $('#toCb')?.addEventListener('click', () => startCb('comeback')); $('#toHold')?.addEventListener('click', () => startCb('hold'));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
-  $('#toOpen')?.addEventListener('click', showOpenings); $('#toTrain')?.addEventListener('click', () => myOps().length ? trainOps() : showOpenings());
+  $('#toOpen')?.addEventListener('click', showOpenings); $('#toGuess')?.addEventListener('click', showClassics); $('#toTrain')?.addEventListener('click', () => myOps().length ? trainOps() : showOpenings());
   $('#toWords')?.addEventListener('click', () => showWords());
   $('#toAna')?.addEventListener('click', () => showAnalysis()); $('#toCoords')?.addEventListener('click', showCoords);
   $$('[data-eg]').forEach(b => b.onclick = () => showEndgame(b.dataset.eg));
@@ -3116,6 +3118,88 @@ async function drillMove(from, to, promotion) {
 }
 
 // ---------- Openings ----------
+// ---------- Guess the move: play through famous old games as the winner and guess each of their moves. 2 points for
+// the move that was played, 1 if the engine rates yours just as good (within 0.3 pawns). The game always goes on with
+// the real move.
+let GM = null;
+function showClassics() {
+  const best = store.get('guessBest', {});
+  screen('classics', `${topbar('Guess the move')}<p class="sub pgsub">Play through famous old games as the winner and guess each move. 2 points for the move that was played, 1 if the engine says yours is just as good.</p>
+    <div class="oplist">${CLASSICS.map(g => `<button class="oprow clrow" data-cl="${g.id}"><div class="opt"><div class="opn"><b>${esc(g.title)}</b><span class="eco">${g.year}</span></div><p class="opm">${esc(g.white)} vs ${esc(g.black)}</p><small>${esc(g.blurb)}</small><span class="chips"><span class="chip">You play ${g.side === 'w' ? 'White' : 'Black'}</span>${best[g.id] != null ? `<span class="chip ok">Best ${best[g.id]}%</span>` : ''}</span></div>${I('next')}</button>`).join('')}</div>`, { wide: true, nav: 'learn' });
+  $$('[data-cl]').forEach(b => b.onclick = () => startGuess(b.dataset.cl));
+}
+const gmWho = () => GM.g[GM.g.side === 'w' ? 'white' : 'black'];
+const gmNote = i => GM.g.notes?.[`${Math.floor(i / 2) + 1}${i % 2 ? 'b' : 'w'}`] || '';
+function startGuess(id) {
+  const g = CLASSICS.find(x => x.id === id); if (!g) return;
+  engine.start().catch(() => {});
+  GM = { g, c: new Chess(), i: 0, pts: 0, max: 0, same: 0, n: 0, busy: true, msg: '' };
+  screen('guess', `${topbar(g.title)}
+    <div class="lesson"><div class="lboard"><div id="board"></div></div>
+      <div class="lside"><div class="card"><b>${esc(g.white)} vs ${esc(g.black)}</b><p class="sub">${esc(g.where)}, ${g.year}. You play ${g.side === 'w' ? 'White' : 'Black'}.</p></div>
+        <div id="gmsg" class="mcard"></div><div class="controls" id="gctl"></div><div class="lmoves" id="gmoves"></div></div></div>`, { wide: true, focus: true, nav: 'learn' });
+  board = new Board($('#board'), { movable: () => GM && !GM.busy && GM.i < GM.g.sans.length && GM.c.turn() === GM.g.side ? GM.g.side : null, dests: sq => GM.c.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: guessMove });
+  board.setFlip(g.side === 'b'); board.set(GM.c.fen(), { animate: false }); board.deal();
+  gmDraw(); setTimeout(gmAuto, 700);
+}
+function gmPlay(san) { const m = GM.c.move(san); GM.i++; board.set(GM.c.fen(), { last: { from: m.from, to: m.to }, check: checkOf(GM.c) }); moveSound(m, GM.c); return m; }
+async function gmAuto() {
+  const g0 = GM;
+  while (GM === g0 && view === 'guess' && GM.i < GM.g.sans.length && GM.c.turn() !== GM.g.side) {
+    gmDraw(); await sleep(600); if (GM !== g0 || view !== 'guess') return;
+    const i = GM.i; gmPlay(GM.g.sans[i]); const nt = gmNote(i); if (nt) GM.msg = `<p><b>${esc(GM.g.sans[i])}:</b> ${esc(nt)}</p>`;
+  }
+  if (GM !== g0 || view !== 'guess') return;
+  if (GM.i >= GM.g.sans.length) return gmEnd();
+  GM.busy = false; gmDraw();
+}
+async function gmNext(res, ply) {
+  const g0 = GM, nt = gmNote(ply); GM.msg = res + (nt ? `<p>${esc(nt)}</p>` : '');
+  if (GM.i >= GM.g.sans.length) return gmEnd();
+  gmDraw(); await sleep(900); if (GM === g0) gmAuto();
+}
+async function guessMove(from, to, promotion) {
+  if (!GM || GM.busy) return;
+  const g0 = GM, ply = GM.i, fen = GM.c.fen(), real = new Chess(fen).move(GM.g.sans[ply]), t = new Chess(fen); let mine;
+  try { mine = t.move({ from, to, promotion: promotion || 'q' }); } catch { return gmDraw(); }
+  GM.busy = true; GM.n++; GM.max += 2;
+  const uci = m => m.from + m.to + (m.promotion || ''), myU = uci(mine), realU = uci(real);
+  if (myU === realU) { GM.pts += 2; GM.same++; gmPlay(real.san); sound.play('good'); return gmNext(`<p class="lmsg"><b>${esc(real.san)}: that's the move!</b> +2</p>`, ply); }
+  board.set(t.fen(), { last: { from, to } }); GM.msg = '<p class="sub">Checking your move…</p>'; gmDraw();
+  let d = null;
+  try {
+    const r = await engine.search(fen, `depth 12 movetime 700 searchmoves ${myU} ${realU}`, { MultiPV: 2, UCI_LimitStrength: 'false', 'Skill Level': 20 });
+    const cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10, a = r?.all?.find(x => x.pv?.[0] === myU), b = r?.all?.find(x => x.pv?.[0] === realU);
+    if (a && b) d = cp(a) - cp(b);
+  } catch {}
+  if (GM !== g0 || view !== 'guess') return;
+  board.set(fen, { animate: false }); gmPlay(real.san);
+  let res;
+  if (d != null && d >= -30) { GM.pts += 1; res = `<p class="lmsg"><b>You played ${esc(mine.san)}.</b> ${d > 50 ? 'The engine likes yours even more than' : 'The engine says it is just as good as'} ${esc(real.san)}, the move played. +1</p>`; }
+  else res = `<p><b>You played ${esc(mine.san)}.</b> ${esc(gmWho())} played <b>${esc(real.san)}</b>${d == null ? '' : d < -900 ? ', which wins by force' : `, about ${pawnsTxt(-d)} pawns better`}. +0</p>`;
+  gmNext(res, ply);
+}
+function gmSkip() {
+  if (!GM || GM.busy) return;
+  GM.busy = true; GM.n++; GM.max += 2; const ply = GM.i, m = gmPlay(GM.g.sans[ply]);
+  gmNext(`<p>The move was <b>${esc(m.san)}</b>. +0</p>`, ply);
+}
+function gmEnd() {
+  const pct = Math.round(GM.pts / Math.max(1, GM.max) * 100), best = store.get('guessBest', {}), was = best[GM.g.id];
+  if (was == null || pct > was) { best[GM.g.id] = pct; store.set('guessBest', best); }
+  markDay(600); sound.play('good'); GM.busy = true;
+  GM.msg += `<div class="why good"><b>${esc(GM.g.result)}</b><p>You scored ${GM.pts} of ${GM.max} (${pct}%) and found ${GM.same} of ${GM.n} moves exactly.${was != null && pct > was ? ' A new best!' : ''}</p></div>`;
+  gmDraw();
+}
+function gmDraw() {
+  if (view !== 'guess' || !GM) return;
+  const done = GM.i >= GM.g.sans.length, yours = !done && GM.c.turn() === GM.g.side;
+  $('#gmsg').innerHTML = `${GM.msg}${done ? '' : `<p class="sub">${yours ? (GM.busy ? '' : `Your move: what did ${esc(gmWho())} play here?`) : 'Their move…'}</p>`}<p class="tiny">Score ${GM.pts} of ${GM.max}</p>`;
+  $('#gctl').innerHTML = done ? `<button class="btn primary" id="gAgain">${I('retry')} Play again</button><button class="btn" id="gList">More games</button>` : `<button class="btn" id="gShow"${yours && !GM.busy ? '' : ' disabled'}>Show the move</button>`;
+  $('#gmoves').innerHTML = GM.g.sans.slice(0, GM.i).map((s, i) => `${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${esc(s)}`).join(' ');
+  $('#gShow')?.addEventListener('click', gmSkip); $('#gAgain')?.addEventListener('click', () => startGuess(GM.g.id)); $('#gList')?.addEventListener('click', showClassics);
+}
+
 // ---------- My openings: pick the ones you play, then train them all in one go. One you slip on comes back again at
 // the end of the same session and sooner next time (spaced repetition); ones you know come back less often.
 const myOps = () => store.get('myOps', []).filter(id => OPENINGS.some(o => o.id === id));
