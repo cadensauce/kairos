@@ -2108,6 +2108,32 @@ const badgeHtml = () => {
 };
 const streakCard = s => `<div class="card strk"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
 const addStreak = () => app.querySelector('.screen')?.insertAdjacentHTML('beforeend', `<div class="h" id="streakH">Streak</div>${streakCard(streakInfo())}${badgeHtml()}`);
+// Your results by opening (as White and as Black), from every game you've played or imported. Tap a row for the
+// latest game with that opening.
+function drawOpenings(games) {
+  const box = $('#pgOpen'); if (!box) return;
+  const by = {}, side = { w: [0, 0, 0], b: [0, 0, 0] }, K = { win: 0, draw: 1, loss: 2 };
+  for (const g of games) {
+    if (g.start || !g.sans?.length || !g.result) continue;
+    const o = outcome(g); if (!(o in K)) continue;
+    side[g.user][K[o]]++;
+    const e = ecoName(g.sans); if (!e) continue;
+    const fam = e.name.split(':')[0].trim(), key = g.user + '|' + fam;
+    const r = by[key] ||= { fam, user: g.user, wdl: [0, 0, 0], acc: [], last: null };
+    r.wdl[K[o]]++; if (g.sum?.acc != null) r.acc.push(g.sum.acc); if (!r.last || (g.date || 0) > (r.last.date || 0)) r.last = g;
+  }
+  const rows = Object.values(by).sort((a, b) => (b.wdl[0] + b.wdl[1] + b.wdl[2]) - (a.wdl[0] + a.wdl[1] + a.wdl[2])).slice(0, 8);
+  const pct = w => { const n = w[0] + w[1] + w[2]; return n ? Math.round((w[0] + w[1] / 2) / n * 100) : null; };
+  const bar = w => { const n = w[0] + w[1] + w[2] || 1; return `<div class="wdl"><i class="w" style="width:${w[0] / n * 100}%"></i><i class="d" style="width:${w[1] / n * 100}%"></i><i class="l" style="width:${w[2] / n * 100}%"></i></div>`; };
+  const sideRow = c => { const w = side[c], n = w[0] + w[1] + w[2]; return `<div><span class="opl">As ${c === 'w' ? 'White' : 'Black'}</span><b>${n ? pct(w) + '%' : '–'}</b><small>${n ? `${w[0]} won · ${w[1]} drawn · ${w[2]} lost` : 'No games yet'}</small></div>`; };
+  if (!rows.length) { box.innerHTML = `<div class="card"><p class="sub">Play a few games and your openings show up here, with how you score in each.</p></div>`; return; }
+  box.innerHTML = `<div class="card opsum">${sideRow('w')}${sideRow('b')}</div>
+    <div class="card oprows"><div class="oprow2 oph"><span class="grow">Opening</span><span class="opn">Games</span><span class="ops">Score</span></div>
+    ${rows.map(r => { const n = r.wdl[0] + r.wdl[1] + r.wdl[2], a = r.acc.length ? Math.round(r.acc.reduce((x, y) => x + y, 0) / r.acc.length) : null;
+      return `<button class="oprow2" data-oplast="${r.last.id}"><span class="grow"><b>${esc(r.fam)}</b><small>As ${r.user === 'w' ? 'White' : 'Black'}${a != null ? ` · ${a}% accuracy` : ''}</small>${bar(r.wdl)}</span><span class="opn">${n}</span><span class="ops">${pct(r.wdl)}%</span>${I('next')}</button>`; }).join('')}
+    <p class="tiny">Score counts a win as 1 and a draw as half. Tap an opening to review your latest game with it.</p></div>`;
+  box.querySelectorAll('[data-oplast]').forEach(b => b.onclick = () => openReview(+b.dataset.oplast));
+}
 function showProgress() {
   checkBadges();
   refreshCal();
@@ -2137,8 +2163,10 @@ function showProgress() {
     </div>
     <div class="h">Where you can improve</div>
     ${areas.length ? `<div class="areas">${areas.map(a => { const A = AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
-      : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}`, { wide: true });
+      : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}
+    <div class="h">Your openings</div><div id="pgOpen"><div class="card"><p class="sub">Loading opening names…</p></div></div>`, { wide: true });
   addStreak();
+  loadEco().then(() => { if (view === 'progress' && $('#pgOpen')) drawOpenings(games); });
   $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
   $('#eloCC')?.addEventListener('click', importSheet);

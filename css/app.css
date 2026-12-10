@@ -1371,3 +1371,17 @@ button.perow:hover { background: var(--panel-2); }
 .spmsg { min-height: 56px; }
 .spres { margin: var(--s2) 0; } .spres b { font-size: var(--fs-2xl); margin-right: 6px; }
 .pfbot { display: flex; align-items: center; gap: var(--s2); padding: 6px; border: 1px solid var(--line); border-radius: var(--r-in); } .pfbot .grow { text-align: center; } .pfbot .ib:disabled { opacity: .35; }
+/* Progress: your openings */
+.opsum { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.opsum b { display: block; font-size: var(--fs-xl); margin: 2px 0; } .opsum small { color: var(--muted); font-size: var(--fs-xs); }
+.oprows { padding: var(--s2) var(--s3); }
+.oprow2 { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: 10px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.oprow2:hover { background: var(--panel-2); }
+.oprow2 .grow { min-width: 0; } .oprow2 .grow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oprow2 small { display: block; color: var(--muted); font-size: var(--fs-xs); margin: 2px 0 6px; }
+.oprow2 .opn, .oprow2 .ops { width: 52px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.oprow2 > .i { width: 16px; height: 16px; color: var(--faint); flex: none; }
+.oph { cursor: default; font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding-right: 30px; }
+.wdl { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); max-width: 220px; }
+.wdl i { display: block; height: 100%; } .wdl .w { background: var(--good); } .wdl .d { background: var(--faint); } .wdl .l { background: var(--bad); }
+.oprow2 .grow b { white-space: normal; } @media (max-width: 420px) { .oprow2 { gap: var(--s2); } .oprow2 .opn { width: 30px; } .oprow2 .ops { width: 42px; } .oph { padding-right: 24px; } }
