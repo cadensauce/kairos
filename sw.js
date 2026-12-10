@@ -33,7 +33,9 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     // Fresh page from the network, but if it takes over 4 seconds (slow or flaky Wi-Fi) the saved copy opens instead.
     e.respondWith((async () => {
-      const net = fetch(req).then(res => { if (res.ok && url.pathname.endsWith('/')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./', copy)); } return res; });
+      // no-cache: always ask GitHub whether the page changed (it lets browsers reuse a copy for 10 minutes otherwise, so
+      // right after an update you could get the old page with some new files, which can stop it from opening).
+      const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then(res => { if (res.ok && url.pathname.endsWith('/')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./', copy)); } return res; });
       const saved = await caches.match('./');
       if (!saved) return net;
       return Promise.race([net.catch(() => saved), new Promise(r => setTimeout(() => r(saved), 4000))]);
