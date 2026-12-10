@@ -9,8 +9,8 @@
 <body><h3>Kairos rating study</h3><pre id="log"></pre>
 <script type="module">
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { evaluate } from './js/engine.js?v=73';
-import { analyzeGame, sideAcc } from './js/coach.js?v=73';
+import { evaluate } from './js/engine.js?v=74';
+import { analyzeGame, sideAcc } from './js/coach.js?v=74';
 const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);
 const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = 2800;
 const sleep = ms => new Promise(r => setTimeout(r, ms));

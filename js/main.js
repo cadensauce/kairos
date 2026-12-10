@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=73';
-import { engine, botEngine, evaluate } from './engine.js?v=73';
-import { sound, SOUND_THEMES } from './sound.js?v=73';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=73';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=73';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=73';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=74';
+import { engine, botEngine, evaluate } from './engine.js?v=74';
+import { sound, SOUND_THEMES } from './sound.js?v=74';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=74';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=74';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=74';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=73';
-import { WORDS, WORD_GROUPS } from './words.js?v=73';
-import { PUZZLES } from './puzzles.js?v=73';
-import { ENDGAMES } from './endgames.js?v=73';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=73';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=73';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=74';
+import { WORDS, WORD_GROUPS } from './words.js?v=74';
+import { PUZZLES } from './puzzles.js?v=74';
+import { ENDGAMES } from './endgames.js?v=74';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=74';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=74';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
