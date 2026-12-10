@@ -467,6 +467,8 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .botlist .h { margin-top: 0; }
   .botgrid { grid-template-columns: repeat(3, 1fr); }
   .botlist .botpick { padding: var(--s2) var(--s1); }
+  .botlvl { border: 1px solid var(--line); border-radius: 14px; padding: var(--s3) var(--s3) var(--s2); }
+  .botlvl .h { margin: 0 0 var(--s2) 4px; }
   .two { grid-template-columns: 1fr 1fr; }
   .sitgrid { grid-template-columns: repeat(2, 1fr); }
   .opgrid { grid-template-columns: repeat(3, 1fr); }
