@@ -340,6 +340,7 @@ function showHome() {
       </section>
       <div class="hlinks">
         ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
+        ${(d => `<button class="card hsum" id="toDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${d.done ? `${d.ok ? 'Solved' : 'Tried'} · new one tomorrow` : 'Same for everyone at your level'}${dailyRun() > 1 ? ` · ${dailyRun()} days in a row` : ''}</small></span>${d.done ? '' : '<span class="chip">New</span>'}${I('next')}</button>`)(dailyPuzzle())}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
@@ -367,7 +368,7 @@ function showHome() {
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
-  $('#toProg')?.addEventListener('click', showProgress);
+  $('#toProg')?.addEventListener('click', showProgress); $('#toDaily')?.addEventListener('click', openDaily);
   $('#toStreak')?.addEventListener('click', () => { showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
@@ -2366,7 +2367,7 @@ function showLearn() {
       ${tile('toCoords', 'eye', 'Coordinates', (b => b.w || b.b ? `Best ${b.w ?? '–'} as White · ${b.b ?? '–'} as Black` : 'Learn the square names, so you can follow games and lessons.')(store.get('coordBest', {})))}
       ${tile('toAna', 'target', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
     </div>`,
-    practice: `${feat('ftPz', 'Daily puzzle', dl.done ? (dl.ok ? 'Solved. New one tomorrow' : 'Tried. New one tomorrow') : `${dPz ? (dPz.turn() === 'w' ? 'White' : 'Black') : 'You'} to move`, dl.done ? 'Open it again to see the answer and why it works.' : 'One puzzle a day, picked for your rating. Find the best move.', `<span class="prog"><em>Puzzle rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''}</em></span>`, dPz?.fen(), dPz?.turn() === 'b')}
+    practice: `${feat('ftPz', 'Daily puzzle', dl.done ? (dl.ok ? 'Solved. New one tomorrow' : 'Tried. New one tomorrow') : `${dPz ? (dPz.turn() === 'w' ? 'White' : 'Black') : 'You'} to move`, dl.done ? 'Open it again to see the answer and why it works.' : 'One a day, the same for everyone at your level. Find the best move.', `<span class="prog"><em>Puzzle rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''}</em></span>`, dPz?.fen(), dPz?.turn() === 'b')}
     <div class="tiles roomy">
       ${tile('toPuz', 'target', 'Puzzles', 'Endless puzzles at your level, by theme.')}
       ${tile('toRev', 'retry', 'Review', srsInfo() || 'Openings you learn and puzzles you miss come back here, right before you would forget them.', srsDue().length ? `<span class="chip">${srsDue().length}</span>` : I('next'))}
@@ -2391,7 +2392,7 @@ function showLearn() {
   bindSeg('ltab', v => { S.ltab = v; save(); showLearn(); });
   $$('.fb').forEach(el => { const bb = new Board(el, { static: true }); bb.setFlip(el.dataset.flip === '1'); bb.set(el.dataset.ffen, { animate: false }); });
   $('#ftOp')?.addEventListener('click', () => showLesson(nextOp.id));
-  $('#ftPz')?.addEventListener('click', () => { const a = PUZZLES.find(x => x[0] === dl.id); if (a) solvePuzzle(pzObj(a), true); });
+  $('#ftPz')?.addEventListener('click', openDaily);
   $('#ftEg')?.addEventListener('click', () => showEndgame(nextEg.id));
   $('#ftTip')?.addEventListener('click', () => showSituation(SITUATIONS[0].id));
   $('#toPuz')?.addEventListener('click', showPuzzles);
@@ -2514,25 +2515,31 @@ function pickPuzzle() {
   for (const w of [125, 250, 450, 4000]) { const c = PUZZLES.filter(a => Math.abs(a[3] - p.r) <= w && !p.seen[a[0]] && (!f || f(a[4]))); if (c.length) return pzObj(c[Math.floor(Math.random() * c.length)]); }
   p.seen = {}; store.set('puz', p); return pzObj(PUZZLES[Math.floor(Math.random() * PUZZLES.length)]);
 }
+// The daily puzzle is the same for everyone at your level (three levels by puzzle rating), so friends can compare.
+const DAILY_LV = [[0, 900, 'beginner', 400, 900], [900, 1500, 'club', 1000, 1400], [1500, 1e4, 'strong', 1600, 2000]];
 function dailyPuzzle() {
   const p = pzStats(); if (p.daily?.d === dayKey()) return p.daily;
-  let h = 7; for (const ch of dayKey()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const near = PUZZLES.filter(a => Math.abs(a[3] - p.r) <= 200), list = near.length ? near : PUZZLES;
+  const lv = DAILY_LV.find(([a, b]) => p.r >= a && p.r < b) || DAILY_LV[1];
+  let h = 7; for (const ch of dayKey() + lv[2]) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const band = PUZZLES.filter(a => a[3] >= lv[3] && a[3] <= lv[4]), list = band.length ? band : PUZZLES;
   p.daily = { d: dayKey(), id: list[h % list.length][0], done: false, ok: false }; store.set('puz', p); return p.daily;
 }
+// Days in a row you did the daily puzzle (still counts until tonight if you did it yesterday).
+const dailyRun = () => { const s = pzStats().dst; return s && (s.d === dayKey() || s.d === dayKey(Date.now() - DAY)) ? s.n : 0; };
+const openDaily = () => { const a = PUZZLES.find(x => x[0] === dailyPuzzle().id); if (a) solvePuzzle(pzObj(a), true); };
 function showPuzzles() {
   const p = pzStats(), dl = dailyPuzzle();
   screen('puzzles', `${topbar('Puzzles')}<p class="sub pgsub">Find the best move. Every puzzle comes from a real game, and each one explains why the answer works.</p>
     <div class="pzhub">
       <div class="card pzstat"><div><span class="opl">Puzzle rating</span><b>${Math.round(p.r)}${p.n < 10 ? '?' : ''}</b></div><div><span class="opl">Solved</span><b>${p.solved}</b></div><div><span class="opl">Best streak</span><b>${p.best}</b></div></div>
-      <button class="tile" id="pzDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${dl.done ? (dl.ok ? 'Solved. A new one tomorrow.' : 'Tried. A new one tomorrow.') : 'One a day, picked for your level.'}</small></span>${I('next')}</button>
+      <button class="tile" id="pzDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${dl.done ? (dl.ok ? 'Solved. A new one tomorrow.' : 'Tried. A new one tomorrow.') : 'One a day, the same for everyone at your level.'}${dailyRun() > 1 ? ` ${dailyRun()} days in a row.` : ''}</small></span>${I('next')}</button>
       <button class="tile" id="pzSprint"><span class="ti">${I('bolt')}</span><span class="grow"><b>Puzzle Sprint</b><small>${SPRINT_MIN} minutes, as many as you can. They get harder. Three misses ends it.${sprintBest() ? ` Best: ${sprintBest()}` : ''}</small></span>${I('next')}</button>
       <div class="opf"><span class="opl">Theme</span>${seg('pzt', Object.entries(PZ_THEMES).map(([k, [l]]) => [k, l]), S.pzt || 'mix')}</div>
       <button class="btn primary big" id="pzGo">${I('play')} Start solving</button>
       <p class="tiny">Your puzzle rating goes up when you solve one on the first try without a hint, and down when you don't. A ? means it's still settling.</p>
     </div>`, { wide: true, nav: 'puzzles' });
   bindSeg('pzt', v => { S.pzt = v; save(); });
-  $('#pzDaily').onclick = () => { const a = PUZZLES.find(x => x[0] === dl.id); if (a) solvePuzzle(pzObj(a), true); };
+  $('#pzDaily').onclick = openDaily;
   $('#pzGo').onclick = () => solvePuzzle(pickPuzzle());
   $('#pzSprint').onclick = startSprint;
 }
@@ -2713,7 +2720,10 @@ function pzDone(clean) {
   p.r = clamp(Math.round(p.r + K * ((clean ? 1 : 0) - exp)), 100, 3200); p.n++;
   if (clean) { p.solved++; p.streak++; p.best = Math.max(p.best, p.streak); } else p.streak = 0;
   setTimeout(() => markDay(800));
-  p.seen[S0.pz.id] = 1; if (S0.daily && p.daily) { p.daily.done = true; p.daily.ok = clean; }
+  p.seen[S0.pz.id] = 1; if (S0.daily && p.daily) {
+    if (!p.daily.done) { const s = p.dst; p.dst = { d: dayKey(), n: s?.d === dayKey() ? s.n : s?.d === dayKey(Date.now() - DAY) ? s.n + 1 : 1 }; }
+    p.daily.done = true; p.daily.ok = clean;
+  }
   if (S0.review || !clean) srsMark('pz:' + S0.pz.id, clean);
   store.set('puz', p);
   if (clean) sound.play('good');
@@ -2732,7 +2742,7 @@ function pzDone(clean) {
   pzMsg(`<div class="why ${clean ? 'good' : ''} pexp"><b>${clean ? 'Solved!' : 'The answer'}</b><p class="pzline">${esc(line)}</p>
     ${why.length ? `<p><b>Why ${esc(first.san)} works:</b> ${why.join(' ')}</p>` : ''}
     ${ideas.length ? `<ul class="pzideas">${ideas.map(([l, id, w]) => `<li>${id ? `<button type="button" class="wlink" data-word="${id}">${l}</button>` : `<b>${l}</b>`}: ${w}</li>`).join('')}</ul>` : ''}
-    <p class="tiny">Puzzle rated ${S0.pz.rating}. Your rating ${Math.round(old)} → ${p.r} (${delta >= 0 ? '+' : ''}${delta}).</p></div>`);
+    <p class="tiny">Puzzle rated ${S0.pz.rating}. Your rating ${Math.round(old)} → ${p.r} (${delta >= 0 ? '+' : ''}${delta}).${S0.daily && p.dst?.n > 1 ? ` Daily puzzle ${p.dst.n} days in a row.` : ''}</p></div>`);
   pzCtl();
 }
 

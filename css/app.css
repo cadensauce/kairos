@@ -816,8 +816,8 @@ html.droid { --sat: max(env(safe-area-inset-top, 0px), 32px); }
   .hero2 { grid-template-columns: 1fr minmax(260px, 340px); align-items: center; padding: var(--s8); }
   .hero2 h1 { font-size: 40px; }
 }
-.hnav .ti { width: 40px; height: 40px; border-radius: 12px; background: var(--panel-3); display: grid; place-items: center; flex: none; }
-.hnav .ti svg.i { width: 22px; height: 22px; }
+.hnav .ti, .hsum .ti { width: 40px; height: 40px; border-radius: 12px; background: var(--panel-3); display: grid; place-items: center; flex: none; }
+.hnav .ti svg.i, .hsum .ti svg.i { width: 22px; height: 22px; }
 .top .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top > :not(.title) { flex-shrink: 0; }
 @media (max-width: 350px) { .top .title:has(+ #rpSave) { visibility: hidden; } }
@@ -1082,7 +1082,7 @@ html[data-look="colorful"] .hnav > :nth-child(4n+1) { --ac: var(--k-orange); }
 html[data-look="colorful"] .hnav > :nth-child(4n+2) { --ac: var(--k-blue); }
 html[data-look="colorful"] .hnav > :nth-child(4n+3) { --ac: var(--k-purple); }
 html[data-look="colorful"] .hnav > :nth-child(4n+4) { --ac: var(--k-teal); }
-html[data-look="colorful"] .hnav .ti { background: color-mix(in srgb, var(--ac) 20%, transparent); color: var(--ac); }
+html[data-look="colorful"] .hnav .ti, html[data-look="colorful"] .hsum .ti { background: color-mix(in srgb, var(--ac) 20%, transparent); color: var(--ac); }
 html[data-look="colorful"] .hnav > * { transition: background .18s, padding-left .18s var(--ease); }
 html[data-look="colorful"] .hnav > *:hover { background: var(--panel-2); }
 html[data-look="colorful"] .hnav > * { animation: krise .4s cubic-bezier(.2, .8, .2, 1) backwards; }
