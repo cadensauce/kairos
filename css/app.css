@@ -1393,3 +1393,5 @@ button.oprow2:hover { background: var(--panel-2); }
 .tmrow .grow { font-weight: 600; } .tmrow .sub { flex-basis: 100%; font-size: var(--fs-xs); }
 .tmnote { margin-top: var(--s2); }
 .tmcap { font-size: var(--fs-xs); margin: 6px 0 2px; }
+@media (max-width: 420px) { .ttabs { gap: 0; } .ttabs button { flex: 1 1 auto; padding: 10px 4px; font-size: var(--fs-sm); } }
+@media (max-width: 380px) { .ttabs { display: grid; grid-template-columns: repeat(3, 1fr); } .ttabs button { padding: 9px 4px; } }
