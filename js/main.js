@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=62';
-import { engine, evaluate } from './engine.js?v=62';
-import { sound, SOUND_THEMES } from './sound.js?v=62';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=62';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=62';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=62';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=63';
+import { engine, evaluate } from './engine.js?v=63';
+import { sound, SOUND_THEMES } from './sound.js?v=63';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=63';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=63';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=63';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=62';
-import { WORDS, WORD_GROUPS } from './words.js?v=62';
-import { PUZZLES } from './puzzles.js?v=62';
-import { ENDGAMES } from './endgames.js?v=62';
-import { sendFeedback, device } from './feedback.js?v=62';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=62';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=63';
+import { WORDS, WORD_GROUPS } from './words.js?v=63';
+import { PUZZLES } from './puzzles.js?v=63';
+import { ENDGAMES } from './endgames.js?v=63';
+import { sendFeedback, device } from './feedback.js?v=63';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=63';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -337,7 +337,7 @@ function showHome() {
         <div class="hb"><div id="hb"></div></div>
       </section>
       <div class="hlinks">
-        ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="fl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
+        ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
@@ -2033,7 +2033,7 @@ const badgeHtml = () => {
   const got = store.get('badgesGot', {}), n = BADGES.filter(b => got[b[0]]).length;
   return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges">${BADGES.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
 };
-const streakCard = s => `<div class="card strk"><span class="fl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
+const streakCard = s => `<div class="card strk"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
 const addStreak = () => app.querySelector('.screen')?.insertAdjacentHTML('beforeend', `<div class="h" id="streakH">Streak</div>${streakCard(streakInfo())}${badgeHtml()}`);
 function showProgress() {
   checkBadges();
