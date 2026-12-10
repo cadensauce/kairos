@@ -1916,11 +1916,22 @@ function summarize(g, det) {
   const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
   const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
   const acc = avg(mv);
-  return { v: 3, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
+  // Time habits: mistakes made with under 10% of your clock left (time trouble), and mistakes made in under 3 seconds
+  // with plenty of time (rushing). Needs the time each move took, which games from before move times were saved lack.
+  const mt = g.mt || [], tm = { low: 0, lowBad: 0, bad: 0, fast: 0 };
+  if (mt.length === det.length && mt.some(t => t > 0)) {
+    const tc = g.tc?.base ? g.tc : null, left = { w: tc?.base, b: tc?.base };
+    det.forEach((d, i) => {
+      const c = d.mover, low = !!tc && left[c] < tc.base * .1, bad = d.cls === 'mistake' || d.cls === 'blunder';
+      if (my.has(c)) { if (low) { tm.low++; if (bad) tm.lowBad++; } if (bad) { tm.bad++; if (!low && mt[i] > 0 && mt[i] < 3000) tm.fast++; } }
+      if (tc) left[c] += (tc.inc || 0) - mt[i];
+    });
+  }
+  return { v: 4, acc, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
 }
 function ensureSummaries(games) {
   let changed = false;
-  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 3) {
+  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 4) {
     try { const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g)); g.sum = summarize(g, det); g.acc = sideAcc(det); changed = true; } catch {}
   }
   if (changed) store.set('games', games);
@@ -2131,6 +2142,10 @@ const AREAS = {
     acts: [['Mate in one drill', () => startDrill('mate')], ['Count the checks drill', () => startDrill('checks')]] },
   missedFork: { title: 'Forks and double attacks', why: 'You miss moves that attack two pieces at once.', tip: 'Knights and queens are great at forks. Look for squares that hit two targets.',
     acts: [['Replay your own mistakes', () => startDrill('mine')], ['Free pieces drill', () => startDrill('free')]] },
+  lowTime: { title: 'Time trouble', why: 'Your moves get much worse when your clock runs low.', tip: 'Play the opening moves you know quickly, and save your thinking time for the hard moments.',
+    acts: [['Puzzle Sprint', () => startSprint()], ['Play a bot', () => showBots()]] },
+  rush: { title: 'Moving too fast', why: 'Many of your mistakes come from moving almost instantly.', tip: 'Before each move, take three seconds: what does my opponent threaten, and what can they take after my move?',
+    acts: [['Before every move', () => showSituation('cct')], ['Replay your own mistakes', () => startDrill('mine')]] },
   allowedMate: { title: 'King safety', why: 'Your king gets trapped and mated.', tip: 'Castle early and keep a few pawns in front of your king.',
     acts: [['Play a king-safety position', () => practiceFen(SITUATIONS.find(s => s.id === 'king').fen, 'King safety practice')], ['King safety tips', () => showSituation('king')]] },
 };
@@ -2144,6 +2159,24 @@ function weakAreas(list) {
   for (const k of ['hang', 'missedWin', 'missedMate', 'missedFork', 'allowedMate']) {
     const n = ss.reduce((x, s) => x + Math.min(2, s.kinds?.[k] || 0), 0), games = ss.filter(s => s.kinds?.[k]).length; if (!n) continue;
     out.push({ k, score: n / ss.length * 12 * (k === 'missedMate' || k === 'allowedMate' ? 1.5 : 1), stat: `In ${games} of your last ${ss.length} checked game${ss.length > 1 ? 's' : ''}` });
+  }
+  const t = ss.reduce((x, s) => { for (const k in s.tm || {}) x[k] += s.tm[k]; return x; }, { low: 0, lowBad: 0, bad: 0, fast: 0 });
+  const moves = ss.reduce((x, s) => x + s.n, 0);
+  if (t.lowBad >= 2 && t.lowBad / t.low > 1.5 * (t.bad - t.lowBad) / Math.max(1, moves - t.low))
+    out.push({ k: 'lowTime', score: 4 + t.lowBad, stat: `${t.lowBad} of your ${t.bad} mistakes came with less than a tenth of your clock left` });
+  if (t.fast >= 3 && t.fast / t.bad >= .35) out.push({ k: 'rush', score: 3 + t.fast / t.bad * 10, stat: `${t.fast} of your ${t.bad} mistakes came after less than 3 seconds of thought` });
+  // An opening that keeps going wrong: 3+ of your recent games in it and a score of 35% or less.
+  const byOp = {};
+  for (const g of list) {
+    if (!g.sans || g.sans.length < 6 || g.start) continue;
+    const m = matchOpening(g.sans, '', g.user); if (!m) continue;
+    const o = byOp[m.o.id] ||= { o: m.o, n: 0, pts: 0 }; o.n++; o.pts += { win: 1, draw: .5 }[outcome(g)] || 0;
+  }
+  const worst = Object.values(byOp).filter(x => x.n >= 3 && x.pts / x.n <= .35).sort((a, b) => a.pts / a.n - b.pts / b.n)[0];
+  if (worst) {
+    const o = worst.o, play = () => { const c = new Chess(); for (const m of o.moves) c.move(m); practiceFen(c.fen(), `Practice the ${o.name}`, o.side); };
+    out.push({ k: 'op', score: 6 + 2 * worst.n, stat: `You scored ${worst.pts} out of ${worst.n} in the ${o.name}`,
+      A: { title: `The ${o.name}`, why: 'This opening keeps going wrong for you.', tip: 'Learn its first moves and the plan behind them, then play it from the start.', acts: [[`Learn the ${o.name}`, () => showLesson(o.id)], ['Play it', play]] } });
   }
   return out.filter(a => a.score > 2).sort((a, b) => b.score - a.score).slice(0, 3);
 }
@@ -2289,12 +2322,12 @@ function showProgress() {
       <div class="card wide2"><div class="ch">Accuracy per game</div>${barChart(games)}</div>
     </div>
     <div class="h">Where you can improve</div>
-    ${areas.length ? `<div class="areas">${areas.map(a => { const A = AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
+    ${areas.length ? `<div class="areas">${areas.map(a => { const A = a.A || AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
       : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}
     <div class="h">Your openings</div><div id="pgOpen"><div class="card"><p class="sub">Loading opening names…</p></div></div>`, { wide: true });
   addStreak();
   loadEco().then(() => { if (view === 'progress' && $('#pgOpen')) drawOpenings(games); });
-  $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
+  $$('[data-area]').forEach(b => b.onclick = () => { const a = areas.find(x => x.k === b.dataset.area); (a.A || AREAS[a.k]).acts[+b.dataset.i][1](); });
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
   $('#eloCC')?.addEventListener('click', importSheet);
   autoCheck();
