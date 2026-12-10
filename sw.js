@@ -4,10 +4,10 @@
 // Files: saved copy first, refreshed in the background.
 // Big files that never change (engine, pieces, chess rules library) live in a separate cache that updates keep,
 // so a new version of Kairos doesn't download them again.
-const CACHE = 'kairos-v74';
+const CACHE = 'kairos-v75';
 const STATIC = 'kairos-static-1';
 const HOSTS = [location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
-const APP = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=74', 'data/openings.json', 'js/feedback.js?v=74', 'js/account.js?v=74', 'js/board.js?v=74','js/bots.js?v=74','js/coach.js?v=74','js/endgames.js?v=74','js/engine.js?v=74','js/learn.js?v=74','js/main.js?v=74','js/net.js?v=74','js/openings-more.js?v=74','js/puzzles.js?v=74','js/sound.js?v=74','js/words.js?v=74'];
+const APP = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=75', 'data/openings.json', 'js/feedback.js?v=75', 'js/account.js?v=75', 'js/board.js?v=75','js/bots.js?v=75','js/coach.js?v=75','js/endgames.js?v=75','js/engine.js?v=75','js/learn.js?v=75','js/main.js?v=75','js/net.js?v=75','js/openings-more.js?v=75','js/puzzles.js?v=75','js/sound.js?v=75','js/words.js?v=75'];
 const KEEP = [
   'engine/stockfish-17.1-lite-single-03e3232.js', 'engine/stockfish-17.1-lite-single-03e3232.wasm',
   'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js',
