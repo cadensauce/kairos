@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=69';
-import { engine, evaluate } from './engine.js?v=69';
-import { sound, SOUND_THEMES } from './sound.js?v=69';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=69';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=69';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=69';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=70';
+import { engine, evaluate } from './engine.js?v=70';
+import { sound, SOUND_THEMES } from './sound.js?v=70';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=70';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=70';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=70';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=69';
-import { WORDS, WORD_GROUPS } from './words.js?v=69';
-import { PUZZLES } from './puzzles.js?v=69';
-import { ENDGAMES } from './endgames.js?v=69';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=69';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=69';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=70';
+import { WORDS, WORD_GROUPS } from './words.js?v=70';
+import { PUZZLES } from './puzzles.js?v=70';
+import { ENDGAMES } from './endgames.js?v=70';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=70';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=70';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1893,8 +1893,20 @@ const botRating = b => b.elo || parseInt(b.tag) || 3500;
 // One game's rating (shown as a rough estimate). Accuracy alone swings wildly in a single game (a short, easy win can
 // hit 97%), so it's mixed with who you played and the result, the way a performance rating works. Longer games let
 // accuracy count for more. Numbers from the rating study (tools/elo-study.html).
+// A game's rating mixes both: mostly how accurately the moves were played (65%), plus the result against the
+// opponent's rating (35%: a win counts as opponent + 400, a draw as the opponent's rating, a loss as opponent − 400).
+// Very short games say less (a few easy moves can be near-perfect), so their accuracy is pulled a little toward a
+// typical 82% until the player has made about 25 moves.
+const ACC_MID = 82, shortAcc = (acc, n) => ACC_MID + (acc - ACC_MID) * clamp((n || 0) / 25, .4, 1);
+const mixRating = (accR, opp, s) => accR == null ? null : !opp || s == null ? accR : Math.round(clamp(.65 * accR + .35 * (opp + 400 * (2 * s - 1)), 100, 3000) / 50) * 50;
 function gameRating(g, color, acc, n) {
-  const fromAcc = accRating(acc); if (fromAcc == null) return null;
+  if (acc == null) return null;
+  const fromAcc = accRating(shortAcc(acc, n)); if (fromAcc == null) return null;
+  if (!(g.mode === 'bot' && BOTS[g.bot] && color !== g.user)) {
+    const opp = g.mode === 'bot' && BOTS[g.bot] ? botRating(BOTS[g.bot]) : g.mode === 'import' ? (color === g.user ? g.oppRating : g.myRating) : g.watch ? (color === 'w' ? g.br : g.wr) : null;
+    const s = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
+    return mixRating(fromAcc, opp, s);
+  }
   // A bot's own game rating stays close to its known strength.
   if (g.mode === 'bot' && BOTS[g.bot] && color !== g.user) { const br = botRating(BOTS[g.bot]), wa = .1; return Math.round(clamp(br * (1 - wa) + fromAcc * wa, 100, 3000) / 50) * 50; }
   const s0 = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
@@ -3275,11 +3287,7 @@ async function lookupLichess(name) {
 // way as your own (Glicko over their results against each opponent's rating, mixed with how accurately they played).
 // It starts from scratch (800, very unsure), so it's Kairos's own estimate, not their site rating. Nothing is saved.
 const PEC = {}, PEG = {}, PE_DAYS = 60; let PE = null;   // PEG: checked games by id, so a second run skips them
-const otherGameRating = (acc, n, opp, s) => {
-  const a = ratingFromAcc(acc); if (a == null) return null;
-  const prior = opp ? opp + (s == null ? 0 : 150 * (2 * s - 1)) : 1200, sdP = opp ? 250 : 600, sdA = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10));
-  const w = 1 / (sdA * sdA), wp = 1 / (sdP * sdP); return Math.round(clamp((a * w + prior * wp) / (w + wp), 100, 3000) / 50) * 50;
-};
+const otherGameRating = (acc, n, opp, s) => acc == null ? null : mixRating(ratingFromAcc(shortAcc(acc, n)), opp, s);
 function projectOther(rows) {   // rows oldest first
   let r = ELO_START, rd = RD_NEW, n = 0;
   for (const x of rows) if (x.opp && x.s != null) { [r, rd] = glicko(r, rd, x.opp, BOT_RD, x.s); n++; }
