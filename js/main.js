@@ -1579,6 +1579,7 @@ function drawSummary() {
     $('#retryA')?.addEventListener('click', () => { R.error = false; drawSummary(); runAnalysis(R); });
     return;
   }
+  setTimeout(() => $$('#tmg [data-ply]').forEach(b => b.onclick = () => { rvStop(); R.explore = null; R.retry = null; R.ply = +b.dataset.ply; drawPly(); $$("#tmg .tmb").forEach(x => x.classList.toggle("on", x === b)); }));
   const acc = sideAcc(R.det), my = mine(g), a = g.mode === 'local' ? 'w' : g.user, b = a === 'w' ? 'b' : 'w';
   const cnt = (c, k) => R.det.filter(d => d.mover === c && d.cls === k).length, enough = c => R.det.filter(d => d.mover === c).length >= 8;
   const pa = phaseGrades(R.det, a), pb = phaseGrades(R.det, b);
@@ -1596,6 +1597,7 @@ function drawSummary() {
       <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? gameRating(R.g, a, acc[a], R.det.filter(d => d?.mover === a).length) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? gameRating(R.g, b, acc[b], R.det.filter(d => d?.mover === b).length) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
+    ${timeCard(g, a, b, na, nb)}
     <div class="card"><div class="tips-h"><span class="cav">${KN()}</span>Coach's notes</div>${tips.map(t => `<div class="tip"><b>${t.title}</b><p>${esc(t.text)}</p></div>`).join('')}</div>
     ${moments.length ? `<div class="card"><div class="tips-h">Key moments</div><p class="sub" style="margin-bottom:6px">Try these positions again and find a better move.</p>${moments.map(({ d, i }) => `<div class="mo"><button class="mo-j" data-ply="${i + 1}"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${plyNo(R.fens[0], i)} ${esc(R.moves[i].san)}</b></button><button class="btn sm" data-retry="${i}">${I('retry')} Retry</button></div>`).join('')}</div>` : ''}
     ${next ? `<button class="tile hot" id="nextBot">${avatar(next)}<span class="grow"><b>Next challenge: ${next.name}</b><small>You beat ${BOTS[g.bot].name}. Ready for ${next.elo ? eloText(next) : 'full strength'}?</small></span>${I('next')}</button>` : ''}`;
@@ -1607,6 +1609,22 @@ function drawSummary() {
 // Chess's own notation marks, used as text next to a move.
 const MARK = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', missedWin: '?', blunder: '??' };
 const RV_MARK = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
+// Time per move (games with move times): White's moves up, Black's down, taller = longer think. Tap a bar to see the move.
+// Shows each side's average and longest think, and flags moves made in a hurry right before a mistake.
+function timeCard(g, a, b, na, nb) {
+  const mt = g.mt || [], n = g.sans?.length || 0;
+  if (!n || mt.length !== n || !mt.some(t => t > 0)) return '';
+  const first = R.first || 'w', col = i => ((i % 2 === 0) === (first === 'w')) ? 'w' : 'b';
+  const max = Math.max(...mt), h = t => Math.max(2, Math.sqrt(t / max) * 46);
+  const stat = c => { const v = mt.filter((t, i) => col(i) === c); if (!v.length) return null; const tot = v.reduce((x, y) => x + y, 0), mi = mt.findIndex((t, i) => col(i) === c && t === Math.max(...v)); return { avg: tot / v.length, tot, mi }; };
+  const sa = stat(a), sb = stat(b), name = c => c === a ? na : nb;
+  const fast = (R.det || []).map((d, i) => ({ d, i })).filter(({ d, i }) => d && d.mover === a && g.mode !== "local" && ["blunder", "mistake"].includes(d.cls) && mt[i] < 3000 && mt[i] > 0).length;
+  const bars = mt.map((t, i) => { const up = col(i) === 'w', y = up ? 50 - h(t) : 50; return `<rect data-ply="${i + 1}" class="tmb${up ? '' : ' dn'}${R.ply === i + 1 ? ' on' : ''}" x="${i + .1}" y="${y}" width=".8" height="${h(t)}"><title>${Math.floor(i / 2) + 1}${col(i) === 'w' ? '.' : '…'} ${esc(g.sans[i])}: ${secs(t)}</title></rect>`; }).join('');
+  const row = (c, s) => s ? `<div class="tmrow"><span class="grow">${name(c)}</span><span>${secs(s.avg)} a move</span><span class="sub">longest ${secs(mt[s.mi])} (${Math.floor(s.mi / 2) + 1}${col(s.mi) === 'w' ? '.' : '…'} ${esc(g.sans[s.mi])})</span></div>` : '';
+  return `<div class="card"><div class="tips-h">Time per move</div><svg class="graph tmg" id="tmg" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Time spent on each move"><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/>${bars}</svg>
+    <p class="sub tmcap">White's moves go up, Black's go down. Taller means longer. Tap a bar to see that move.</p>${row(a, sa)}${row(b, sb)}
+    ${fast ? `<p class="sub tmnote">${fast} of your mistakes came after less than 3 seconds of thought. A quick check before moving might have caught ${fast > 1 ? 'them' : 'it'}.</p>` : ''}</div>`;
+}
 function drawGraph() {
   const el = $('#graph'); if (!el || !R.det) return;
   const ev = R.g.review.ev, n = Math.max(1, ev.length - 1), pts = ev.map((e, i) => `${i},${(100 - winPct(e.cp)).toFixed(1)}`).join(' ');

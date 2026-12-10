@@ -1386,3 +1386,10 @@ button.oprow2:hover { background: var(--panel-2); }
 .wdl i { display: block; height: 100%; } .wdl .w { background: var(--good); } .wdl .d { background: var(--faint); } .wdl .l { background: var(--bad); }
 .oprow2 .grow b { white-space: normal; } @media (max-width: 420px) { .oprow2 { gap: var(--s2); } .oprow2 .opn { width: 30px; } .oprow2 .ops { width: 42px; } .oph { padding-right: 24px; } }
 .controls .btn { min-width: 0; } @media (max-width: 420px) { .controls:has(> :nth-child(4)) .btn { flex-direction: column; height: 54px; gap: 2px; padding: 4px 2px; font-size: var(--fs-xs); } }
+/* Review: time per move */
+.graph.tmg { height: 84px; width: 100%; border: 1px solid var(--line); border-radius: var(--r-in); margin-top: var(--s2); }
+.graph.tmg .tmb { fill: var(--muted); opacity: .6; cursor: pointer; } .graph.tmg .tmb.dn { fill: var(--faint); } .graph.tmg .tmb.on { fill: var(--text); opacity: 1; }
+.tmrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.tmrow .grow { font-weight: 600; } .tmrow .sub { flex-basis: 100%; font-size: var(--fs-xs); }
+.tmnote { margin-top: var(--s2); }
+.tmcap { font-size: var(--fs-xs); margin: 6px 0 2px; }
