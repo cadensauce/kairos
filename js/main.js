@@ -439,7 +439,7 @@ function showBots() {
         <button class="card gsum" id="gset"><span class="grow"><b>Game settings</b><small id="gsumT">${esc(gsText())}</small></span>${I('next')}</button>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
-      <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
+      <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div></div>`).join('')}</div>
     </div>`, { wide: true });
   $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder;
   const stage = () => {

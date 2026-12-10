@@ -463,7 +463,10 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
   .botwrap { grid-template-columns: 400px 1fr; gap: var(--s8); align-items: start; }
   .botcol { position: sticky; top: 24px; }
   .botlist .h:first-child { margin-top: 0; }
-  .botgrid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .botlist { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s6); }
+  .botlist .h { margin-top: 0; }
+  .botgrid { grid-template-columns: repeat(3, 1fr); }
+  .botlist .botpick { padding: var(--s2) var(--s1); }
   .two { grid-template-columns: 1fr 1fr; }
   .sitgrid { grid-template-columns: repeat(2, 1fr); }
   .opgrid { grid-template-columns: repeat(3, 1fr); }
