@@ -418,9 +418,9 @@ function showBots() {
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
   $('#rated').onchange = e => { S.rated = e.target.checked; save(); };
   $('#play').onclick = () => {
-    const cur = store.get('current', null);
-    if (cur && cur.sans.length > 1 && !confirm('Start a new game? Your unfinished game will be lost.')) return;
-    startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
+    const cur = store.get('current', null), go = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
+    if (cur && cur.sans.length > 1) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
+    go();
   };
 }
 
@@ -1108,8 +1108,8 @@ function drawControls() {
     });
   };
 }
-function confirmSheet(title, text, yes, fn) {
-  const sh = openSheet(`<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn primary big" id="y">${yes}</button><button class="btn big" id="n">Keep playing</button></div>`);
+function confirmSheet(title, text, yes, fn, no = 'Keep playing') {
+  const sh = openSheet(`<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn primary big" id="y">${yes}</button><button class="btn big" id="n">${no}</button></div>`);
   sh.querySelector('#n').onclick = closeSheet; sh.querySelector('#y').onclick = () => { closeSheet(); fn(); };
 }
 // Premoves: every square your piece could reach by how it moves, like on big chess sites. The other side's
@@ -3040,7 +3040,7 @@ function showTheme(tab = S.ttab || 'look') {
   $('#admShots')?.addEventListener('change', e => { if (!isAdmin()) return; store.set('admin', { shots: e.target.checked }); hidePcs(false); toast(e.target.checked ? 'Screenshots allowed on this device' : 'Screenshot protection back on'); });
   $('#fbIdea')?.addEventListener('click', () => showFeedback('idea'));
   $('#getApp2')?.addEventListener('click', appSheet);
-  $('#wipe')?.addEventListener('click', () => { if (confirm('Delete all saved games? This cannot be undone.')) { store.set('games', []); store.set('current', null); toast('Saved games deleted'); } });
+  $('#wipe')?.addEventListener('click', () => confirmSheet('Delete all saved games?', 'This cannot be undone.', 'Delete all', () => { store.set('games', []); store.set('current', null); toast('Saved games deleted'); }, 'Cancel'));
 }
 // ---------- Bugs & ideas: sent to Kairos's to-do list (GitHub), where duplicates are merged ----------
 // What the app was doing, sent with a bug report (no names, no game moves, nothing you typed elsewhere).
@@ -3618,7 +3618,7 @@ async function showProfile(uid) {
   $('#toAcct')?.addEventListener('click', () => showAccount());
   $('#prep')?.addEventListener('click', () => reportName(p));
   $('#pch')?.addEventListener('click', () => challengeFriend(p));
-  $('#prm')?.addEventListener('click', async () => { if (!confirm(`Remove ${p.name} from your friends?`)) return; await removeFriend(uid).catch(() => {}); toast('Removed'); showProfile(uid); });
+  $('#prm')?.addEventListener('click', () => confirmSheet(`Remove ${esc(p.name)}?`, 'They will no longer be in your friends list.', 'Remove', async () => { await removeFriend(uid).catch(() => {}); toast('Removed'); showProfile(uid); }, 'Cancel'));
   $('#padd')?.addEventListener('click', async e => { if (needNet('Adding friends')) return; e.target.disabled = true; try { await addFriend(uid); toast(fs === 'received' ? `You and ${p.name} are now friends` : 'Friend request sent'); } catch { toast("Couldn't send. Try again."); } if (view === 'profile') setTimeout(() => showProfile(uid), 400); });
 }
 const playerRow = (p, extra = '') => `<div class="row prow"><button class="grow popen" data-p="${esc(p.uid)}"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)}</small></span></button>${extra}</div>`;
