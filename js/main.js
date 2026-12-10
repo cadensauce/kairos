@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=67';
-import { engine, evaluate } from './engine.js?v=67';
-import { sound, SOUND_THEMES } from './sound.js?v=67';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=67';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=67';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=67';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=68';
+import { engine, evaluate } from './engine.js?v=68';
+import { sound, SOUND_THEMES } from './sound.js?v=68';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=68';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=68';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=68';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=67';
-import { WORDS, WORD_GROUPS } from './words.js?v=67';
-import { PUZZLES } from './puzzles.js?v=67';
-import { ENDGAMES } from './endgames.js?v=67';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=67';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=67';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=68';
+import { WORDS, WORD_GROUPS } from './words.js?v=68';
+import { PUZZLES } from './puzzles.js?v=68';
+import { ENDGAMES } from './endgames.js?v=68';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=68';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=68';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -709,7 +709,7 @@ function showReplay(id, watched = false, given = null) {
   board.setFlip(!watched && g.mode !== 'local' && g.user === 'b');
   $('#flipb').onclick = () => { board.setFlip(!board.flip); rpDraw(false); };
   // Review any watched game like your own: accuracy, good and bad moves for both players, labels, game ratings.
-  $("#rpRev").onclick = () => { rpPause(); openReview(null, { id: 'watch:' + (g.id || g.date), wid: watched ? g.id : null, watch: true, mode: 'local', user: 'w', wn: names.w, bn: names.b, wr: g.wr || null, br: g.br || null, sans: g.sans, start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], review: g.review }); };
+  $("#rpRev").onclick = () => { rpPause(); openReview(null, { id: 'watch:' + (g.id || g.date), wid: watched ? g.id : null, watch: true, mode: 'local', user: 'w', wn: names.w, bn: names.b, wr: g.wr || null, br: g.br || null, sans: g.sans, start: g.start || null, result: g.result, reason: g.reason, date: g.date, mt: g.mt || [], tc: g.tc || null, review: g.review }); };
   $("#rpShare").onclick = () => shareSheet(g, watched); $("#rpAna").onclick = () => { rpPause(); RP.ex ? showAnalysis(RP.ex.c.fen(), [], 0, board.flip) : showAnalysis(g.start, g.sans, RP.ply, board.flip); };
   $("#rpSave")?.addEventListener("click", () => saveShared(g));
   $$('[data-rp]').forEach(b => b.onclick = () => rpGo(b.dataset.rp));
@@ -1519,7 +1519,7 @@ function showReview() {
   });
   board.setFlip((R.g.user === 'b') !== S.flip);
   $('#flipb').onclick = () => { S.flip = !S.flip; board.setFlip((R.g.user === 'b') !== S.flip); drawPly(false); };
-  $('#toReplay').onclick = () => showReplay(R.g.id);
+  $('#toReplay').onclick = () => R.g.watch ? showReplay(0, true, { id: 0, shared: true, white: R.g.wn, black: R.g.bn, sans: R.g.sans, start: R.g.start, result: R.g.result, reason: R.g.reason, date: R.g.date, mt: R.g.mt || [], tc: R.g.tc || null, wr: R.g.wr, br: R.g.br }) : showReplay(R.g.id);
   $("#rvShare").onclick = () => shareSheet(R.g); $("#rvAna").onclick = () => R.explore || R.retry ? showAnalysis(curFen(), [], 0, board.flip) : showAnalysis(R.g.start, R.g.sans, R.ply, board.flip);
   $$('[data-go]').forEach(b => b.onclick = () => rv(b.dataset.go));
   drawSummary(); drawPly(false);
@@ -1721,7 +1721,7 @@ function drawCline() {
   }
   // Kairos's move card: the move and its grade on one line, the score before and after, one plain sentence,
   // then three quick actions: Why (the full breakdown), Better move (played out on the board), Next key moment.
-  const keyOf = k => R.det && R.det.findIndex((x, j) => j >= k && RV_MARK.includes(x.cls) && (g.mode === 'local' || mine(g).has(x.mover)));
+  const keyOf = k => R.det && R.det.findIndex((x, j) => j >= k && RV_MARK.includes(x.cls) && (g.mode === 'local' || g.watch || mine(g).has(x.mover)));
   const card = (head, text, evs, details = '') => {
     const bd = R.ply ? R.det?.[R.ply - 1] : null, canBest = !!(bd?.bestUci && !bd.isBest && bd.cls !== 'forced'), nk = keyOf(R.ply);
     el.innerHTML = `<div class="rvk${bd ? ` t-${bd.cls}` : ''}"><div class="rvk-h">${head}${evs ? `<span class="rvk-ev">${evs}</span>` : ''}</div><p>${text}</p>
@@ -2135,7 +2135,7 @@ const uncheckedIds = () => store.get('games', []).filter(g => g.review?.v !== 3 
 const chkText = () => AC ? `Game ${AC.k + 1} of ${AC.n}${AC.m ? `: move ${AC.i} of ${AC.m}` : ''}…` : acFail >= 3 ? "The chess engine didn't load. It'll try again later." : 'Starting…';
 const chkShow = () => { const st = $('#chkStat'); if (st) st.textContent = chkText(); };
 async function autoCheck() {
-  if (AC || document.hidden || ENGINE_VIEWS.has(view) || acFail >= 3) return;
+  if (AC || PE || document.hidden || ENGINE_VIEWS.has(view) || acFail >= 3) return;
   const ids = uncheckedIds(); if (!ids.length) return;
   const stop = () => document.hidden || ENGINE_VIEWS.has(view);
   AC = { k: 0, n: ids.length, i: 0, m: 0 }; let done = 0;
@@ -3268,6 +3268,74 @@ async function lookupLichess(name) {
   const R = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid'], ['classical', 'Classical'], ['puzzle', 'Puzzles']].filter(([k]) => P[k]?.games).map(([k, l]) => ({ l, r: P[k].rating, best: null, n: P[k].games, prov: P[k].prov }));
   return { site: 'lichess', name: j.username || name, title: j.title || '', joined: j.createdAt, seen: j.seenAt, closed: !!(j.disabled || j.tosViolation), R, rec: { win: j.count?.win || 0, loss: j.count?.loss || 0, draw: j.count?.draw || 0 } };
 }
+// Projected Elo for any player: Kairos checks each of their recent games with the engine, then works it out the same
+// way as your own (Glicko over their results against each opponent's rating, mixed with how accurately they played).
+// It starts from scratch (800, very unsure), so it's Kairos's own estimate, not their site rating. Nothing is saved.
+const PEC = {}; let PE = null;
+const otherGameRating = (acc, n, opp, s) => {
+  const a = ratingFromAcc(acc); if (a == null) return null;
+  const prior = opp ? opp + (s == null ? 0 : 150 * (2 * s - 1)) : 1200, sdP = opp ? 250 : 600, sdA = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10));
+  const w = 1 / (sdA * sdA), wp = 1 / (sdP * sdP); return Math.round(clamp((a * w + prior * wp) / (w + wp), 100, 3000) / 50) * 50;
+};
+function projectOther(rows) {   // rows oldest first
+  let r = ELO_START, rd = RD_NEW, n = 0;
+  for (const x of rows) if (x.opp && x.s != null) { [r, rd] = glicko(r, rd, x.opp, BOT_RD, x.s); n++; }
+  const accs = rows.filter(x => x.n >= 10 && x.acc != null).map(x => x.acc);
+  if (accs.length) {
+    const m = ratingFromAcc(accs.reduce((a, b) => a + b, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
+    if (!n) { r = m; rd = Math.sqrt(v); } else { const w1 = 1 / (rd * rd), w2 = 1 / v; r = (r * w1 + m * w2) / (w1 + w2); rd = Math.sqrt(1 / (w1 + w2)); }
+  }
+  if (!n && !accs.length) return null;
+  return { elo: Math.round(clamp(r, 100, 3300) / 25) * 25, rd: Math.round(rd), n: Math.max(n, accs.length), acc: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : null };
+}
+async function projOther(key, p, games, site) {
+  const box = $('#lpe'); if (!box || PE) return;
+  const list = games.filter(g => g.sans?.length >= 6).slice(0, 10);
+  if (!list.length) { box.innerHTML = '<p class="sub">Not enough recent games to work this out.</p>'; return; }
+  const me = PE = { stop: false }, stale = () => me.stop || view !== 'lookup', rows = [];
+  $('#lpeGo')?.setAttribute('disabled', '');
+  const prog = (gi, i, m) => { const el = $('#lpe'); if (!el) return; const pct = Math.round((gi + (m ? i / m : 0)) / list.length * 100);
+    if (!el.querySelector('.peprog')) { el.innerHTML = `<div class="card peprog"><div class="grow"><b>Checking ${esc(p.name)}'s games</b><p class="sub" id="peTxt"></p><div class="pebar"><i></i></div></div><button class="btn sm" id="peStop">Stop</button></div>`; $('#peStop').onclick = () => { me.stop = true; }; }
+    $('#peTxt').textContent = `Game ${gi + 1} of ${list.length}: move ${Math.min(i + 1, m)} of ${m}`; el.querySelector('.pebar i').style.width = pct + '%'; };
+  let stopped = false;
+  try {
+    for (let gi = 0; gi < list.length; gi++) {
+      const g = list[gi]; let rp; try { rp = replay(g.sans, g.start); } catch { continue; }
+      const ev = [], m = rp.fens.length - 1;
+      for (let i = 0; i < rp.fens.length; i++) {
+        if (stale()) throw 'stop';
+        prog(gi, i, m);
+        const c = new Chess(rp.fens[i]);
+        if (c.isCheckmate()) ev.push({ cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
+        else if (c.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
+        else { const e = await evaluate(rp.fens[i], 'depth 10 movetime 150', stale, 2); if (!e) throw 'stop'; ev.push(e); }
+      }
+      const book = (() => { try { return bookPly({ sans: g.sans, start: g.start }); } catch { return 0; } })();
+      const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, 'Opponent', 0, book), mv = det.filter(d => d.mover === g.user);
+      const acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, s = g.result === '1/2-1/2' ? .5 : g.result === '1-0' || g.result === '0-1' ? ((g.result === '1-0') === (g.user === 'w') ? 1 : 0) : null;
+      rows.push({ g, acc, n: mv.length, s, opp: g.oppRating, gr: otherGameRating(acc, mv.length, g.oppRating, s) });
+    }
+  } catch (e) { stopped = true; if (e !== 'stop') console.warn('projected elo: ' + (e?.message || e)); }
+  if (PE === me) PE = null;
+  if (view !== 'lookup') return;
+  if (stopped && !rows.length) { $('#lpe').innerHTML = ''; $('#lpeGo')?.removeAttribute('disabled'); return; }
+  const res = { proj: projectOther(rows.slice().sort((a, b) => (a.g.date || 0) - (b.g.date || 0))), rows, part: stopped, of: list.length };
+  if (!stopped) PEC[key] = res;
+  drawPE(res, p, site); $('#lpeGo')?.removeAttribute('disabled');
+}
+function drawPE(res, p, site) {
+  const el = $('#lpe'); if (!el) return;
+  const pr = res.proj, real = p.R.filter(x => x.l !== 'Puzzles');
+  const o = x => x.s === 1 ? 'win' : x.s === 0 ? 'loss' : 'draw';
+  el.innerHTML = `<div class="card pecard">
+    <div class="pehead"><div><span class="opl">Projected Elo</span><div class="elo-n">${pr?.elo ?? '–'}${pr && pr.n < ELO_STEADY ? '<small>?</small>' : ''}</div></div>
+      ${pr ? `<div class="pemeta"><b>±${pr.rd}</b><small>how sure</small></div>${pr.acc != null ? `<div class="pemeta"><b>${Math.round(pr.acc)}%</b><small>accuracy</small></div>` : ''}` : ''}</div>
+    <p class="sub">Worked out like your own Projected Elo, from ${res.rows.length} recent game${res.rows.length === 1 ? '' : 's'}${res.part ? ` (stopped early, ${res.rows.length} of ${res.of} checked)` : ''}: each result against the opponent's rating, plus how accurately ${esc(p.name)} played. Kairos's own estimate, not an official rating.</p>
+    ${real.length ? `<p class="sub pereal">On ${SRC[site]}: ${real.map(x => `${x.l} <b>${x.r}</b>`).join(' · ')}</p>` : ''}
+    <div class="perows">${res.rows.map(x => `<div class="perow"><span class="res ${o(x)}">${{ win: 'W', loss: 'L', draw: '½' }[o(x)]}</span><span class="grow">vs ${esc(x.g.oppName)}${x.opp ? ` <small>(${x.opp})</small>` : ''}</span><span class="pea">${x.acc != null ? Math.round(x.acc) + '%' : '–'}</span><span class="peg">${x.gr ?? '–'}</span></div>`).join('')}
+      <div class="perow peh"><span></span><span class="grow"></span><span class="pea">accuracy</span><span class="peg">game rating</span></div></div>
+  </div>`;
+}
 let LOOK = null; // the last search, so Back from a replay shows the same results again
 function showLookup(site, name) {
   if (site === undefined) { site = LOOK?.site || store.get('lookSite', 'chesscom'); name = LOOK?.name || ''; }
@@ -3302,11 +3370,16 @@ function showLookup(site, name) {
         ${p.closed ? '<p class="sub">This account is closed.</p>' : ''}
         ${p.R.length ? `<div class="lrates">${p.R.map(x => `<div><span>${x.l}</span><b>${x.r}${x.prov ? '?' : ''}</b><small>${x.peak ? 'highest' : x.best ? `best ${x.best}` : x.n != null ? `${x.n.toLocaleString()} games` : ''}</small></div>`).join('')}</div>` : '<p class="sub">No rated games yet.</p>'}
         ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${p.rec.win.toLocaleString()} won · ${p.rec.draw.toLocaleString()} drawn · ${p.rec.loss.toLocaleString()} lost</small></div>` : ''}
+        ${games.length ? `<button class="btn lpeb" id="lpeGo">${I('chart')} Projected Elo</button>` : ''}
       </div>
+      <div id="lpe"></div>
       <div class="h">Recent games</div>
       <div class="list">${games.length ? games.map((g, i) => { const o = g.result === '1/2-1/2' ? 'draw' : (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
         return `<button class="row" data-lg="${i}"><span class="res ${o}">${{ win: 'W', loss: 'L', draw: '½' }[o]}</span><span class="grow"><b>${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.oppName)}</b><small>${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${ago(g.date)}</small></span>${I('next')}</button>`; }).join('') : '<p class="sub">No recent games found.</p>'}</div>
       ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Games › Watched.</p>' : ''}`;
+    const pk = s + ':' + p.name.toLowerCase();
+    $('#lpeGo')?.addEventListener('click', () => projOther(pk, p, games, s));
+    if (PEC[pk]) drawPE(PEC[pk], p, s);
     $$('[data-lg]').forEach(b => b.onclick = () => {
       const g = games[+b.dataset.lg];
       showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc, wr: g.user === 'w' ? g.myRating : g.oppRating, br: g.user === 'b' ? g.myRating : g.oppRating });

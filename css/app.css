@@ -1307,3 +1307,26 @@ html[data-look="minimal"] .graph.sw .sb.key { fill: var(--text); }
 .gtip { position: absolute; transform: translate(-50%, -115%); padding: 3px 8px; border-radius: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; z-index: 2; }
 .gi.t-brilliant { --c: var(--c-brilliant); } .gi.t-great { --c: var(--c-great); } .gi.t-best { --c: var(--c-best); } .gi.t-excellent { --c: var(--c-excellent); } .gi.t-good { --c: var(--c-good); } .gi.t-book { --c: var(--c-book); } .gi.t-inaccuracy { --c: var(--c-inaccuracy); } .gi.t-mistake { --c: var(--c-mistake); } .gi.t-miss { --c: var(--c-miss); } .gi.t-missedWin { --c: var(--c-missedWin); } .gi.t-blunder { --c: var(--c-blunder); } .gi.t-forced { --c: var(--c-forced); }
 .rvw .side > * { flex: none; }
+/* Projected Elo for a looked-up player */
+.lpeb { margin-top: var(--s3); width: 100%; }
+#lpe:not(:empty) { margin-top: var(--s3); }
+.peprog { display: flex; align-items: center; gap: var(--s3); }
+.pebar { height: 6px; border-radius: 99px; background: var(--panel-3); overflow: hidden; margin-top: 8px; }
+.pebar i { display: block; height: 100%; width: 0; background: var(--text); transition: width .3s; }
+.pecard { display: grid; gap: var(--s2); }
+.pehead { display: flex; align-items: flex-end; gap: var(--s5); flex-wrap: wrap; }
+.pehead .elo-n { font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.pehead .elo-n small { font-size: 22px; color: var(--muted); }
+.pemeta { display: grid; padding-bottom: 4px; }
+.pemeta b { font-size: 18px; } .pemeta small { color: var(--muted); font-size: var(--fs-xs); }
+.pereal b { color: var(--text); }
+.perows { display: grid; margin-top: var(--s2); border-top: 1px solid var(--line); }
+.perow { display: flex; align-items: center; gap: var(--s3); padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); min-width: 0; }
+.perow .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perow small { color: var(--muted); }
+.perow .res { width: 24px; height: 24px; font-size: 11px; flex: none; }
+.perow .pea, .perow .peg { width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.perow .peg { font-weight: 700; }
+.perow.peh { border-bottom: 0; padding-top: 4px; font-size: var(--fs-xs); color: var(--faint); }
+.perow.peh .peg { font-weight: 400; }
+@media (max-width: 380px) { .perow .pea, .perow .peg { width: 52px; } }
