@@ -1360,5 +1360,12 @@ button.oprow2:hover { background: var(--panel-2); }
 .anlines { grid-template-columns: minmax(0, 1fr); } .anl { min-width: 0; overflow: hidden; }
 .stack { grid-template-columns: minmax(0, 1fr); } .stack > .btn { white-space: normal; height: auto; min-height: 44px; padding-block: 8px; text-align: center; }
 .clrow .opm { white-space: normal; }
+.ladhead { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s3); }
+.ladhead b { display: block; margin-top: 2px; }
+.lad .row { display: flex; align-items: center; gap: var(--s3); }
+.lad .row small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.lad-lock { opacity: .45; }
+.lad-now { box-shadow: inset 3px 0 0 var(--ac, var(--text)); }
+.ladmsg { margin: 0 0 var(--s3); }
 [data-seg="bstyle"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 420px) { [data-seg="bstyle"] { grid-template-columns: 1fr 1fr; } }

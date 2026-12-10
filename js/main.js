@@ -394,10 +394,31 @@ function showGames() {
   autoImport();
 }
 
+// ---------- Bot ladder: beat each bot to unlock the next one, from the weakest up to the final boss. Only wins count;
+// a draw or a loss just means try again. Saved on this device (and synced with your account like other progress).
+const ladder = () => store.get('ladder', { rung: 0 });
+function ladderWin(i) {
+  const l = ladder();
+  if (i === l.rung) { if (i < BOTS.length - 1) l.rung = i + 1; else l.done = 1; store.set('ladder', l); return true; }
+  return false;
+}
+const ladderNext = () => Math.min(ladder().rung, BOTS.length - 1);
+const playLadder = () => startGame({ mode: 'bot', bot: ladderNext(), user: Math.random() < .5 ? 'w' : 'b', time: botTime(), ladder: true });
+function showLadder() {
+  const l = ladder(), cur = ladderNext();
+  screen('ladder', `${topbar('Bot ladder')}<p class="sub pgsub">Beat each bot to unlock the next one, all the way up to ${BOTS[BOTS.length - 1].name}. Only wins count. You get a random color each game.</p>
+    <div class="card ladhead"><div class="grow"><span class="opl">${l.done ? 'Ladder complete' : `Rung ${cur + 1} of ${BOTS.length}`}</span><b>${l.done ? 'You beat every bot!' : `Up next: ${BOTS[cur].name} (${eloText(BOTS[cur])})`}</b></div><button class="btn primary" id="ladGo">${I('play')} Play ${BOTS[cur].name}</button></div>
+    <div class="list lad">${BOTS.map((b, i) => { const st = i < l.rung || l.done ? 'beat' : i === cur ? 'now' : 'lock';
+      return `<div class="row lad-${st}">${avatar(b)}<span class="grow"><b>${b.name}</b><small>${eloText(b)}</small></span>${st === 'beat' ? '<span class="chip ok">Beaten</span>' : st === 'now' ? '<span class="chip">Up next</span>' : '<span class="chip">Locked</span>'}</div>`; }).reverse().join('')}</div>`, { wide: true, nav: 'bots' });
+  $('#ladGo').onclick = playLadder;
+  $('.lad-now')?.scrollIntoView({ block: 'center' });
+}
+
 // ---------- Bot picker ----------
 function showBots() {
   engine.start().catch(() => {}); botEngine.start().catch(() => {});
   screen('bots', `${pageHead('Play', 'Pick a bot, or play a friend online or on this device.')}
+    <button class="tile friendrow" id="toLadder"><span class="ti">${I('medal')}</span><span class="grow"><b>Bot ladder</b><small>${ladder().done ? 'Complete! You beat every bot.' : `Rung ${ladderNext() + 1} of ${BOTS.length}: beat ${BOTS[ladderNext()].name} to climb`}</small></span>${I('next')}</button>
     <button class="tile friendrow" id="toFriend"><span class="ti">${I('users')}</span><span class="grow"><b>Play a friend</b><small>Online with a link, or two people on one device</small></span>${I('next')}</button>
     <div class="botwrap">
       <div class="botcol">
@@ -412,7 +433,7 @@ function showBots() {
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
     </div>`, { wide: true });
-  $('#toFriend').onclick = showFriend;
+  $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder;
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
@@ -940,7 +961,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   S.flip = false; thinking = null;
@@ -957,7 +978,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1259,6 +1280,7 @@ function finish(result, reason, quiet) {
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
+  if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
@@ -1285,17 +1307,18 @@ function resultSheet() {
     : o === 'loss' ? (G.reason === 'Checkmate' ? 'This one ended in checkmate. The review shows where it turned, and what to watch for next time.' : 'Every loss teaches something. The review points out the few moves that mattered most.')
     : 'A draw. The review shows where either side could have pushed for more.';
   const gr = G.grades || {}, shown = ['great', 'best', 'excellent'].filter(k => gr[k]);
+  const lad = G.ladder ? (G.climbed ? (ladder().done ? `<p class="ladmsg"><b>Ladder complete!</b> You beat every bot.</p>` : `<p class="ladmsg"><b>Rung up!</b> Next on the ladder: ${BOTS[ladderNext()].name} (${eloText(BOTS[ladderNext()])}).</p>`) : `<p class="ladmsg">Win to climb the ladder. Try ${BOTS[G.bot].name} again.</p>`) : '';
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div><div><span class="opl">Win streak</span><b>${streak}</b></div></div>` : ''}
-    <div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
+    ${lad}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
-    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.cb ? 'New position' : 'New game'}</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : 'Play again'}</button></div></div>`);
+    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
   sh.querySelector('#rv').onclick = () => openReview(G.id);
-  sh.querySelector('#ag').onclick = () => { closeSheet(); rematch(); };
-  sh.querySelector('#nw').onclick = () => { if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
+  sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); rematch(); };
+  sh.querySelector('#nw').onclick = () => { if (G.ladder) return showLadder(); if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
   sh.querySelector('#rx').onclick = closeSheet;
 }
 function rematch() {
