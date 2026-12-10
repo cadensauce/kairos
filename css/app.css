@@ -1395,3 +1395,5 @@ button.oprow2:hover { background: var(--panel-2); }
 .tmcap { font-size: var(--fs-xs); margin: 6px 0 2px; }
 @media (max-width: 420px) { .ttabs { gap: 0; } .ttabs button { flex: 1 1 auto; padding: 10px 4px; font-size: var(--fs-sm); } }
 @media (max-width: 380px) { .ttabs { display: grid; grid-template-columns: repeat(3, 1fr); } .ttabs button { padding: 9px 4px; } }
+.wk .stats em { display: block; font-style: normal; font-size: var(--fs-xs); color: var(--faint); margin-top: 2px; min-height: 1.3em; } .wk .stats em.up { color: var(--good); } .wk .stats { margin-top: var(--s2); }
+.wk .stats div { background: none; border: 0; padding: 4px 0; } .wk .stats span { font-size: var(--fs-xs); }

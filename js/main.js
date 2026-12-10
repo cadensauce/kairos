@@ -2169,6 +2169,16 @@ function drawOpenings(games) {
     <p class="tiny">Score counts a win as 1 and a draw as half. Tap an opening to review your latest game with it.</p></div>`;
   box.querySelectorAll('[data-oplast]').forEach(b => b.onclick = () => openReview(+b.dataset.oplast));
 }
+// Last 7 days compared with the 7 days before: games, wins, average accuracy and minutes played (your own games).
+function weekCard(games) {
+  const now = Date.now(), D = 864e5, own = ownGames(games).filter(g => g.result && g.result !== '*');
+  const span = (a, b) => own.filter(g => (g.date || 0) > now - b * D && (g.date || 0) <= now - a * D);
+  const st = l => { const acc = l.map(g => g.sum?.acc).filter(x => x != null); return { n: l.length, w: l.filter(g => outcome(g) === 'win').length, acc: acc.length ? Math.round(acc.reduce((x, y) => x + y, 0) / acc.length) : null, min: Math.round(l.reduce((t, g) => t + (g.mt || []).reduce((x, y) => x + y, 0), 0) / 60000) }; };
+  const a = st(span(0, 7)), b = st(span(7, 14));
+  if (!a.n && !b.n) return '';
+  const d = (x, y, u = '') => !b.n || x == null || y == null || x === y ? '<em></em>' : `<em class="${x > y ? 'up' : ''}">${x > y ? '+' : ''}${x - y}${u} vs before</em>`;
+  return `<div class="card wk"><div class="ch">Last 7 days</div><div class="stats s4"><div><b>${a.n}</b><span>Games</span>${d(a.n, b.n)}</div><div><b>${a.w}</b><span>Wins</span>${d(a.w, b.w)}</div><div><b>${a.acc != null ? a.acc + '%' : '–'}</b><span>Accuracy</span>${d(a.acc, b.acc, '%')}</div><div><b>${a.min < 1 && a.n ? '<1' : a.min}m</b><span>Played</span>${d(a.min, b.min, 'm')}</div></div></div>`;
+}
 function showProgress() {
   checkBadges();
   refreshCal();
@@ -2191,6 +2201,7 @@ function showProgress() {
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
+        ${weekCard(games)}
         ${unchecked.length ? `<div class="card chk"><b>Checking ${unchecked.length} game${unchecked.length > 1 ? 's' : ''}</b><p class="sub" id="chkStat">${chkText()}</p></div>` : ''}
         <div class="card"><div class="ch">By part of the game</div>${['opening', 'middlegame', 'endgame'].map(p => { const v = ph(p); return `<div class="phrow"><span>${LABEL_PH[p]}</span><div class="phbar"><i style="width:${v ?? 0}%"></i></div><b>${v != null ? Math.round(v) + '%' : '–'}</b></div>`; }).join('')}</div>
       </div>
