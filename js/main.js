@@ -422,9 +422,8 @@ function showLadder() {
   screen('ladder', `${topbar('Bot ladder')}<p class="sub pgsub">Beat each bot to unlock the next one, all the way up to ${BOTS[BOTS.length - 1].name}. Only wins count. You get a random color each game.</p>
     <div class="card ladhead"><div class="grow"><span class="opl">${l.done ? 'Ladder complete' : `Rung ${cur + 1} of ${BOTS.length}`}</span><b>${l.done ? 'You beat every bot!' : `Up next: ${BOTS[cur].name} (${eloText(BOTS[cur])})`}</b></div><button class="btn primary" id="ladGo">${I('play')} Play ${BOTS[cur].name}</button></div>
     <div class="list lad">${BOTS.map((b, i) => { const st = i < l.rung || l.done ? 'beat' : i === cur ? 'now' : 'lock';
-      return `<div class="row lad-${st}">${avatar(b)}<span class="grow"><b>${b.name}</b><small>${eloText(b)}</small></span>${st === 'beat' ? '<span class="chip ok">Beaten</span>' : st === 'now' ? '<span class="chip">Up next</span>' : '<span class="chip">Locked</span>'}</div>`; }).reverse().join('')}</div>`, { wide: true, nav: 'bots' });
+      return `<div class="row lad-${st}">${avatar(b)}<span class="grow"><b>${b.name}</b><small>${eloText(b)}</small></span>${st === 'beat' ? '<span class="chip ok">Beaten</span>' : st === 'now' ? '<span class="chip">Up next</span>' : '<span class="chip">Locked</span>'}</div>`; }).join('')}</div>`, { wide: true, nav: 'bots' });
   $('#ladGo').onclick = playLadder;
-  $('.lad-now')?.scrollIntoView({ block: 'center' });
 }
 
 // ---------- Bot picker ----------
