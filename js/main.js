@@ -3863,7 +3863,7 @@ function playFromSheet(fen) {
 function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
   const c = new Chess(fen || undefined), line = [];
   for (const s of sans) { try { const m = c.move(s); line.push({ san: m.san, from: m.from, to: m.to, flags: m.flags, captured: m.captured, promotion: m.promotion, fen: c.fen() }); } catch { break; } }
-  AN = { start: fen || START_FEN, line, cur: clamp(cur, 0, line.length), evc: {}, tok: 0, best: false };
+  AN = { start: fen || START_FEN, line, cur: clamp(cur, 0, line.length), evc: {}, tok: 0, best: false, thr: store.get('anThr', false), thc: {} };
   screen('analysis', `${topbar('Analysis board', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
@@ -3907,20 +3907,33 @@ function anGo(k) {
   anDraw(true); anEval();
 }
 async function anEval() {
-  const a = AN, fen = anFen(), tok = ++a.tok; if (a.evc[fen]) return;
+  const a = AN, fen = anFen(), tok = ++a.tok; if (a.evc[fen]) return anThreat();
   const c = new Chess(fen);
   if (c.isGameOver()) { a.evc[fen] = { cp: c.isCheckmate() ? (c.turn() === 'w' ? -10000 : 10000) : 0, mate: c.isCheckmate() ? 0 : null, best: null, pv: [] }; return anDraw(false); }
   try {
     const ev = await evaluate(fen, 'depth 15 movetime 1000', () => AN !== a || tok !== a.tok);
     if (!ev || AN !== a) return;
-    a.evc[fen] = ev; if (anFen() === fen) anDraw(false);
+    a.evc[fen] = ev; if (anFen() === fen) { anDraw(false); anThreat(); }
   } catch { if (AN === a && anFen() === fen) { const el = $('#aninfo'); if (el) el.innerHTML = `<div class="mcard"><p class="sub">The chess engine didn't load. Check your connection.</p></div>`; } }
+}
+// Threats: what the other side would play if it were their move (the engine looks at the same position with the
+// turn passed). Not shown when the side to move is in check.
+async function anThreat() {
+  const a = AN, fen = anFen(); if (!a?.thr || (a.thc ||= {})[fen] !== undefined) return;
+  const c = new Chess(fen); if (c.isGameOver() || c.inCheck()) { a.thc[fen] = null; return; }
+  const p = fen.split(' '); p[1] = p[1] === 'w' ? 'b' : 'w'; p[3] = '-'; const nf = p.join(' ');
+  let ev = null; try { ev = await evaluate(nf, 'depth 12 movetime 600', () => AN !== a || anFen() !== fen); } catch {}
+  if (AN !== a || anFen() !== fen) return;
+  const mv = ev?.best ? moveOf(nf, ev.best) : null;
+  a.thc[fen] = mv ? { uci: ev.best, san: mv.san, who: p[1] === 'w' ? 'White' : 'Black' } : null;
+  anDraw(false);
 }
 function anDraw(animate) {
   if (view !== 'analysis' || !AN || !board) return;
   const fen = anFen(), c = new Chess(fen), m = AN.cur ? AN.line[AN.cur - 1] : null, ev = AN.evc[fen], over = c.isGameOver();
   board.set(fen, { animate, last: m ? { from: m.from, to: m.to } : null, check: checkOf(c) });
-  board.setArrows(AN.best && ev?.best && !over ? [arr(ev.best, 'best')] : []);
+  const th = AN.thr && !over ? AN.thc?.[fen] : null;
+  board.setArrows([AN.best && ev?.best && !over ? arr(ev.best, 'best') : null, th ? arr(th.uci, 'bad') : null].filter(Boolean));
   { const sans = AN.line.slice(0, AN.cur).map(x => x.san), key = AN.start + '|' + sans.join(' '), lab = AN.cur ? AN.lab?.[key] : null;
     board.setBadge(lab && m ? { sq: m.to, cls: lab } : null);
     if (AN.cur && !lab && AN.labBusy !== key) { const a = AN; a.labBusy = key; labelLast(sans, a.start === START_FEN ? null : a.start, () => AN !== a || view !== 'analysis').then(l => { if (a.labBusy === key) a.labBusy = null; if (!l) return; (a.lab ||= {})[key] = l; if (AN === a && view === 'analysis' && a.start + '|' + a.line.slice(0, a.cur).map(x => x.san).join(' ') === key) anDraw(false); }); } }
@@ -3931,9 +3944,11 @@ function anDraw(animate) {
   $('#aninfo').innerHTML = `<div class="mcard"><div class="clh">${(l => l ? `<span class="tag t-${l}">${SYM[l] || ''} ${esc(m.san)} · ${LABEL[l]}</span>` : `<span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span>`)(AN.cur && m ? AN.lab?.[AN.start + '|' + AN.line.slice(0, AN.cur).map(x => x.san).join(' ')] : null)}<span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
     <p>${esc(st)}</p>
     ${AN.best && bm ? `<div class="why good"><b>Best move: ${esc(bm.san)}</b><ul>${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-    ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button></div>`}
+    ${th ? `<div class="why bad"><b>Threat: ${th.who} wants to play ${esc(th.san)}</b></div>` : ''}
+    ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button><button class="btn sm" id="anThr">${AN.thr ? 'Hide threats' : 'Show threats'}</button></div>`}
     <p class="tiny">Move pieces for both sides to try any idea. Moves you play from an earlier spot replace the ones after it.</p></div>`;
   $('#anBest')?.addEventListener('click', () => { AN.best = !AN.best; anDraw(false); });
+  $('#anThr')?.addEventListener('click', () => { AN.thr = !AN.thr; store.set('anThr', AN.thr); anDraw(false); if (AN.evc[anFen()]) anThreat(); });
   const el = $('#anlist'), [, side, , , , n] = AN.start.split(' '), off = side === 'b' ? 1 : 0, n0 = +n || 1;
   const chip = j => j < 0 || j >= AN.line.length ? '<span></span>' : `<button class="chip2${AN.cur === j + 1 ? ' on' : ''}" data-anp="${j + 1}">${esc(AN.line[j].san)}</button>`;
   let h = ''; for (let k = -off; k < AN.line.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
