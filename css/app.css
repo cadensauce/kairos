@@ -1330,3 +1330,4 @@ html[data-look="minimal"] .graph.sw .sb.key { fill: var(--text); }
 .perow.peh { border-bottom: 0; padding-top: 4px; font-size: var(--fs-xs); color: var(--faint); }
 .perow.peh .peg { font-weight: 400; }
 @media (max-width: 380px) { .perow .pea, .perow .peg { width: 52px; } }
+.perows { max-height: 420px; overflow: auto; scrollbar-width: thin; }

@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=68';
-import { engine, evaluate } from './engine.js?v=68';
-import { sound, SOUND_THEMES } from './sound.js?v=68';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=68';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=68';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=68';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=69';
+import { engine, evaluate } from './engine.js?v=69';
+import { sound, SOUND_THEMES } from './sound.js?v=69';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=69';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=69';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=69';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=68';
-import { WORDS, WORD_GROUPS } from './words.js?v=68';
-import { PUZZLES } from './puzzles.js?v=68';
-import { ENDGAMES } from './endgames.js?v=68';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=68';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=68';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=69';
+import { WORDS, WORD_GROUPS } from './words.js?v=69';
+import { PUZZLES } from './puzzles.js?v=69';
+import { ENDGAMES } from './endgames.js?v=69';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=69';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=69';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -3166,14 +3166,15 @@ const CC_LOSS = { checkmated: 'Checkmate', resigned: 'Resigned', timeout: 'Out o
 const CC_DRAW = { agreed: 'Draw agreed', repetition: 'Repetition', stalemate: 'Stalemate', insufficient: 'Not enough pieces', '50move': '50-move rule', timevsinsufficient: 'Draw' };
 // Time each move took, from the clock left after every move (ms), the starting time and the increment.
 const spentMs = (left, base, inc) => left.map((c, i) => Math.max(100, Math.round((i >= 2 ? left[i - 2] : base) - c + inc)));
-async function fetchLichess(name, max = 25) {
-  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(name)}?max=${max}&clocks=true&moves=true&finished=true`, { headers: { Accept: 'application/x-ndjson' } });
+async function fetchLichess(name, max = 25, o = {}) {
+  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(name)}?${o.since ? `since=${o.since}&rated=true` : `max=${max}`}&clocks=true&moves=true&finished=true`, { headers: { Accept: 'application/x-ndjson' } });
   if (r.status === 404) throw new Error('nouser');
   if (!r.ok) throw new Error('net');
   const out = [], me0 = name.toLowerCase();
   for (const line of (await r.text()).split('\n')) {
     if (!line.trim()) continue;
     let x; try { x = JSON.parse(line); } catch { continue; }
+    if (o.std && (x.variant !== 'standard' || x.initialFen || (o.rated && !x.rated))) continue;
     if (!['standard', 'fromPosition'].includes(x.variant) || !x.moves || ['aborted', 'noStart', 'created', 'started', 'unknownFinish'].includes(x.status)) continue;
     const wn = x.players?.white?.user?.name || 'Anonymous', bn = x.players?.black?.user?.name || 'Anonymous';
     const me = wn.toLowerCase() === me0 ? 'w' : bn.toLowerCase() === me0 ? 'b' : null; if (!me) continue;
@@ -3184,21 +3185,23 @@ async function fetchLichess(name, max = 25) {
   }
   return out;
 }
-async function fetchChesscom(name, nMonths = 3) {
+async function fetchChesscom(name, nMonths = 3, o = {}) {
   const me0 = name.toLowerCase(), a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(me0)}/games/archives`);
   if (a.status === 404) throw new Error('nouser');
   if (!a.ok) throw new Error('net');
   const months = ((await a.json()).archives || []).slice(-nMonths).reverse(), out = [];
   for (const m of months) {
-    if (out.length >= 25) break;
+    if (out.length >= (o.all ? 1e9 : 25)) break;
     const r = await fetch(m); if (!r.ok) continue;
     for (const x of ((await r.json()).games || []).reverse()) {
-      if (out.length >= 25) break;
+      if (out.length >= (o.all ? 1e9 : 25)) break;
       if (x.rules !== 'chess' || !x.pgn) continue;
+      if ((o.rated && !x.rated) || (o.since && (x.end_time || 0) * 1000 < o.since)) continue;
       const me = x.white?.username?.toLowerCase() === me0 ? 'w' : x.black?.username?.toLowerCase() === me0 ? 'b' : null; if (!me) continue;
       const c = new Chess(); try { c.loadPgn(x.pgn); } catch { continue; }
       const sans = c.history(); if (!sans.length) continue;
       const fen = x.pgn.match(/\[FEN "([^"]+)"\]/)?.[1], start = fen && fen !== START_FEN ? fen : null;
+      if (o.std && start) continue;
       const wr = x.white.result, br = x.black.result, result = wr === 'win' ? '1-0' : br === 'win' ? '0-1' : '1/2-1/2';
       const reason = result === '1/2-1/2' ? CC_DRAW[wr] || 'Draw' : CC_LOSS[result === '1-0' ? br : wr] || 'Game over';
       const tc = String(x.time_control || ''), left = [...x.pgn.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(k => ((+k[1] * 60 + +k[2]) * 60 + +k[3]) * 1000);
@@ -3271,7 +3274,7 @@ async function lookupLichess(name) {
 // Projected Elo for any player: Kairos checks each of their recent games with the engine, then works it out the same
 // way as your own (Glicko over their results against each opponent's rating, mixed with how accurately they played).
 // It starts from scratch (800, very unsure), so it's Kairos's own estimate, not their site rating. Nothing is saved.
-const PEC = {}; let PE = null;
+const PEC = {}, PEG = {}, PE_DAYS = 60; let PE = null;   // PEG: checked games by id, so a second run skips them
 const otherGameRating = (acc, n, opp, s) => {
   const a = ratingFromAcc(acc); if (a == null) return null;
   const prior = opp ? opp + (s == null ? 0 : 150 * (2 * s - 1)) : 1200, sdP = opp ? 250 : 600, sdA = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10));
@@ -3290,36 +3293,49 @@ function projectOther(rows) {   // rows oldest first
 }
 async function projOther(key, p, games, site) {
   const box = $('#lpe'); if (!box || PE) return;
-  const list = games.filter(g => g.sans?.length >= 6).slice(0, 10);
-  if (!list.length) { box.innerHTML = '<p class="sub">Not enough recent games to work this out.</p>'; return; }
+  void games;
   const me = PE = { stop: false }, stale = () => me.stop || view !== 'lookup', rows = [];
   $('#lpeGo')?.setAttribute('disabled', '');
-  const prog = (gi, i, m) => { const el = $('#lpe'); if (!el) return; const pct = Math.round((gi + (m ? i / m : 0)) / list.length * 100);
-    if (!el.querySelector('.peprog')) { el.innerHTML = `<div class="card peprog"><div class="grow"><b>Checking ${esc(p.name)}'s games</b><p class="sub" id="peTxt"></p><div class="pebar"><i></i></div></div><button class="btn sm" id="peStop">Stop</button></div>`; $('#peStop').onclick = () => { me.stop = true; }; }
-    $('#peTxt').textContent = `Game ${gi + 1} of ${list.length}: move ${Math.min(i + 1, m)} of ${m}`; el.querySelector('.pebar i').style.width = pct + '%'; };
+  box.innerHTML = `<div class="card peprog"><div class="grow"><b>Finding ${esc(p.name)}'s games</b><p class="sub">Every rated game from the last 2 months…</p></div></div>`;
+  // Every rated game of normal chess from the last 2 months. Custom games (a set-up start position, Chess960 and other
+  // variants) and unrated games are left out.
+  let list; const since = Date.now() - PE_DAYS * 864e5;
+  try { list = site === 'lichess' ? await fetchLichess(p.name, 0, { since, rated: true, std: true }) : await fetchChesscom(p.name, 3, { all: true, rated: true, std: true, since }); }
+  catch { if (PE === me) PE = null; if (view === 'lookup') { $('#lpe').innerHTML = `<p class="sub">Couldn't load their games from ${SRC[site]}. Try again in a moment.</p>`; $('#lpeGo')?.removeAttribute('disabled'); } return; }
+  list = list.filter(g => g.sans?.length).sort((a, b) => (b.date || 0) - (a.date || 0));
+  if (!list.length) { if (PE === me) PE = null; $('#lpe').innerHTML = `<p class="sub">${esc(p.name)} has no rated games in the last 2 months, so there's nothing to work it out from.</p>`; $('#lpeGo')?.removeAttribute('disabled'); return; }
+  // Thinking time per position shrinks for big lists, so even hundreds of games finish in a few minutes.
+  const total = list.reduce((s, g) => s + g.sans.length + 1, 0), mt = clamp(Math.round(240000 / total), 40, 150), t0 = Date.now(); let done = 0;
+  const prog = (gi, i, m) => { const el = $('#lpe'); if (!el) return; const pct = Math.round(done / total * 100);
+    if (!el.querySelector('#peStop')) { el.innerHTML = `<div class="card peprog"><div class="grow"><b>Checking ${esc(p.name)}'s games</b><p class="sub" id="peTxt"></p><div class="pebar"><i></i></div></div><button class="btn sm" id="peStop">Stop</button></div>`; $('#peStop').onclick = () => { me.stop = true; }; }
+    const left = done > 30 ? Math.round((Date.now() - t0) / done * (total - done) / 1000) : null;
+    $('#peTxt').textContent = `Game ${gi + 1} of ${list.length}: move ${Math.min(i + 1, m)} of ${m}${left != null ? ` · about ${left >= 90 ? Math.round(left / 60) + ' min' : left + ' s'} left` : ''}`; el.querySelector('.pebar i').style.width = pct + '%'; };
   let stopped = false;
   try {
     for (let gi = 0; gi < list.length; gi++) {
-      const g = list[gi]; let rp; try { rp = replay(g.sans, g.start); } catch { continue; }
+      const g = list[gi], s = g.result === '1/2-1/2' ? .5 : g.result === '1-0' || g.result === '0-1' ? ((g.result === '1-0') === (g.user === 'w') ? 1 : 0) : null;
+      const hit = PEG[g.ext]; if (hit) { rows.push({ g, s, opp: g.oppRating, ...hit }); done += g.sans.length + 1; continue; }
+      let rp; try { rp = replay(g.sans, g.start); } catch { rows.push({ g, s, opp: g.oppRating, acc: null, n: 0, gr: null }); done += g.sans.length + 1; continue; }
       const ev = [], m = rp.fens.length - 1;
       for (let i = 0; i < rp.fens.length; i++) {
         if (stale()) throw 'stop';
-        prog(gi, i, m);
+        prog(gi, i, m); done++;
         const c = new Chess(rp.fens[i]);
         if (c.isCheckmate()) ev.push({ cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
         else if (c.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
-        else { const e = await evaluate(rp.fens[i], 'depth 10 movetime 150', stale, 2); if (!e) throw 'stop'; ev.push(e); }
+        else { const e = await evaluate(rp.fens[i], `depth 10 movetime ${mt}`, stale, 2); if (!e) throw 'stop'; ev.push(e); }
       }
       const book = (() => { try { return bookPly({ sans: g.sans, start: g.start }); } catch { return 0; } })();
       const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, 'Opponent', 0, book), mv = det.filter(d => d.mover === g.user);
-      const acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, s = g.result === '1/2-1/2' ? .5 : g.result === '1-0' || g.result === '0-1' ? ((g.result === '1-0') === (g.user === 'w') ? 1 : 0) : null;
-      rows.push({ g, acc, n: mv.length, s, opp: g.oppRating, gr: otherGameRating(acc, mv.length, g.oppRating, s) });
+      const acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, r = { acc, n: mv.length, gr: otherGameRating(acc, mv.length, g.oppRating, s) };
+      if (g.ext) PEG[g.ext] = r; rows.push({ g, s, opp: g.oppRating, ...r });
     }
   } catch (e) { stopped = true; if (e !== 'stop') console.warn('projected elo: ' + (e?.message || e)); }
+  // Games not checked yet (Stop pressed) still count by their result.
+  const checked = rows.length; if (stopped) for (const g of list.slice(rows.length)) rows.push({ g, s: g.result === '1/2-1/2' ? .5 : (g.result === '1-0') === (g.user === 'w') ? 1 : 0, opp: g.oppRating, acc: null, n: 0, gr: null });
   if (PE === me) PE = null;
   if (view !== 'lookup') return;
-  if (stopped && !rows.length) { $('#lpe').innerHTML = ''; $('#lpeGo')?.removeAttribute('disabled'); return; }
-  const res = { proj: projectOther(rows.slice().sort((a, b) => (a.g.date || 0) - (b.g.date || 0))), rows, part: stopped, of: list.length };
+  const res = { proj: projectOther(rows.slice().sort((a, b) => (a.g.date || 0) - (b.g.date || 0))), rows, part: stopped, checked, of: list.length };
   if (!stopped) PEC[key] = res;
   drawPE(res, p, site); $('#lpeGo')?.removeAttribute('disabled');
 }
@@ -3330,9 +3346,9 @@ function drawPE(res, p, site) {
   el.innerHTML = `<div class="card pecard">
     <div class="pehead"><div><span class="opl">Projected Elo</span><div class="elo-n">${pr?.elo ?? '–'}${pr && pr.n < ELO_STEADY ? '<small>?</small>' : ''}</div></div>
       ${pr ? `<div class="pemeta"><b>±${pr.rd}</b><small>how sure</small></div>${pr.acc != null ? `<div class="pemeta"><b>${Math.round(pr.acc)}%</b><small>accuracy</small></div>` : ''}` : ''}</div>
-    <p class="sub">Worked out like your own Projected Elo, from ${res.rows.length} recent game${res.rows.length === 1 ? '' : 's'}${res.part ? ` (stopped early, ${res.rows.length} of ${res.of} checked)` : ''}: each result against the opponent's rating, plus how accurately ${esc(p.name)} played. Kairos's own estimate, not an official rating.</p>
+    <p class="sub">Worked out like your own Projected Elo, from every rated game ${esc(p.name)} played on ${SRC[site]} in the last 2 months (${res.of} game${res.of === 1 ? '' : 's'}; custom games, variants and unrated games left out)${res.part ? `. Stopped early: ${res.checked} checked move by move, the rest count by result only` : ''}. Each result counts against the opponent's rating, plus how accurately they played. Kairos's own estimate, not an official rating.</p>
     ${real.length ? `<p class="sub pereal">On ${SRC[site]}: ${real.map(x => `${x.l} <b>${x.r}</b>`).join(' · ')}</p>` : ''}
-    <div class="perows">${res.rows.map(x => `<div class="perow"><span class="res ${o(x)}">${{ win: 'W', loss: 'L', draw: '½' }[o(x)]}</span><span class="grow">vs ${esc(x.g.oppName)}${x.opp ? ` <small>(${x.opp})</small>` : ''}</span><span class="pea">${x.acc != null ? Math.round(x.acc) + '%' : '–'}</span><span class="peg">${x.gr ?? '–'}</span></div>`).join('')}
+    <div class="perows">${res.rows.slice(0, 300).map(x => `<div class="perow"><span class="res ${o(x)}">${{ win: 'W', loss: 'L', draw: '½' }[o(x)]}</span><span class="grow">vs ${esc(x.g.oppName)}${x.opp ? ` <small>(${x.opp})</small>` : ''}</span><span class="pea">${x.acc != null ? Math.round(x.acc) + '%' : '–'}</span><span class="peg">${x.gr ?? '–'}</span></div>`).join('')}
       <div class="perow peh"><span></span><span class="grow"></span><span class="pea">accuracy</span><span class="peg">game rating</span></div></div>
   </div>`;
 }
