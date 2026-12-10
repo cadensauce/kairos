@@ -1360,3 +1360,4 @@ button.perow:hover { background: var(--panel-2); }
   .botcol > .sticky { order: 4; }
 }
 .feat small, .lookc small { font-size: var(--fs-sm); }
+@media (hover: none) and (pointer: coarse) { p.tiny.pc-only { display: none !important; } }   /* mouse and keyboard tips: not on touch screens */
