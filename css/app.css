@@ -1370,3 +1370,4 @@ button.perow:hover { background: var(--panel-2); }
 .spmiss i.on { background: var(--bad, #e5534b); border-color: var(--bad, #e5534b); }
 .spmsg { min-height: 56px; }
 .spres { margin: var(--s2) 0; } .spres b { font-size: var(--fs-2xl); margin-right: 6px; }
+.pfbot { display: flex; align-items: center; gap: var(--s2); padding: 6px; border: 1px solid var(--line); border-radius: var(--r-in); } .pfbot .grow { text-align: center; } .pfbot .ib:disabled { opacity: .35; }

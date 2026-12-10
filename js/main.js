@@ -927,7 +927,7 @@ function startGame(cfg) {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
     help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, code: cfg.code || null, mt: [], lastT: Date.now(),
-    rated: cfg.mode === 'bot' && !cfg.goal ? S.rated !== false : undefined,
+    rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
@@ -3779,6 +3779,24 @@ function importSheet() {
 
 // ---------- Analysis board: any position or game, your own moves, the engine's view and why ----------
 let AN = null;
+// Play a bot from any position: pick the bot and your side. The game is a normal practice game (saved and reviewed),
+// but it doesn't count toward your Projected Elo because it didn't start from the usual position.
+function playFromSheet(fen) {
+  const c = new Chess(fen);
+  if (c.isGameOver()) return toast('The game is already over in this position.');
+  let bot = S.bot, side = c.turn();
+  const sh = openSheet(`<h2>Play from here</h2><p class="sub">Play this position against a bot. It's saved and reviewed like any game, but doesn't count toward your Elo.</p>
+    <div class="h">Opponent</div><div class="pfbot"><button class="ib" id="pfPrev" aria-label="Easier bot">${I('back')}</button><div class="grow" id="pfBot"></div><button class="ib" id="pfNext" aria-label="Stronger bot">${I('next')}</button></div>
+    <div class="h">You play</div>${seg('pfside', [['w', 'White'], ['b', 'Black']], side)}
+    <div class="stack"><button class="btn primary big" id="pfGo">Play</button><button class="btn big" id="pfNo">Cancel</button></div>`);
+  const draw = () => { const b = BOTS[bot]; sh.querySelector('#pfBot').innerHTML = `<b>${esc(b.name)}</b> <span class="sub">${esc(b.tag || '\x7e' + botRating(b))}</span>`; sh.querySelector('#pfPrev').disabled = bot <= 0; sh.querySelector('#pfNext').disabled = bot >= BOTS.length - 1; };
+  sh.querySelector('#pfPrev').onclick = () => { bot = Math.max(0, bot - 1); draw(); };
+  sh.querySelector('#pfNext').onclick = () => { bot = Math.min(BOTS.length - 1, bot + 1); draw(); };
+  bindSeg("pfside", v => { side = v; });
+  sh.querySelector('#pfNo').onclick = closeSheet;
+  sh.querySelector('#pfGo').onclick = () => { closeSheet(); startGame({ mode: "bot", bot, user: side, fen, help: true, rated: false }); };
+  draw();
+}
 function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
   const c = new Chess(fen || undefined), line = [];
   for (const s of sans) { try { const m = c.move(s); line.push({ san: m.san, from: m.from, to: m.to, flags: m.flags, captured: m.captured, promotion: m.promotion, fen: c.fen() }); } catch { break; } }
@@ -3791,7 +3809,7 @@ function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
       </div>
       <aside class="side">
         <div class="cline" id="aninfo"></div>
-        <div class="anbtns"><button class="btn sm" id="anSetup">Set up a position</button><button class="btn sm" id="anPaste">Paste a game or FEN</button><button class="btn sm" id="anCopy">${I('copy')} Copy</button><button class="btn sm" id="anReset">Start position</button></div>
+        <div class="anbtns"><button class="btn sm" id="anSetup">Set up a position</button><button class="btn sm" id="anPaste">Paste a game or FEN</button><button class="btn sm" id="anCopy">${I('copy')} Copy</button><button class="btn sm" id="anReset">Start position</button><button class="btn sm" id="anPlay">${I('play')} Play from here</button></div>
         <div><div class="h">Moves</div><div class="mlist" id="anlist"></div></div>
       </aside>
     </div>`, { wide: true, focus: true, nav: 'learn' });
@@ -3807,6 +3825,7 @@ function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
   $('#anPaste').onclick = pasteSheet;
   $('#anCopy').onclick = () => copySheet();
   $('#anReset').onclick = () => showAnalysis();
+  $('#anPlay').onclick = () => playFromSheet(AN.line[AN.cur - 1]?.fen || AN.start);
   anDraw(false); board.deal(); anEval();
 }
 const anFen = () => AN.cur ? AN.line[AN.cur - 1].fen : AN.start;
