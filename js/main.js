@@ -101,7 +101,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -374,7 +374,7 @@ function showHome() {
     }, 1300));
   }
   $$('[data-nav2]').forEach(el => el.onclick = () => go(el.dataset.nav2));
-  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
+  $('#qPlay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() });
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
@@ -393,6 +393,19 @@ function showGames() {
   $$('[data-unlink]').forEach(b => b.onclick = () => { linkAccount(b.dataset.unlink, '', false); toast('Stopped. Import again any time to turn it back on.'); showGames(); });
   autoImport();
 }
+
+// Chess960: the back-rank pieces start in a random order (bishops on opposite colors, king between the rooks), the
+// same for both sides. Openings you know don't help, so it's all thinking. No castling in this version, and these
+// games don't count toward your Elo.
+function fen960() {
+  for (;;) {
+    const r = Array(8).fill(null), rnd = a => a[Math.floor(Math.random() * a.length)], free = () => r.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+    r[rnd([0, 2, 4, 6])] = 'b'; r[rnd([1, 3, 5, 7])] = 'b'; r[rnd(free())] = 'q'; r[rnd(free())] = 'n'; r[rnd(free())] = 'n';
+    const [a, b, c] = free(); r[a] = 'r'; r[b] = 'k'; r[c] = 'r';
+    const back = r.join(''); if (back !== 'rnbqkbnr') return `${back}/pppppppp/8/8/8/8/PPPPPPPP/${back.toUpperCase()} w - - 0 1`;
+  }
+}
+const c960Cfg = () => S.c960 ? { fen: fen960(), c960: true, rated: false } : {};
 
 // ---------- Bot ladder: beat each bot to unlock the next one, from the weakest up to the final boss. Only wins count;
 // a draw or a loss just means try again. Saved on this device (and synced with your account like other progress).
@@ -428,6 +441,7 @@ function showBots() {
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
+        ${sw("c960", "Chess960", "The pieces start in a random order, so there are no openings to learn. No castling, and it doesn't count toward your Elo", S.c960)}
         ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
@@ -452,8 +466,9 @@ function showBots() {
   gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
   $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
   $('#rated').onchange = e => { S.rated = e.target.checked; save(); };
+  $('#c960').onchange = e => { S.c960 = e.target.checked; save(); };
   $('#play').onclick = () => {
-    const cur = store.get('current', null), go = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime() });
+    const cur = store.get('current', null), go = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() });
     if (cur && cur.sans.length > 1) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
     go();
   };
@@ -961,7 +976,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, c960: !!cfg.c960, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   S.flip = false; thinking = null;
@@ -978,7 +993,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1017,7 +1032,7 @@ function watchShareSheet() {
 }
 function showGame() {
 
-  const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}${G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
+  const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}${G.c960 ? ' · Chess960' : G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
   screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
@@ -1280,6 +1295,7 @@ function finish(result, reason, quiet) {
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
+  if (G.c960) rec.c960 = 1;
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1331,7 +1347,7 @@ function rematch() {
     return;
   }
   if (G.mode === 'bot' && G.cb) return startGame({ mode: 'bot', bot: G.bot, user: G.user, fen: G.start, help: true, rated: false, cb: G.cb });
-  if (G.mode === 'bot') return startGame({ mode: 'bot', bot: G.bot, user: S.color === 'r' ? (G.user === 'w' ? 'b' : 'w') : G.user, fen: G.start });
+  if (G.mode === 'bot') return startGame({ mode: 'bot', bot: G.bot, user: S.color === 'r' ? (G.user === 'w' ? 'b' : 'w') : G.user, fen: G.start, ...(G.c960 ? { c960: true, rated: false } : {}) });
   startGame({ mode: 'local', user: 'w', time: G.time, fen: G.start });
 }
 function say(text) {
