@@ -1953,12 +1953,27 @@ function summarize(g, det) {
   }
   return { v: 4, acc, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
 }
+// Summaries take up to a second per game (several on a slow laptop), so a background worker works them out one game
+// at a time and the page never freezes; Home or Progress redraws once they're all done. Summaries from a newer
+// version (synced from another device) are kept, and a game that can't be summarized isn't tried again.
+const SUM_V = 4, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
+let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
-  let changed = false;
-  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 4) {
-    try { const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g)); g.sum = summarize(g, det); g.acc = sideAcc(det); changed = true; } catch {}
-  }
-  if (changed) store.set('games', games);
+  if (sumBusy || !games.some(needSum)) return;
+  try { sumW ||= new Worker(new URL('./sumworker.js?v=76', import.meta.url), { type: 'module' }); } catch { return; }
+  sumBusy = true; let done = 0;
+  const next = () => {
+    const g = store.get('games', []).find(needSum);
+    if (!g) { sumBusy = false; if (done && view === 'progress') showProgress(); else if (done && view === 'home') showHome(); return; }
+    sumW.onmessage = ({ data: r }) => {
+      const all = store.get('games', []), x = all.find(y => y.id === g.id);
+      if (x) { if (r.err) x.sumFail = SUM_V; else { x.sum = summarize(x, r.det); x.acc = r.acc; done++; } store.set('games', all); }
+      setTimeout(next, 30);
+    };
+    sumW.onerror = () => { sumBusy = false; sumW = null; };
+    sumW.postMessage({ id: g.id, sans: g.sans, start: g.start, ev: g.review.ev, opp: oppNameOf(g), book: bookPly(g) });
+  };
+  next();
 }
 // Games from other sites aren't replayed here: your Chess.com rating already includes them (see chesscomRating).
 const ownGames = gs => gs.filter(g => g.mode !== 'import');

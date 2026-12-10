@@ -7,7 +7,7 @@
 const CACHE = 'kairos-v76';
 const STATIC = 'kairos-static-1';
 const HOSTS = [location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
-const APP = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=76', 'data/openings.json', 'js/feedback.js?v=76', 'js/account.js?v=76', 'js/board.js?v=76','js/bots.js?v=76','js/coach.js?v=76','js/endgames.js?v=76','js/classics.js?v=76','js/engine.js?v=76','js/learn.js?v=76','js/main.js?v=76','js/net.js?v=76','js/openings-more.js?v=76','js/puzzles.js?v=76','js/sound.js?v=76','js/words.js?v=76'];
+const APP = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=76', 'data/openings.json', 'js/feedback.js?v=76', 'js/account.js?v=76', 'js/board.js?v=76','js/bots.js?v=76','js/coach.js?v=76','js/endgames.js?v=76','js/classics.js?v=76','js/sumworker.js?v=76','js/engine.js?v=76','js/learn.js?v=76','js/main.js?v=76','js/net.js?v=76','js/openings-more.js?v=76','js/puzzles.js?v=76','js/sound.js?v=76','js/words.js?v=76'];
 const KEEP = [
   'engine/stockfish-17.1-lite-single-03e3232.js', 'engine/stockfish-17.1-lite-single-03e3232.wasm',
   'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js',
@@ -31,7 +31,13 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || !HOSTS.includes(url.host) || url.searchParams.has('vcheck')) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => { if (res.ok && url.pathname.endsWith('/')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./', copy)); } return res; }).catch(() => caches.match('./')));
+    // Fresh page from the network, but if it takes over 4 seconds (slow or flaky Wi-Fi) the saved copy opens instead.
+    e.respondWith((async () => {
+      const net = fetch(req).then(res => { if (res.ok && url.pathname.endsWith('/')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./', copy)); } return res; });
+      const saved = await caches.match('./');
+      if (!saved) return net;
+      return Promise.race([net.catch(() => saved), new Promise(r => setTimeout(() => r(saved), 4000))]);
+    })());
     return;
   }
   e.respondWith((async () => {
