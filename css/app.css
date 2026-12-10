@@ -162,7 +162,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .botstage { display: flex; gap: var(--s4); align-items: center; }
 .bname { font-size: var(--fs-xl); font-weight: 750; letter-spacing: -.02em; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .bubble { position: relative; display: inline-block; margin-top: var(--s2); background: #f4f1ea; color: #1b1b1d; padding: 8px 12px; border-radius: 14px; border-top-left-radius: 4px; font-size: var(--fs-sm); font-weight: 500; line-height: 1.35; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
-.botgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
+.botgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .botpick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--s3) var(--s1); border-radius: var(--r-in); border: 1px solid transparent; transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
 .botpick:hover { background: var(--panel); }
 .botpick:active { transform: scale(.96); }
