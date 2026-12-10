@@ -23,7 +23,21 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(cp, -1500, 1500))) - 1);
 const forMover = (cp, mover) => mover === 'w' ? winPct(cp) : 100 - winPct(cp);
-export const lossFor = (evB, evA, mover) => Math.max(0, forMover(evB.cp, mover) - forMover(evA.cp, mover));
+const mateFor = (ev, mover) => ev?.mate == null ? null : ev.mate === 0 ? (forMover(ev.cp, mover) > 50 ? 0 : null) : mover === 'w' ? ev.mate : -ev.mate;
+const cpFor = (ev, mover) => (mover === 'w' ? 1 : -1) * clamp(ev.cp, -4000, 4000);
+// How much a move hurt, in win% points. When you're already far ahead your win chances sit near 100% whatever you
+// play, so moves are also compared on a gentler scale (a given-away queen still counts), and with a forced mate on
+// the board, letting it go or making it slower counts too (missing mate in 1 is a mistake).
+export const lossFor = (evB, evA, mover) => {
+  let loss = Math.max(0, forMover(evB.cp, mover) - forMover(evA.cp, mover),
+    winPct(cpFor(evB, mover) / 4) - winPct(cpFor(evA, mover) / 4));
+  const mB = mateFor(evB, mover);
+  if (mB > 0) {
+    const mA = mateFor(evA, mover), slow = mA == null || mA < 0 ? 99 : mA - (mB - 1);
+    if (slow > 0) loss = Math.max(loss, mB === 1 || slow >= 99 ? 12 : Math.min(12, 3 * slow));
+  }
+  return loss;
+};
 export const accOf = (loss, cls) => ['best', 'great', 'brilliant', 'forced'].includes(cls) ? 100 : clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669, 0, 100);
 export const uciOf = m => m.from + m.to + (m.promotion || '');
 export function moveOf(fen, uci) {

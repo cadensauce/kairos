@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=65';
-import { engine, evaluate } from './engine.js?v=65';
-import { sound, SOUND_THEMES } from './sound.js?v=65';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=65';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=65';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=65';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=66';
+import { engine, evaluate } from './engine.js?v=66';
+import { sound, SOUND_THEMES } from './sound.js?v=66';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=66';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=66';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=66';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=65';
-import { WORDS, WORD_GROUPS } from './words.js?v=65';
-import { PUZZLES } from './puzzles.js?v=65';
-import { ENDGAMES } from './endgames.js?v=65';
-import { sendFeedback, device } from './feedback.js?v=65';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=65';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=66';
+import { WORDS, WORD_GROUPS } from './words.js?v=66';
+import { PUZZLES } from './puzzles.js?v=66';
+import { ENDGAMES } from './endgames.js?v=66';
+import { sendFeedback, device } from './feedback.js?v=66';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=66';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1497,7 +1497,7 @@ function openReview(id, given = null) {
   S.flip = false; showReview();
   if (!R.det) runAnalysis(R);
   // Book labels need the full opening list; once it has loaded, label the opening moves.
-  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) R.ply = ply; } }); }
+  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
 function showReview() {
   screen('review', `${topbar('Game review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
@@ -1506,9 +1506,9 @@ function showReview() {
         <div class="pstrip" id="sTop"></div>
         <div class="boardbox ev"><div class="evalv" id="evalv"><i></i><span></span></div><div id="board"></div></div>
         <div class="pstrip" id="sBot"></div>
-        <div class="nav"><button class="btn" data-go="first" aria-label="Start">${I('first')}</button><button class="btn" data-go="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-go="next" aria-label="Next move">${I('next')}</button><button class="btn" data-go="last" aria-label="End">${I('last')}</button></div>
+        <div class="nav"><button class="btn" data-go="first" aria-label="Start">${I('first')}</button><button class="btn" data-go="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-go="play" id="rvPlay" aria-label="Play through the game">${I('play')}</button><button class="btn" data-go="next" aria-label="Next move">${I('next')}</button><button class="btn" data-go="last" aria-label="End">${I('last')}</button></div>
       </div>
-      <aside class="side"><div class="cline" id="cline"></div><div id="sum"></div><div><div class="h" style="margin-top:0">Moves</div><div class="mlist" id="mlist"></div></div></aside>
+      <aside class="side"><div class="cline" id="cline"></div><div class="mlist rvl" id="mlist"></div><div id="graph"></div><div id="sum"></div></aside>
     </div>`, { wide: true, focus: true, nav: 'games' });
   board = new Board($('#board'), {
     movable: () => { if (R.retry) return R.retry.state === 'ask' ? R.retry.c.turn() : null; const c = new Chess(curFen()); return c.isGameOver() ? null : c.turn(); },
@@ -1575,7 +1575,6 @@ function drawSummary() {
       <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? gameRating(R.g, a, acc[a], R.det.filter(d => d?.mover === a).length) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? gameRating(R.g, b, acc[b], R.det.filter(d => d?.mover === b).length) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
-    <div id="graph"></div>
     <div class="card"><div class="tips-h"><span class="cav">${KN()}</span>Coach's notes</div>${tips.map(t => `<div class="tip"><b>${t.title}</b><p>${esc(t.text)}</p></div>`).join('')}</div>
     ${moments.length ? `<div class="card"><div class="tips-h">Key moments</div><p class="sub" style="margin-bottom:6px">Try these positions again and find a better move.</p>${moments.map(({ d, i }) => `<div class="mo"><button class="mo-j" data-ply="${i + 1}"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${plyNo(R.fens[0], i)} ${esc(R.moves[i].san)}</b></button><button class="btn sm" data-retry="${i}">${I('retry')} Retry</button></div>`).join('')}</div>` : ''}
     ${next ? `<button class="tile hot" id="nextBot">${avatar(next)}<span class="grow"><b>Next challenge: ${next.name}</b><small>You beat ${BOTS[g.bot].name}. Ready for ${next.elo ? eloText(next) : 'full strength'}?</small></span>${I('next')}</button>` : ''}`;
@@ -1583,13 +1582,30 @@ function drawSummary() {
   el.querySelectorAll('[data-retry]').forEach(x => x.onclick = () => startRetry(+x.dataset.retry));
   $('#nextBot')?.addEventListener('click', () => { S.bot = g.bot + 1; save(); showBots(); });
 }
+// Grades that get an icon in the move list and a dot on the graph (the everyday ones stay plain, so the rest stand out).
+const RV_MARK = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
 function drawGraph() {
   const el = $('#graph'); if (!el || !R.det) return;
   const ev = R.g.review.ev, n = Math.max(1, ev.length - 1), pts = ev.map((e, i) => `${i},${(100 - winPct(e.cp)).toFixed(1)}`).join(' ');
-  const marks = R.det.map((d, i) => ['blunder', 'mistake', 'miss', 'missedWin', 'great', 'brilliant'].includes(d.cls) ? `<line class="gm t-${d.cls}" x1="${i + 1}" x2="${i + 1}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>` : '').join('');
+  const y = i => clamp(100 - winPct(ev[i].cp), 4, 96);
+  const dots = R.det.map((d, i) => RV_MARK.includes(d.cls) ? `<i class="gdot t-${d.cls}" style="left:${((i + 1) / n * 100).toFixed(2)}%;top:${y(i + 1).toFixed(1)}%"></i>` : '').join('');
   const p = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply;
-  el.innerHTML = `<svg class="graph" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Who was ahead during the game"><rect class="gb" width="${n}" height="100"/><polygon class="gw" points="0,100 ${pts} ${n},100"/><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/>${marks}<line class="gcur" x1="${p}" x2="${p}" y1="0" y2="100" vector-effect="non-scaling-stroke"/></svg>`;
-  el.firstChild.onclick = e => { const bb = e.currentTarget.getBoundingClientRect(); R.explore = null; R.retry = null; R.ply = clamp(Math.round((e.clientX - bb.left) / bb.width * n), 0, R.moves.length); drawPly(); };
+  el.innerHTML = `<div class="gwrap"><svg class="graph" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Who was ahead during the game"><rect class="gb" width="${n}" height="100"/><polygon class="gw" points="0,100 ${pts} ${n},100"/><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/><line class="gcur" x1="${p}" x2="${p}" y1="0" y2="100" vector-effect="non-scaling-stroke"/></svg>${dots}</div>`;
+  // Point at the graph to see the score at that move; click (or tap) to jump there.
+  const gw = el.firstChild, at = e => { const bb = gw.getBoundingClientRect(); return clamp(Math.round((e.clientX - bb.left) / bb.width * n), 0, Math.min(R.moves.length, ev.length - 1)); };
+  gw.onclick = e => { rvStop(); R.explore = null; R.retry = null; R.ply = at(e); drawPly(); };
+  gw.onmousemove = e => {
+    const k = at(e); let t = gw.querySelector('.gtip'); if (!t) { gw.insertAdjacentHTML('beforeend', '<i class="ghov"></i><span class="gtip"></span>'); t = gw.querySelector('.gtip'); }
+    const x = k / n * 100; gw.querySelector('.ghov').style.left = x + '%';
+    t.textContent = evalSigned(ev[k]); t.style.left = clamp(x, 8, 92) + '%'; t.style.top = y(k) + "%"; t.classList.toggle("dn", y(k) < 50);
+  };
+  gw.onmouseleave = () => gw.querySelectorAll('.gtip,.ghov').forEach(x => x.remove());
+}
+// The score with a sign, from White's side: +0.3, −1.2, +M3, 1-0.
+function evalSigned(e) {
+  if (e.mate === 0) return e.cp > 0 ? '1-0' : '0-1';
+  if (e.mate != null) return (e.mate > 0 ? '+' : '−') + 'M' + Math.abs(e.mate);
+  const v = e.cp / 100; return (v >= 0 ? '+' : '−') + (Math.abs(v) >= 10 ? Math.round(Math.abs(v)) : Math.abs(v).toFixed(2));
 }
 function evalText(e) {
   if (!e) return '';
@@ -1697,9 +1713,19 @@ function drawCline() {
     $('#exX').onclick = () => { R.ply = ex.base; ex.playing = false; R.explore = null; drawPly(); };
     return;
   }
-  if (R.ply === 0) { el.innerHTML = `<div class="mcard"><div class="clh"><span class="cav">${KN()}</span><b>Game review</b></div><p>${R.det ? 'Step through the game with the arrows. Each move gets a grade, what went wrong, and what was better and why. Move any piece to try your own ideas.' : 'Your coach is checking every move. You can step through the game already.'}</p></div>`; return; }
+  // The coach's speech bubble: the grade in one line, a short sentence, the score, then Explain (details) and Next.
+  const bubble = (head, text, ev, details = '') => {
+    const atEnd = R.ply >= R.moves.length, bd = R.ply ? R.det?.[R.ply - 1] : null, canBest = !!(bd?.bestUci && !bd.isBest && bd.cls !== 'forced');
+    el.innerHTML = `<div class="rvc"><span class="cav big">${KN()}</span><div class="bub"><div class="bh">${head}${ev ? `<span class="evc${ev.cp < 0 ? ' dk' : ''}">${evalSigned(ev)}</span>` : ''}</div><p>${text}</p></div></div>
+      <div class="rvb"><button class="btn" id="rvEx" ${details ? '' : 'disabled'}>${I('bulb')} ${S.rvx ? 'Hide' : 'Explain'}</button><button class="btn" id="rvBest" ${canBest ? '' : 'disabled'}>${SYM.best} Best</button><button class="btn primary" id="rvNx" ${atEnd ? 'disabled' : ''}>${I('next')} ${R.ply ? 'Next' : 'Start'}</button></div>
+      ${details && S.rvx ? `<div class="rvx">${details}</div>` : ''}`;
+    $('#rvEx').onclick = () => { S.rvx = !S.rvx; drawCline(); };
+    $('#rvNx').onclick = () => rv('next');
+    $('#rvBest').onclick = () => { rvStop(); showLine(R.ply - 1); };
+  };
+  if (R.ply === 0) return bubble('<b>Game review</b>', R.det ? "Let's go over the game together. Press Next to step through it, or tap any move." : 'Checking every move. You can step through the game already.', null, R.det ? '<p class="sub">Each move gets a grade. Explain shows what the move does, what went wrong, and what was better and why. Move any piece on the board to try your own ideas.</p>' : '');
   const i = R.ply - 1, m = R.moves[i], d = R.det?.[i], no = `${plyNo(R.fens[0], i)} ${esc(m.san)}`;
-  if (!d) { el.innerHTML = `<div class="mcard"><p><b>${no}</b></p></div>`; return; }
+  if (!d) return bubble(`<b>${no}</b>`, 'Checking this move…', null);
   const my = mine(g).has(d.mover), ev0 = g.review.ev[i], ev1 = g.review.ev[i + 1];
   const weak = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'].includes(d.cls);
   const who = my ? (g.watch ? esc(nameOf(g, d.mover)) : g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
@@ -1712,9 +1738,18 @@ function drawCline() {
     body += `<div class="why good"><b>${weak ? 'A better move' : 'Even better'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why it\'s better:' : 'Your move was fine. This one was a little stronger, because:'}</p>${list(d.goodWhy.slice(0, 3))}${d.bestLine?.length > 1 ? `<p class="line">The idea: ${esc(lineText(R.fens[i], d.bestLine))}</p>` : ''}
       <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show it on the board</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
   }
-  el.innerHTML = `<div class="mcard t-${d.cls}"><div class="clh"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${no}</b><span class="sub">${who}</span></div>
-    <p class="gradeline">${esc(GRADE_HELP[d.cls] || '')}</p>
-    <p class="evch">${esc(evalPlain(ev0, ev1))}</p>${body}</div>`;
+  const Who = who === 'You' ? 'You' : who, bs = d.bestSan ? `<b>${esc(d.bestSan)}</b>` : 'the best move';
+  const verb = { brilliant: 'is brilliant', great: 'is a great move', best: 'is best', excellent: 'is excellent', good: 'is good', book: 'is a book move', forced: 'is forced', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', miss: 'is a miss', missedWin: 'misses a win', blunder: 'is a blunder' }[d.cls] || '';
+  const line = {
+    brilliant: `${Who} gave up material for something better, and it was the best move.`,
+    great: `The only good move here, and ${who === 'You' ? 'you' : who} found it.`,
+    best: `${Who} played the strongest move in the position.`,
+    excellent: `Nearly as strong as the best move, ${bs}.`,
+    good: `A solid move. ${bs} was a little stronger.`,
+    book: 'A well-known opening move.', forced: 'The only legal move.',
+  }[d.cls] || esc((d.bad || GRADE_HELP[d.cls] || '').split(/(?<=\.)\s/)[0]);
+  bubble(`<span class="gi t-${d.cls}">${SYM[d.cls]}</span><b>${esc(m.san)}</b>${verb}`, line, ev1,
+    `<p class="gradeline">${no} · ${who}. ${esc(GRADE_HELP[d.cls] || '')}</p><p class="evch">${esc(evalPlain(ev0, ev1))}</p>${body}`);
   $('#tryIt')?.addEventListener('click', () => startRetry(i));
   $('#showMe')?.addEventListener('click', () => showLine(i));
 }
@@ -1723,16 +1758,26 @@ function drawMlist() {
   const cur = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply, off = R.fens[0].split(' ')[1] === 'b' ? 1 : 0, n0 = +R.fens[0].split(' ')[5] || 1;
   const chip = j => {
     if (j < 0 || j >= R.moves.length) return '<span></span>';
-    const d = R.det?.[j];
-    return `<button class="chip2${cur === j + 1 ? ' on' : ''}" data-ply="${j + 1}">${d ? `<i class="dot t-${d.cls}"></i>` : ''}${esc(R.moves[j].san)}${d && !['best', 'excellent', 'good', 'forced', 'book'].includes(d.cls) ? `<span class="sym t-${d.cls}">${SYM[d.cls]}</span>` : ''}</button>`;
+    const d = R.det?.[j], mv = R.moves[j], mk = d && RV_MARK.includes(d.cls), san = mv.piece !== 'p' && /^[KQRBN]/.test(mv.san) ? mv.san.slice(1) : mv.san;
+    return `<span class="mc">${mk ? `<i class="gi t-${d.cls}">${SYM[d.cls]}</i>` : ''}<button class="chip2${cur === j + 1 ? ' on' : ''}${mk ? ` t-${d.cls} hl` : ''}" data-ply="${j + 1}">${san !== mv.san ? pieceSvg(mv.piece, mv.color, 'fig') : ''}${esc(san)}</button></span>`;
   };
   let h = '';
   for (let k = -off; k < R.moves.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
   el.innerHTML = R.moves.length ? h : '<p class="sub">No moves were played.</p>';
-  el.querySelectorAll('[data-ply]').forEach(b => b.onclick = () => { R.explore = null; R.retry = null; R.ply = +b.dataset.ply; drawPly(); });
+  el.querySelectorAll('[data-ply]').forEach(b => b.onclick = () => { rvStop(); R.explore = null; R.retry = null; R.ply = +b.dataset.ply; drawPly(); });
+  const on = el.querySelector('.on'); if (on && el.scrollHeight > el.clientHeight) { const t = on.offsetTop - el.offsetTop; if (t < el.scrollTop || t > el.scrollTop + el.clientHeight - 40) el.scrollTop = t - el.clientHeight / 2; }
 }
-function rv(k) {
+// Play: steps through the game by itself, one move a second; any other button stops it.
+function rvStop() { if (R?.auto) { clearInterval(R.auto); R.auto = null; const b = $('#rvPlay'); if (b) b.innerHTML = I('play'); } }
+function rv(k, auto) {
   if (!R) return;
+  if (k === 'play') {
+    if (R.auto) return rvStop();
+    if (R.ply >= R.moves.length) { R.ply = 0; R.explore = null; R.retry = null; drawPly(); }
+    const r = R; R.auto = setInterval(() => { if (R !== r || view !== 'review' || R.ply >= R.moves.length) { clearInterval(r.auto); r.auto = null; const b = $('#rvPlay'); if (b && R === r) b.innerHTML = I('play'); return; } rv('next', true); }, 1000);
+    $('#rvPlay').innerHTML = I('pause'); return;
+  }
+  if (!auto) rvStop();
   if (R.retry) { R.ply = R.retry.i; R.retry = null; if (k === 'prev' || k === 'next') { drawPly(); return; } }
   const ex = R.explore;
   if (ex) {
@@ -1816,12 +1861,12 @@ function summarize(g, det) {
   const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
   const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
   const acc = avg(mv);
-  return { v: 1, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
+  return { v: 2, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
 }
 function ensureSummaries(games) {
   let changed = false;
-  for (const g of games) if (g.review?.v === 3 && !g.sum) {
-    try { const rp = replay(g.sans, g.start); g.sum = summarize(g, analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g))); changed = true; } catch {}
+  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 2) {
+    try { const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g)); g.sum = summarize(g, det); g.acc = sideAcc(det); changed = true; } catch {}
   }
   if (changed) store.set('games', games);
 }
