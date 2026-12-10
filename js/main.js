@@ -2366,6 +2366,7 @@ function showPuzzles() {
     <div class="pzhub">
       <div class="card pzstat"><div><span class="opl">Puzzle rating</span><b>${Math.round(p.r)}${p.n < 10 ? '?' : ''}</b></div><div><span class="opl">Solved</span><b>${p.solved}</b></div><div><span class="opl">Best streak</span><b>${p.best}</b></div></div>
       <button class="tile" id="pzDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${dl.done ? (dl.ok ? 'Solved. A new one tomorrow.' : 'Tried. A new one tomorrow.') : 'One a day, picked for your level.'}</small></span>${I('next')}</button>
+      <button class="tile" id="pzSprint"><span class="ti">${I('bolt')}</span><span class="grow"><b>Puzzle Sprint</b><small>${SPRINT_MIN} minutes, as many as you can. They get harder. Three misses ends it.${sprintBest() ? ` Best: ${sprintBest()}` : ''}</small></span>${I('next')}</button>
       <div class="opf"><span class="opl">Theme</span>${seg('pzt', Object.entries(PZ_THEMES).map(([k, [l]]) => [k, l]), S.pzt || 'mix')}</div>
       <button class="btn primary big" id="pzGo">${I('play')} Start solving</button>
       <p class="tiny">Your puzzle rating goes up when you solve one on the first try without a hint, and down when you don't. A ? means it's still settling.</p>
@@ -2373,6 +2374,78 @@ function showPuzzles() {
   bindSeg('pzt', v => { S.pzt = v; save(); });
   $('#pzDaily').onclick = () => { const a = PUZZLES.find(x => x[0] === dl.id); if (a) solvePuzzle(pzObj(a), true); };
   $('#pzGo').onclick = () => solvePuzzle(pickPuzzle());
+  $('#pzSprint').onclick = startSprint;
+}
+// ---------- Puzzle Sprint: a few minutes against the clock. Puzzles start easy and get harder with each one solved.
+// A wrong move is a miss (the answer flashes up, then the next puzzle); three misses or the clock ends the run.
+// Sprints don't change your puzzle rating.
+const SPRINT_MIN = 3, SPRINT_MISSES = 3;
+let SP = null;
+const sprintBest = () => store.get('sprint', null)?.best || 0;
+function startSprint() {
+  SP = { end: Date.now() + SPRINT_MIN * 60000, score: 0, miss: 0, used: {}, busy: true, over: false, misses: [] };
+  screen('sprint', `${topbar('Puzzle Sprint')}
+    <div class="lesson"><div class="lboard"><div id="board"></div></div>
+      <div class="lside"><div class="card spbar"><div><span class="opl">Time</span><b id="spT">${SPRINT_MIN}:00</b></div><div><span class="opl">Solved</span><b id="spS">0</b></div><div><span class="opl">Misses</span><b id="spM" class="spmiss">${'<i></i>'.repeat(SPRINT_MISSES)}</b></div></div>
+      <p class="sub" id="spTo"></p><div id="spMsg" class="spmsg"></div><div class="controls"><button class="btn" id="spStop">End sprint</button></div></div></div>`, { wide: true, focus: true, nav: 'puzzles' });
+  board = new Board($('#board'), { movable: () => SP && !SP.busy && !SP.over ? SP.user : null, dests: sq => SP.c.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: spMove });
+  $('#spStop').onclick = () => spEnd('stopped');
+  const me = SP, tick = () => { if (SP !== me || me.over) return; if (view !== 'sprint') { SP = null; return; }
+    const left = Math.max(0, me.end - Date.now()), s = Math.ceil(left / 1000), el = $('#spT');
+    if (el) { el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; el.classList.toggle('low', s <= 15); }
+    if (!left) return spEnd('time'); setTimeout(tick, 250); };
+  tick(); spNext();
+}
+// The next puzzle: rating climbs from 500 by about 75 a puzzle solved, the same climb for everyone, so scores compare.
+function spNext() {
+  const S0 = SP; if (!S0 || S0.over) return;
+  const want = 500 + S0.score * 75;
+  let pick = null; for (const w of [60, 150, 400, 4000]) { const c = PUZZLES.filter(a => Math.abs(a[3] - want) <= w && !S0.used[a[0]] && a[2].split(' ').length <= 6); if (c.length) { pick = c[Math.floor(Math.random() * c.length)]; break; } }
+  const pz = pzObj(pick || PUZZLES[0]); S0.used[pz.id] = 1;
+  const c = new Chess(pz.fen); Object.assign(S0, { pz, c, i: 0, user: c.turn() === 'w' ? 'b' : 'w', busy: true, last: null });
+  board.setFlip(S0.user === 'b'); board.set(pz.fen, { animate: false }); board.setArrows([]);
+  const to = $('#spTo'); if (to) to.innerHTML = `<b>${S0.user === 'w' ? 'White' : 'Black'} to move.</b> ${esc(pzGoal(pz).goal)}`;
+  setTimeout(() => { if (SP !== S0 || S0.pz !== pz || S0.over) return; spPlay(pz.moves[0]); S0.i = 1; S0.busy = false; }, 450);
+}
+function spPlay(uci) {
+  const m = SP.c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  SP.last = { from: m.from, to: m.to }; board.set(SP.c.fen(), { last: SP.last, check: checkOf(SP.c) }); moveSound(m, SP.c); return m;
+}
+async function spMove(from, to, promotion) {
+  const S0 = SP; if (!S0 || S0.busy || S0.over) return;
+  const fen = S0.c.fen(), want = S0.pz.moves[S0.i];
+  let m; try { m = new Chess(fen).move({ from, to, promotion }); } catch { board.set(fen, { last: S0.last, check: checkOf(S0.c) }); return; }
+  const uci = m.from + m.to + (m.promotion || ''); S0.busy = true;
+  if (uci === want || m.san.includes('#')) {
+    spPlay(uci); S0.i++;
+    if (S0.i >= S0.pz.moves.length || m.san.includes('#')) {
+      S0.score++; const el = $('#spS'); if (el) el.textContent = S0.score; sound.play('good');
+      spFlash('good', `${esc(m.san)}: solved.`); await sleep(350); if (SP === S0) spNext(); return;
+    }
+    await sleep(300 + PREFS.ms); if (SP !== S0 || S0.over) return;
+    spPlay(S0.pz.moves[S0.i]); S0.i++; S0.busy = false; return;
+  }
+  // A miss: show the right move for a moment, then move on.
+  S0.miss++; sound.play('bad'); S0.misses.push(S0.pz.id);
+  $$('#spM i').forEach((x, k) => x.classList.toggle('on', k < S0.miss));
+  board.set(fen, { last: S0.last, check: checkOf(S0.c) }); board.setArrows([{ from: want.slice(0, 2), to: want.slice(2, 4), color: 'green' }]);
+  let san = want; try { san = new Chess(fen).move({ from: want.slice(0, 2), to: want.slice(2, 4), promotion: want[4] }).san; } catch {}
+  spFlash('bad', `Not ${esc(m.san)}. The answer was ${esc(san)}.`);
+  if (S0.miss >= SPRINT_MISSES) { await sleep(1200); if (SP === S0) spEnd('misses'); return; }
+  await sleep(1300); if (SP === S0 && !S0.over) spNext();
+}
+function spFlash(kind, h) { const el = $('#spMsg'); if (el) el.innerHTML = `<div class="why ${kind}"><b>${h}</b></div>`; }
+function spEnd(why) {
+  const S0 = SP; if (!S0 || S0.over) return; S0.over = true; S0.busy = true;
+  const rec = store.get('sprint', null) || { best: 0, runs: 0 }, isBest = S0.score > rec.best;
+  rec.runs++; if (isBest) rec.best = S0.score; store.set('sprint', rec);
+  if (S0.score) setTimeout(() => markDay(800));
+  const head = why === 'time' ? "Time's up" : why === 'misses' ? 'Three misses' : 'Sprint ended';
+  const sh = openSheet(`<h2>${head}</h2><p class="spres"><b>${S0.score}</b> solved</p><p class="sub">${isBest && S0.score ? 'A new best.' : `Your best: ${rec.best}.`} Each sprint starts easy and gets harder, so a higher score means you got further up.</p>
+    <div class="stack"><button class="btn primary big" id="spAgain">Sprint again</button>${S0.misses.length ? `<button class="btn big" id="spRev">Try a puzzle you missed again</button>` : ''}<button class="btn big" id="spDone">Back to puzzles</button></div>`);
+  sh.querySelector('#spAgain').onclick = () => { closeSheet(); startSprint(); };
+  sh.querySelector('#spDone').onclick = () => { closeSheet(); SP = null; showPuzzles(); };
+  const rv = sh.querySelector('#spRev'); if (rv) rv.onclick = () => { closeSheet(); const a = PUZZLES.find(x => x[0] === S0.misses[0]); SP = null; if (a) solvePuzzle(pzObj(a)); };
 }
 // What a puzzle asks you to find, in plain words, from its themes: the goal, and what kind of move to look for.
 function pzGoal(pz) {
