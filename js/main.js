@@ -1223,6 +1223,8 @@ function endByRules() {
 function finish(result, reason, quiet) {
   if (!G || G.result) return;
   if (G.goal) return goalFinish(result, reason);
+  // Stop the running clock where it is (0:00 when someone ran out of time), not where it was at the start of the turn.
+  if (G.clock && G.sans.length) { const t = C.turn(); G.clock[t] = reason === 'Time' ? 0 : Math.max(0, clockLeft(t)); }
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}) };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
@@ -1502,7 +1504,7 @@ function openReview(id, given = null) {
   else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
 function showReview() {
-  screen('review', `${topbar('Game review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
         <div class="pstrip" id="sTop"></div>
@@ -3770,7 +3772,7 @@ function anDraw(animate) {
   const evEl = $('#evalv');
   if (evEl) { const w = ev ? winPct(ev.cp) : 50; evEl.classList.toggle('flip', board.flip); evEl.querySelector('i').style.height = w + '%'; const sp = evEl.querySelector('span'); sp.textContent = evalText(ev); sp.className = (w >= 50) !== board.flip ? '' : 'top'; }
   const bm = ev?.best && !over ? moveOf(fen, ev.best) : null, why = bm ? whyGood(fen, bm, ev, 30).slice(0, 2) : [];
-  const st = over ? (c.isCheckmate() ? `Checkmate. ${c.turn() === 'w' ? 'Black' : 'White'} wins.` : 'Draw.') : ev ? standing(ev)[0].toUpperCase() + standing(ev).slice(1) + '.' : 'The engine is thinking…';
+  const st = over ? (c.isCheckmate() ? `Checkmate. ${c.turn() === 'w' ? 'Black' : 'White'} wins.` : c.isStalemate() ? 'Stalemate: a draw. The side to move has no legal move but is not in check.' : c.isInsufficientMaterial() ? 'Draw: not enough pieces left to checkmate.' : c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw by the 50-move rule.') : ev ? standing(ev)[0].toUpperCase() + standing(ev).slice(1) + '.' : 'The engine is thinking…';
   $('#aninfo').innerHTML = `<div class="mcard"><div class="clh">${(l => l ? `<span class="tag t-${l}">${SYM[l] || ''} ${esc(m.san)} · ${LABEL[l]}</span>` : `<span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span>`)(AN.cur && m ? AN.lab?.[AN.start + '|' + AN.line.slice(0, AN.cur).map(x => x.san).join(' ')] : null)}<span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
     <p>${esc(st)}</p>
     ${AN.best && bm ? `<div class="why good"><b>Best move: ${esc(bm.san)}</b><ul>${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}

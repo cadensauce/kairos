@@ -1335,3 +1335,5 @@ button.perow { width: 100%; background: none; border: 0; border-bottom: 1px soli
 button.perow:hover { background: var(--panel-2); }
 .perow > .i { width: 16px; height: 16px; color: var(--faint); flex: none; }
 .perow .pesp { width: 16px; flex: none; }
+@media (max-width: 360px) { .top { gap: 0; } .top .ib { width: 36px; } }
+@media (max-width: 420px) { .top:has(> :nth-child(8)) > [data-sound] { display: none; } .top .tb { width: 36px; } }
