@@ -1331,9 +1331,15 @@ async function botMove(b) {
       { MultiPV: Math.min(wide ? 40 : 12, legal.length), UCI_LimitStrength: 'false', 'Skill Level': 20 });
     const ls = (r?.all || []).filter(x => x.pv?.length), cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
     if (!ls.length) return rand();
-    const top = Math.max(...ls.map(cp)), w = ls.map(x => Math.exp(-Math.min(600, top - cp(x)) / b.t));
+    const top = Math.max(...ls.map(cp)), sc = ls.map(cp).sort((x, y) => y - x), med = sc[sc.length >> 1];
+    // A clear chance (a free piece, or saving its own attacked piece): one move is far better than most. Real
+    // players notice those most of the time, more often the stronger they are (b.see). Without this, weak bots
+    // missed free pieces most of the time and blunders went unpunished.
+    const seen = b.see && ls.length > 4 && top - med >= 200 && Math.random() < b.see;
+    const w = ls.map(x => seen && top - cp(x) > 60 ? 0 : Math.exp(-Math.min(600, top - cp(x)) / b.t));
     let k = Math.random() * w.reduce((a, c) => a + c, 0), i = 0;
     while (i < w.length - 1 && (k -= w[i]) > 0) i++;
+    while (i > 0 && !w[i]) i--;   // never land on a move it ruled out
     const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
   }
   const r = await botEngine.search(C.fen(), capGo(b.go, budget), b.opts), u = r?.best;

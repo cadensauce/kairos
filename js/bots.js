@@ -4,10 +4,10 @@ const FULL = { MultiPV: 1, UCI_LimitStrength: 'false', 'Skill Level': 20 };
 
 export const LEVELS = ['Beginner', 'Casual', 'Club', 'Expert', 'Master', 'Bosses'];
 export const BOTS = [
-  { name: 'Io', elo: 250, lvl: 0, hue: 200, blurb: 'Just learned how the pieces move', greet: 'Hi! I just learned how the horse moves. Go easy on me!', t: 260 },
-  { name: 'Echo', elo: 400, lvl: 0, hue: 280, blurb: 'Knows the rules, misses a lot', greet: "Echo here. Let's have a fun game!", t: 170 },
-  { name: 'Iris', elo: 600, lvl: 0, hue: 330, blurb: 'Loves grabbing pieces', greet: 'I love taking pieces. Keep yours safe!', t: 110 },
-  { name: 'Pan', elo: 800, lvl: 1, hue: 100, blurb: 'Plays fast and loose', greet: "Let's make this wild!", t: 70 },
+  { name: 'Io', elo: 250, lvl: 0, hue: 200, blurb: 'Just learned how the pieces move', greet: 'Hi! I just learned how the horse moves. Go easy on me!', t: 260, see: .45 },
+  { name: 'Echo', elo: 400, lvl: 0, hue: 280, blurb: 'Knows the rules, misses a lot', greet: "Echo here. Let's have a fun game!", t: 170, see: .65 },
+  { name: 'Iris', elo: 600, lvl: 0, hue: 330, blurb: 'Loves grabbing pieces', greet: 'I love taking pieces. Keep yours safe!', t: 110, see: .8 },
+  { name: 'Pan', elo: 800, lvl: 1, hue: 100, blurb: 'Plays fast and loose', greet: "Let's make this wild!", t: 70, see: .88 },
   { name: 'Hermes', elo: 1000, lvl: 1, hue: 30, blurb: 'Quick and tricky', greet: "I'm quick. Can you keep up?", t: 42 },
   { name: 'Helios', elo: 1200, lvl: 1, hue: 45, blurb: 'Bright ideas, a few holes', greet: "Let's see who shines today.", t: 24 },
   { name: 'Nyx', elo: 1400, lvl: 2, hue: 250, blurb: 'Solid club player', greet: "Let's see what you've got.", opts: LIM(1400), go: 'movetime 500' },
