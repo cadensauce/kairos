@@ -1390,3 +1390,5 @@ button.oprow2:hover { background: var(--panel-2); }
 .ndot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-left: 4px; vertical-align: super; opacity: .7; }
 [data-seg="bstyle"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 420px) { [data-seg="bstyle"] { grid-template-columns: 1fr 1fr; } }
+.owner { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--gold); }
+.owner svg { width: 18px; height: 18px; }

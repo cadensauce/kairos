@@ -3942,6 +3942,10 @@ async function kairosLook(n, out) {
 // ---------- Optional accounts: username + password, friends, challenges, the same progress on every device ----------
 const onlineText = p => isOnline(p) ? '<i class="odot on"></i>Online now' : `<i class="odot"></i>Online ${ago(p.seen?.toMillis?.() || 0)}`;
 const pdate = t => t?.toMillis?.() || 0;
+// The crown for the person who made Kairos. Usernames can't be shared and the join date can't be changed (the database
+// rules make sure), so a later account that took the same name couldn't show it.
+const isOwner = p => p?.lower === 'caden' && pdate(p.joined) > 0 && pdate(p.joined) < Date.UTC(2026, 11, 10, 12);
+const crown = p => isOwner(p) ? `<span class="owner" title="Made Kairos" aria-label="Owner">${I('crown')}</span>` : '';
 // What other players see on your profile: totals from your Kairos games (bots and online), and your last 10 games.
 function profileData() {
   const gs = store.get('games', []).filter(g => g.mode === 'bot' || g.mode === 'online');
@@ -4114,7 +4118,7 @@ async function showProfile(uid) {
     : !a ? `<p class="tiny"><button class="linkbtn" id="toAcct">Make a free account</button> to add ${esc(p.name)} as a friend and challenge them.</p>`
     : `<div class="row2">${fs === 'friends' ? `<button class="btn primary" id="pch">${I('play')} Challenge</button><button class="btn" id="prm">Remove friend</button>` : fs === 'sent' ? '<button class="btn" disabled>Friend request sent</button>' : fs === 'received' ? `<button class="btn primary" id="padd">Accept friend request</button>` : `<button class="btn primary" id="padd">${I('users')} Add friend</button>`}</div>`;
   $('#pout').innerHTML = `<div class="card lcard">
-      <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)} · joined ${fmtDay(pdate(p.joined))}</small></div></div>
+      <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${esc(p.name)}${crown(p)}</b><small>${isOwner(p) ? 'Made Kairos · ' : ''}${onlineText(p)} · joined ${fmtDay(pdate(p.joined))}</small></div></div>
       <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div><div><span>Streak</span><b>${liveStreak(st)}</b><small>best ${st.sbest || 0} days</small></div></div>
       ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${st.win || 0} won · ${st.draw || 0} drawn · ${st.loss || 0} lost</small></div>` : ''}
       ${act}</div>
@@ -4131,7 +4135,7 @@ async function showProfile(uid) {
   $('#prm')?.addEventListener('click', () => confirmSheet(`Remove ${esc(p.name)}?`, 'They will no longer be in your friends list.', 'Remove', async () => { await removeFriend(uid).catch(() => {}); toast('Removed'); showProfile(uid); }, 'Cancel'));
   $('#padd')?.addEventListener('click', async e => { if (needNet('Adding friends')) return; e.target.disabled = true; try { await addFriend(uid); toast(fs === 'received' ? `You and ${p.name} are now friends` : 'Friend request sent'); } catch { toast("Couldn't send. Try again."); } if (view === 'profile') setTimeout(() => showProfile(uid), 400); });
 }
-const playerRow = (p, extra = '') => `<div class="row prow"><button class="grow popen" data-p="${esc(p.uid)}"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b><small>${onlineText(p)}</small></span></button>${extra}</div>`;
+const playerRow = (p, extra = '') => `<div class="row prow"><button class="grow popen" data-p="${esc(p.uid)}"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name)}${crown(p)}</b><small>${onlineText(p)}</small></span></button>${extra}</div>`;
 async function showFriends() {
   const a = account();
   screen('friends', `${topbar('Friends')}<div class="narrow">
