@@ -1367,5 +1367,10 @@ button.oprow2:hover { background: var(--panel-2); }
 .lad-lock { opacity: .45; }
 .lad-now { box-shadow: inset 3px 0 0 var(--ac, var(--text)); }
 .ladmsg { margin: 0 0 var(--s3); }
+.mnote { margin-top: var(--s2); padding: var(--s3); border-radius: 12px; background: var(--panel-2); }
+.mnote-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.mnote p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notein { width: 100%; margin: var(--s3) 0; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: var(--r-in); padding: 12px 14px; font: inherit; resize: vertical; }
+.ndot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-left: 4px; vertical-align: super; opacity: .7; }
 [data-seg="bstyle"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 420px) { [data-seg="bstyle"] { grid-template-columns: 1fr 1fr; } }

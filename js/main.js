@@ -1824,9 +1824,13 @@ function drawCline() {
   const keyOf = k => R.det && R.det.findIndex((x, j) => j >= k && RV_MARK.includes(x.cls) && (g.mode === 'local' || g.watch || mine(g).has(x.mover)));
   const card = (head, text, evs, details = '') => {
     const bd = R.ply ? R.det?.[R.ply - 1] : null, canBest = !!(bd?.bestUci && !bd.isBest && bd.cls !== 'forced'), nk = keyOf(R.ply);
+    R.saved ??= store.get('games', []).some(x => x.id === g.id);
+    const note = R.ply ? g.notes?.[R.ply] : null, canNote = R.ply > 0 && R.saved;
     el.innerHTML = `<div class="rvk${bd ? ` t-${bd.cls}` : ''}"><div class="rvk-h">${head}${evs ? `<span class="rvk-ev">${evs}</span>` : ''}</div><p>${text}</p>
-      <div class="rvk-a"><button class="lnk" id="rvEx" ${details ? '' : 'disabled'}>${S.rvx ? 'Hide' : 'Why?'}</button><button class="lnk" id="rvBest" ${canBest ? '' : 'disabled'}>Better move</button><button class="lnk" id="rvKey" ${nk >= 0 ? '' : 'disabled'}>Next key moment ${I('next')}</button></div></div>
+      <div class="rvk-a"><button class="lnk" id="rvEx" ${details ? '' : 'disabled'}>${S.rvx ? 'Hide' : 'Why?'}</button><button class="lnk" id="rvBest" ${canBest ? '' : 'disabled'}>Better move</button><button class="lnk" id="rvKey" ${nk >= 0 ? '' : 'disabled'}>Next key moment ${I('next')}</button>${canNote && !note ? '<button class="lnk" id="rvNote">Add note</button>' : ''}</div></div>
+      ${note ? `<div class="mnote"><div class="mnote-h"><b>Your note</b><button class="lnk" id="rvNote">Edit</button></div><p>${esc(note)}</p></div>` : ''}
       ${details && S.rvx ? `<div class="rvx">${details}</div>` : ''}`;
+    $('#rvNote')?.addEventListener('click', () => { rvStop(); noteSheet(R.ply); });
     $('#rvEx').onclick = () => { S.rvx = !S.rvx; drawCline(); };
     $('#rvBest').onclick = () => { rvStop(); showLine(R.ply - 1); };
     $('#rvKey').onclick = () => { rvStop(); R.explore = null; R.ply = nk + 1; drawPly(); };
@@ -1864,13 +1868,30 @@ function drawCline() {
   $('#tryIt')?.addEventListener('click', () => startRetry(i));
   $('#showMe')?.addEventListener('click', () => showLine(i));
 }
+// Your own notes on any move of a saved game ("I panicked here"). Kept with the game, so they sync like your games.
+function noteSheet(ply) {
+  const g = R.g, old = g.notes?.[ply] || '', m = R.moves[ply - 1];
+  const sh = openSheet(`<h2>Note on ${esc(plyNo(R.fens[0], ply - 1))} ${esc(m.san)}</h2><p class="sub">Only you can see it.</p>
+    <textarea class="notein" id="noteIn" maxlength="500" rows="4" placeholder="What were you thinking here?">${esc(old)}</textarea>
+    <div class="row2"><button class="btn primary" id="noteOk">Save</button>${old ? '<button class="btn" id="noteDel">Delete</button>' : '<button class="btn" id="noteX">Cancel</button>'}</div>`);
+  const put = text => {
+    const all = store.get('games', []), x = all.find(y => y.id === g.id); if (!x) return closeSheet();
+    x.notes ||= {}; if (text) x.notes[ply] = text; else delete x.notes[ply];
+    if (!Object.keys(x.notes).length) delete x.notes;
+    store.set('games', all); g.notes = x.notes; closeSheet(); drawCline(); drawMlist();
+  };
+  const ta = sh.querySelector('#noteIn'); setTimeout(() => ta.focus(), 50);
+  sh.querySelector('#noteOk').onclick = () => put(ta.value.trim().slice(0, 500));
+  sh.querySelector('#noteDel')?.addEventListener('click', () => put(''));
+  sh.querySelector('#noteX')?.addEventListener('click', closeSheet);
+}
 function drawMlist() {
   const el = $('#mlist'); if (!el) return;
   const cur = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply, off = R.fens[0].split(' ')[1] === 'b' ? 1 : 0, n0 = +R.fens[0].split(' ')[5] || 1;
   const chip = j => {
     if (j < 0 || j >= R.moves.length) return '<span></span>';
     const d = R.det?.[j], mk = d && RV_MARK.includes(d.cls);
-    return `<button class="chip2${cur === j + 1 ? ' on' : ''}${mk ? ` t-${d.cls} hl` : ''}" data-ply="${j + 1}">${esc(R.moves[j].san)}${mk && MARK[d.cls] ? `<sup>${MARK[d.cls]}</sup>` : ''}</button>`;
+    return `<button class="chip2${cur === j + 1 ? ' on' : ''}${mk ? ` t-${d.cls} hl` : ''}" data-ply="${j + 1}">${esc(R.moves[j].san)}${mk && MARK[d.cls] ? `<sup>${MARK[d.cls]}</sup>` : ''}${R.g.notes?.[j + 1] ? '<i class="ndot" title="Your note"></i>' : ''}</button>`;
   };
   let h = '';
   for (let k = -off; k < R.moves.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
@@ -3583,7 +3604,7 @@ function about() {
 
 // ---------- Keys + start ----------
 document.addEventListener('keydown', e => {
-  if (e.target.closest?.('input')) return;
+  if (e.target.closest?.('input, textarea, [contenteditable]')) return;
   if (view === 'review') { if (e.key === 'ArrowRight') rv('next'); else if (e.key === 'ArrowLeft') rv('prev'); else if (e.key === 'Home') rv('first'); else if (e.key === 'End') rv('last'); }
   else if (view === 'game' && G) { const p = G.viewPly ?? G.sans.length; if (e.key === 'ArrowLeft') viewPly(p - 1); else if (e.key === 'ArrowRight') viewPly(p + 1); }
   else if (view === 'lesson') { if (e.key === 'ArrowRight') lessonGo('next'); else if (e.key === 'ArrowLeft') lessonGo('prev'); }
