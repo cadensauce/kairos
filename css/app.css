@@ -72,7 +72,7 @@ body.focus .app { padding-bottom: calc(var(--s6) + env(safe-area-inset-bottom));
 
 /* Navigation: bottom tabs on phones, side rail on computers */
 .sidenav { display: none; }
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 body.focus .tabbar { display: none; }
 .nv { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; min-width: 56px; border-radius: 12px; color: var(--muted); font-size: 11px; font-weight: 600; transition: color var(--t-fast), background var(--t-fast); }
 .nv:hover { color: var(--text); background: var(--panel); }

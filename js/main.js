@@ -1,6 +1,6 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
 import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=73';
-import { engine, evaluate } from './engine.js?v=73';
+import { engine, botEngine, evaluate } from './engine.js?v=73';
 import { sound, SOUND_THEMES } from './sound.js?v=73';
 import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=73';
 import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=73';
@@ -385,7 +385,7 @@ function showGames() {
 
 // ---------- Bot picker ----------
 function showBots() {
-  engine.start().catch(() => {});
+  engine.start().catch(() => {}); botEngine.start().catch(() => {});
   screen('bots', `${pageHead('Play', 'Pick a bot, or play a friend online or on this device.')}
     <button class="tile friendrow" id="toFriend"><span class="ti">${I('users')}</span><span class="grow"><b>Play a friend</b><small>Online with a link, or two people on one device</small></span>${I('next')}</button>
     <div class="botwrap">
@@ -1224,7 +1224,7 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'bot') {
     if (byUser) {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
-      G.coach ? coachCheck(mv, fenBefore) : maybeBot();
+      if (G.coach) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
     } else {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('take', LINES.takeBig).replace('{p}', NAME[mv.captured]));
       else if (C.inCheck() && Math.random() < .5) say(botLine('check', LINES.check));
@@ -1325,7 +1325,7 @@ async function botMove(b) {
   if (b.t) {
     // Human-like: the engine ranks the moves, then the bot picks one. A move t centipawns worse than the best is
     // picked e times less often, so weaker bots slip more, but at the same steady rate every game.
-    const wide = b.t >= 100, r = await engine.search(C.fen(), capGo(wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700', budget),
+    const wide = b.t >= 100, r = await botEngine.search(C.fen(), capGo(wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700', budget),
       { MultiPV: Math.min(wide ? 40 : 12, legal.length), UCI_LimitStrength: 'false', 'Skill Level': 20 });
     const ls = (r?.all || []).filter(x => x.pv?.length), cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
     if (!ls.length) return rand();
@@ -1334,7 +1334,7 @@ async function botMove(b) {
     while (i < w.length - 1 && (k -= w[i]) > 0) i++;
     const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
   }
-  const r = await engine.search(C.fen(), capGo(b.go, budget), b.opts), u = r?.best;
+  const r = await botEngine.search(C.fen(), capGo(b.go, budget), b.opts), u = r?.best;
   if (!u || u === '(none)') return rand();
   return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
 }
@@ -1399,8 +1399,7 @@ function situationTip() {
   if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ box: "tipBox", tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
 }
 async function coachCheck(mv, fenBefore) {
-  const id = G.id, fenAfter = C.fen(), uci = uciOf(mv), ply0 = G.sans.length - 1;
-  thinking = id; drawStrips(); drawControls();
+  const id = G.id, fenAfter = C.fen(), uci = uciOf(mv), ply0 = G.sans.length - 1, u0 = G.undos || 0;
   // Your move and the best move are scored in the same search from the same position (searchmoves), so the
   // difference is real and not noise between two separate searches.
   let evB = null, evP = null;
@@ -1408,9 +1407,8 @@ async function coachCheck(mv, fenBefore) {
     evB = await preEval(fenBefore);
     evP = !evB ? null : evB.best === uci ? evB : await evaluate(fenBefore, `${COACH_GO} searchmoves ${uci}`);
   } catch {}
-  if (thinking === id) thinking = null;
-  if (!G || G.id !== id || G.sans[ply0] !== mv.san) return;   // game over / move taken back
-  const stale = C.fen() !== fenAfter;   // play moved on: still give the move its icon, skip the coach note
+  if (!G || G.id !== id || G.sans[ply0] !== mv.san || (G.undos || 0) !== u0) return;   // game over / move taken back
+  const stale = G.sans.length > ply0 + 2 || G.result;   // you already made your next move: still give the move its icon, skip the coach note
   if (evB && evP) {
     const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
     if (evA.mate != null && evA.mate === 0) evA.mate = null;

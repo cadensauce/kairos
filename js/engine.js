@@ -51,6 +51,8 @@ class Engine {
   }
 }
 export const engine = new Engine();
+// The bots get their own engine, so a bot can answer while the coach is still checking your move.
+export const botEngine = new Engine();
 
 const toCp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
 // Full-strength evaluation from White's point of view. cp is mate-aware for maths; mate = moves to mate (+ White).
