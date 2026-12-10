@@ -754,6 +754,7 @@ a.btn { text-decoration: none; }
 .goalcard[open] summary .sub::after { content: " ▴"; } .goalcard summary .sub::after { content: " ▾"; }
 .goalcard .steps { margin: var(--s3) 0 0; }
 .goalcard summary .sub { white-space: nowrap; flex: none; }
+.goalcard summary { flex-wrap: wrap; align-items: baseline; } .goalcard summary b { flex: 1 1 auto; }
 .friendrow { margin-bottom: var(--s4); width: 100%; }
 .pgsub { margin: 0 0 var(--s4); }
 .tlink { all: unset; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; } .tlink:hover { color: var(--text); }

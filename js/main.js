@@ -926,7 +926,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   S.flip = false; thinking = null;
@@ -943,7 +943,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -988,7 +988,7 @@ function showGame() {
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
-        ${G.goal ? goalCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
+        ${G.goal ? goalCard() : G.cb ? cbCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, as many moves ahead as you like (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
@@ -1244,6 +1244,7 @@ function finish(result, reason, quiet) {
   if (G.clock && G.sans.length) { const t = C.turn(); G.clock[t] = reason === 'Time' ? 0 : Math.max(0, clockLeft(t)); }
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}) };
+  if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
@@ -1257,15 +1258,15 @@ function finish(result, reason, quiet) {
 function resultSheet() {
   if (view !== 'game' || !G?.result) return;
   const o = outcome(G);
-  const title = G.mode === 'local' ? (o === 'draw' ? 'Draw' : o === 'white' ? 'White wins!' : 'Black wins!') : o === 'win' ? 'You won!' : o === 'loss' ? 'You lost' : 'Draw';
+  const title = G.cb ? CB_END[G.cb.kind][o][0] : G.mode === 'local' ? (o === 'draw' ? 'Draw' : o === 'white' ? 'White wins!' : 'Black wins!') : o === 'win' ? 'You won!' : o === 'loss' ? 'You lost' : 'Draw';
   const why = { 'Opponent left': 'your friend left the game', Inactive: 'no move for 30 minutes, so whoever was ahead on points wins', Checkmate: 'by checkmate', Resigned: 'by resignation', Time: 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
   // Result card: the result, your Projected Elo and its change, a coach comment, how many strong moves you found, and what next.
-  const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal;
+  const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal && !G.cb;
   const eAfter = mine ? projectElo(ownGames(games).slice(0, 15), true) : null, eBefore = mine ? projectElo(ownGames(games).slice(1, 16), true) : null;
   const delta = eAfter?.elo != null && eBefore?.elo != null ? eAfter.elo - eBefore.elo : null;
   let streak = 0; for (const g of games) { if (g.mode === 'local') continue; if (outcome(g) === 'win') streak++; else break; }
   const n = Math.ceil(G.sans.length / 2);
-  const say = G.mode === 'local' ? 'A good game is one you can learn from. The review shows the moments that mattered most.'
+  const say = G.cb ? CB_END[G.cb.kind][o][1] : G.mode === 'local' ? 'A good game is one you can learn from. The review shows the moments that mattered most.'
     : o === 'win' ? (G.reason === 'Checkmate' ? 'Clean finish: checkmate is the surest way to win. The review shows the moments that decided it.' : 'Well played. The review shows which of your moves made the difference.')
     : o === 'loss' ? (G.reason === 'Checkmate' ? 'This one ended in checkmate. The review shows where it turned, and what to watch for next time.' : 'Every loss teaches something. The review points out the few moves that mattered most.')
     : 'A draw. The review shows where either side could have pushed for more.';
@@ -1276,11 +1277,11 @@ function resultSheet() {
     <div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
-    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">New game</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : 'Play again'}</button></div></div>`);
+    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.cb ? 'New position' : 'New game'}</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); rematch(); };
-  sh.querySelector('#nw').onclick = () => { if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
+  sh.querySelector('#nw').onclick = () => { if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
   sh.querySelector('#rx').onclick = closeSheet;
 }
 function rematch() {
@@ -1292,6 +1293,7 @@ function rematch() {
     else { G.rematch = null; drawControls(); toast('This game is closed. Create a new invite link.'); }
     return;
   }
+  if (G.mode === 'bot' && G.cb) return startGame({ mode: 'bot', bot: G.bot, user: G.user, fen: G.start, help: true, rated: false, cb: G.cb });
   if (G.mode === 'bot') return startGame({ mode: 'bot', bot: G.bot, user: S.color === 'r' ? (G.user === 'w' ? 'b' : 'w') : G.user, fen: G.start });
   startGame({ mode: 'local', user: 'w', time: G.time, fen: G.start });
 }
@@ -2024,6 +2026,80 @@ function practiceFen(fen, label, user) {
   startGame({ mode: "bot", bot, user: user || fen.split(" ")[1], fen, help: true });
   if (label) toast(`${label} vs ${BOTS[bot].name}`);
 }
+// ---------- Comeback and Hold the lead: play out a position where one side is down material ----------
+// A real opening position with a few pieces taken off one side. Comeback: you're behind, and a draw or a win passes.
+// Hold the lead: you're ahead, and only a win passes. The engine checks the position is lopsided but still playable.
+const CB_CUT = [['n'], ['b'], ['n', 'p'], ['b', 'p'], ['r'], ['n', 'p', 'p'], ['r', 'p']];
+const CB_TIPS = {
+  comeback: [['Avoid trades', 'Trading helps the side that is ahead. Keep your pieces on the board.'],
+    ['Make threats', 'Checks, captures and attacks make them react instead of making progress.'],
+    ['Keep it messy', 'Complicated positions give more chances for a mistake. Don\'t settle for a quiet game.'],
+    ['Look for a draw', 'Perpetual check, stalemate tricks or a solid wall of pawns can save a lost game.']],
+  hold: [['Trade pieces', 'Every even trade makes your extra material count more. Trade pieces, not pawns.'],
+    ['Safety first', 'Before each move, check their checks, captures and threats. One slip gives it back.'],
+    ['Don\'t get greedy', 'You don\'t need more material. Pick the safe move over the risky grab.'],
+    ['Then push', 'Once your pieces are safe, make a passed pawn or attack a weak spot.']],
+};
+const CB_END = {
+  comeback: { win: ['Comeback!', 'You turned a lost position into a win. The review shows the moment it turned.'],
+    draw: ['Saved!', 'A draw from that far behind is a real skill. The review shows where you could have pushed for more.'],
+    loss: ['Not this time', 'Positions this far behind are hard. Try again: avoid trades and keep making threats.'] },
+  hold: { win: ['Lead held!', 'You kept the lead and won. That\'s how you turn extra material into a win.'],
+    draw: ['They got a draw', 'They came back to a draw. The review shows where the lead slipped.'],
+    loss: ['They came back', 'They came all the way back. The review shows where it turned. Trade pieces and check their threats every move.'] },
+};
+function cbBase(user) {
+  const o = OPENINGS[Math.floor(Math.random() * OPENINGS.length)], c = new Chess();
+  let n = Math.min(o.moves.length, 8 + Math.floor(Math.random() * 6)); if ((n % 2 === 0) !== (user === 'w')) n--;
+  for (const m of o.moves.slice(0, n)) c.move(m);
+  return c;
+}
+function cbCut(c, side) {
+  const set = CB_CUT[Math.floor(Math.random() * CB_CUT.length)], pcs = c.board().flat().filter(p => p && p.color === side), take = [];
+  for (const t of set) { const opts = pcs.filter(p => p.type === t && !take.includes(p.square)); if (!opts.length) return null; take.push(opts[Math.floor(Math.random() * opts.length)].square); }
+  const d = new Chess(c.fen()); for (const sq of take) d.remove(sq);
+  const f = d.fen().split(' '), was = c.fen().split(' ')[2], at = (sq, t, col) => { const x = d.get(sq); return !!x && x.type === t && x.color === col; };
+  f[2] = [['K', 'e1', 'h1', 'w'], ['Q', 'e1', 'a1', 'w'], ['k', 'e8', 'h8', 'b'], ['q', 'e8', 'a8', 'b']].filter(([r, k, rk, col]) => was.includes(r) && at(k, 'k', col) && at(rk, 'r', col)).map(x => x[0]).join('') || '-';
+  f[3] = '-';
+  try {
+    const e = new Chess(f.join(' ')), g = f.slice(); g[1] = g[1] === 'w' ? 'b' : 'w';
+    if (e.isGameOver() || e.inCheck() || new Chess(g.join(' ')).inCheck()) return null;
+    return e.fen();
+  } catch { return null; }
+}
+let cbBusy = false;
+async function startCb(kind) {
+  if (cbBusy) return; cbBusy = true;
+  const v0 = view, user = S.color === 'w' || S.color === 'b' ? S.color : Math.random() < .5 ? 'w' : 'b', s = user === 'w' ? 1 : -1;
+  const tt = setTimeout(() => toast(kind === 'comeback' ? 'Setting up a comeback…' : 'Setting up a lead to hold…'), 400);
+  let best = null;
+  try {
+    for (let i = 0; i < 8; i++) {
+      const fen = cbCut(cbBase(user), kind === 'comeback' ? user : user === 'w' ? 'b' : 'w'); if (!fen) continue;
+      const ev = await evaluate(fen, 'depth 10 movetime 300').catch(() => null); if (!ev) continue;
+      // How far the side with more material is ahead, in centipawns. Aim for 2 to 7 pawns: clearly ahead, not over.
+      const v = (ev.mate != null ? (ev.mate * s > 0 ? 3000 : -3000) : ev.cp * s) * (kind === 'comeback' ? -1 : 1);
+      const off = v < 200 ? 200 - v : v > 700 ? v - 700 : 0;
+      if (!best || off < best.off) best = { fen, off };
+      if (!off) break;
+    }
+  } finally { cbBusy = false; clearTimeout(tt); $('.toast')?.remove(); }
+  if (view !== v0) return;
+  if (!best) return toast("The chess engine didn't load. Check your connection and try again.");
+  const m = material(best.fen), est = projectElo(ownGames(store.get('games', [])).slice(0, 10));
+  startGame({ mode: 'bot', bot: nearBot(est), user, fen: best.fen, help: true, rated: false, cb: { kind, d: Math.abs(m.w - m.b) } });
+  if (G) G.tipped.ahead = G.tipped.behind = 1;   // the goal card already says it
+}
+function cbCard() {
+  const k = G.cb.kind, back = k === 'comeback';
+  return `<details class="goalcard"><summary><b>${back ? `Comeback: down ${G.cb.d} points` : `Hold the lead: up ${G.cb.d} points`}</b><span class="sub">${back ? 'Win or draw to pass' : 'Win to pass'}</span></summary><ol class="steps">${CB_TIPS[k].map(([t, x]) => `<li><b>${t}</b><span>${esc(x)}</span></li>`).join('')}</ol></details>`;
+}
+function cbRecord(kind, o) {
+  const st = store.get('cbStats', {}), r = st[kind] ||= { n: 0, pass: 0 };
+  r.n++; if (o === 'win' || (kind === 'comeback' && o === 'draw')) r.pass++;
+  store.set('cbStats', st);
+}
+const cbSub = (k, desc) => { const r = store.get('cbStats', {})[k]; return r?.n ? `${desc} Passed ${r.pass} of ${r.n}.` : desc; };
 function practiceOpening() {
   const games = store.get('games', []).filter(g => g.mode === 'bot').slice(0, 10);
   const side = games.filter(g => g.user === 'b').length > games.length / 2 ? 'b' : 'w', done = store.get('openingsDone', {});
@@ -2289,6 +2365,11 @@ function showLearn() {
       ${tile('toPuz', 'target', 'Puzzles', 'Endless puzzles at your level, by theme.')}
       ${tile('toRev', 'retry', 'Review', srsInfo() || 'Openings you learn and puzzles you miss come back here, right before you would forget them.', srsDue().length ? `<span class="chip">${srsDue().length}</span>` : I('next'))}
     </div>
+    <div class="h">Play it out</div>
+    <div class="tiles roomy">
+      ${tile('toCb', 'flame', 'Comeback', cbSub('comeback', 'Start a few pieces down and fight back for a win or a draw.'))}
+      ${tile('toHold', 'crown', 'Hold the lead', cbSub('hold', "Start a few pieces up. Don't let them back in: win it."))}
+    </div>
     <div class="h">Drills</div>
     <div class="tiles roomy">${Object.entries(DRILLS).map(([k, d]) => `<button class="tile" data-drill="${k}"><span class="ti">${d.icon}</span><span class="grow"><b>${d.title}</b><small>${d.desc}</small>${dr[k] ? `<span class="prog">${bar(dr[k].right, dr[k].total)}<em>Best streak ${dr[k].best} · ${dr[k].right}/${dr[k].total} right</em></span>` : '<span class="chip dchip">Not tried yet</span>'}</span>${I('next')}</button>`).join('')}</div>`,
     endgames: `${feat('ftEg', egN ? 'Next endgame' : 'Start here', nextEg.title, nextEg.when, `<span class="prog">${bar(egN, ENDGAMES.length)}<em>${egN} of ${ENDGAMES.length} done</em></span>`, nextEg.fen, nextEg.user === 'b')}
@@ -2310,6 +2391,7 @@ function showLearn() {
   $('#toPuz')?.addEventListener('click', showPuzzles);
   $('#toRev')?.addEventListener('click', () => srsDue().length ? runReview() : toast(srsInfo() ? 'All caught up. Come back when something is due.' : 'Learn an opening with Quiz me, or try some puzzles. They show up here to review.'));
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
+  $('#toCb')?.addEventListener('click', () => startCb('comeback')); $('#toHold')?.addEventListener('click', () => startCb('hold'));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
   $('#toOpen')?.addEventListener('click', showOpenings);
   $('#toWords')?.addEventListener('click', () => showWords());
