@@ -683,7 +683,7 @@ function showReplay(id, watched = false, given = null) {
   RP = { g, fens, moves, names, ply: 0, playing: false, speed: +(S.rpSpeed || 1), ex: null, evs: {}, timed: (g.mt || []).length === moves.length, badges: {} };
   RP.clocked = RP.timed && !!g.tc?.base;
   rpLabels(RP);
-  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpRev" aria-label="Review this game">${I('chart')}<span class="bl"> Review</span></button><button class="btn sm tb" id="rpAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('replay', `${topbar('Replay', `${g.shared ? `<button class="btn sm primary tb" id="rpSave" aria-label="Save this game">${I("save")}<span class="bl"> Save</span></button>` : ""}<button class="ib" id="rpShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rpRev" aria-label="Review this game">${I('chart')}<span class="bl"> Review</span></button><button class="btn sm tb" id="rpAna" aria-label="Analyze">${I("target")}<span class="bl"> Analyze</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div>
         <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
@@ -1415,7 +1415,7 @@ async function coachCheck(mv, fenBefore) {
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
     const canUndo = G.help !== false && G.coach && !G.goal;
-    const show = bm && canUndo ? [{ label: `Take back and see ${esc(bm.san)}`, fn: () => { if (thinking === G.id || C.fen() === fenBefore) return; const n = C.turn() === G.user ? 2 : 1; takeBack(n); if (C.fen() === fenBefore) { G.hintArrow = { from: bm.from, to: bm.to, color: 'hint' }; board?.setArrows([G.hintArrow]); } } }] : [];
+    const show = bm && canUndo ? [{ label: `Undo and see ${esc(bm.san)}`, fn: () => { if (thinking === G.id || C.fen() === fenBefore) return; const n = C.turn() === G.user ? 2 : 1; takeBack(n); if (C.fen() === fenBefore) { G.hintArrow = { from: bm.from, to: bm.to, color: 'hint' }; board?.setArrows([G.hintArrow]); } } }] : [];
     if (BAD.includes(cls)) {
       const big = cls === 'blunder' || (['miss', 'missedWin'].includes(cls) && loss >= 20);
       if (big) sound.play('warn');
@@ -1504,7 +1504,7 @@ function openReview(id, given = null) {
   else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
 function showReview() {
-  screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyse">${I("target")}<span class="bl"> Analyse</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
+  screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyze">${I("target")}<span class="bl"> Analyze</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
         <div class="pstrip" id="sTop"></div>
@@ -2982,7 +2982,7 @@ function showTheme(tab = S.ttab || 'look') {
     ${account() ? '' : `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>`}
     <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
     ${sw('hc', 'High contrast', 'Brighter text, clearer lines and bolder pieces', S.hc)}
-    <div class="h">Highlight colour</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
+    <div class="h">Highlight color</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
     <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="170" value="${S.size}">
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
@@ -3017,7 +3017,7 @@ function showTheme(tab = S.ttab || 'look') {
   const ANIM_N = { off: 'Instant', fast: 'Fast', normal: 'Normal', slow: 'Slow', vslow: 'Very slow' }, BSP_N = { fast: 'Quick', normal: 'Normal', slow: 'Relaxed' };
   bindSeg('ts', v => upd('ts', v));
   $('#hc')?.addEventListener('change', e => upd('hc', e.target.checked));
-  bindSeg('hl', v => { upd('hl', v); cap('Highlight colour changed. It shows on the last move and selected piece.'); });
+  bindSeg('hl', v => { upd('hl', v); cap('Highlight color changed. It shows on the last move and selected piece.'); });
   bindSeg('anim', v => { upd('anim', v); reset(); demoT.push(setTimeout(() => { play(P0, 'f8c5'); cap(`Piece movement: <b>${ANIM_N[v]}</b>. That's how fast pieces move.`); }, 250)); });
   bindSeg('bsp', v => {
     upd('botSpeed', v); reset();
@@ -3027,7 +3027,7 @@ function showTheme(tab = S.ttab || 'look') {
   const SW_N = {
     coords: on => `Coordinates are <b>${on ? 'on' : 'off'}</b>.`,
     dots: on => { reset(); board.select('f8'); return on ? 'Legal moves are <b>shown</b>: the bishop can go to the dotted squares.' : 'Legal moves are <b>hidden</b>: no dots when you pick up a piece.'; },
-    last: on => `Last move highlight is <b>${on ? 'on' : 'off'}</b>${on ? ': the squares of the last move are coloured' : ''}.`,
+    last: on => `Last move highlight is <b>${on ? 'on' : 'off'}</b>${on ? ': the squares of the last move are colored' : ''}.`,
     autoQueen: on => on ? 'A pawn that reaches the end <b>becomes a queen</b> right away.' : 'A pawn that reaches the end <b>lets you pick</b> what it becomes.',
     coach: on => `The coach is <b>${on ? 'on' : 'off'}</b> in bot games.`,
     explain: on => `Bot move explanations are <b>${on ? 'on' : 'off'}</b>.`,
@@ -3795,7 +3795,7 @@ function setupSheet() {
     <div class="edpal">${pal('w')}<button class="edp" data-pc="x" aria-label="Eraser">${I('x')}</button></div><div class="edpal">${pal('b')}</div>
     <div class="h">To move</div>${seg('edturn', [['w', 'White'], ['b', 'Black']], turn)}
     <p class="sub" id="edmsg" aria-live="polite"></p>
-    <div class="stack"><button class="btn primary big" id="edok">Analyse this position</button><div class="row2"><button class="btn" id="edstart">Start position</button><button class="btn" id="edclear">Clear board</button></div><button class="btn" id="edx">Cancel</button></div>`, 'wide');
+    <div class="stack"><button class="btn primary big" id="edok">Analyze this position</button><div class="row2"><button class="btn" id="edstart">Start position</button><button class="btn" id="edclear">Clear board</button></div><button class="btn" id="edx">Cancel</button></div>`, 'wide');
   const eb = new Board(sh.querySelector('#edb'), { static: true });
   const toFen = () => {
     const rows = []; for (let r = 8; r >= 1; r--) { let s = '', e = 0; for (const f of 'abcdefgh') { const p = pos[f + r]; if (!p) { e++; continue; } if (e) { s += e; e = 0; } s += p[0] === 'w' ? p[1].toUpperCase() : p[1]; } rows.push(s + (e || '')); }
@@ -3829,7 +3829,7 @@ function readGameText(t) {
 function pasteSheet() {
   const sh = openSheet(`<h2>Paste a game or position</h2><p class="sub">Paste a PGN (a whole game) or a FEN (one position). You can copy these from any chess site.</p>
     <textarea id="ptx" class="ta" rows="7" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea><p class="sub" id="pmsg" aria-live="polite"></p>
-    <div class="stack"><button class="btn primary big" id="pok">Analyse</button><button class="btn big" id="px">Cancel</button></div>`);
+    <div class="stack"><button class="btn primary big" id="pok">Analyze</button><button class="btn big" id="px">Cancel</button></div>`);
   sh.querySelector('#px').onclick = closeSheet;
   sh.querySelector('#pok').onclick = () => { const g = readGameText(sh.querySelector('#ptx').value); if (!g) { sh.querySelector('#pmsg').textContent = "That doesn't look like a PGN or a FEN. Check it and try again."; return; } closeSheet(); showAnalysis(g.fen, g.sans); };
   sh.querySelector('#ptx').focus();

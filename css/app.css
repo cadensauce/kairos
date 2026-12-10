@@ -1359,3 +1359,4 @@ button.perow:hover { background: var(--panel-2); }
   .botwrap > .botlist { order: 2; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); margin-bottom: var(--s1); }
   .botcol > .sticky { order: 4; }
 }
+.feat small, .lookc small { font-size: var(--fs-sm); }
