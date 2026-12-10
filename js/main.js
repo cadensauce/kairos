@@ -2419,6 +2419,7 @@ function showLearn() {
     learn: `${feat('ftOp', opN ? 'Next opening' : 'Start here', nextOp.name, nextOp.blurb, `<span class="prog">${bar(opN, OPENINGS.length)}<em>${opN} of ${OPENINGS.length} learned</em></span>`, opFen, nextOp.side === 'b')}
     <div class="tiles roomy">
       ${tile('toOpen', 'open', 'All openings', 'Step through the moves, then quiz yourself.')}
+      ${tile('toTrain', 'retry', 'My openings', myOps().length ? `${myOps().length} picked · ${myOps().filter(opDue).length ? `${myOps().filter(opDue).length} ready to practice` : 'all practiced'}` : 'Pick the openings you play, then train them all in one go.')}
       ${tile('toWords', 'book', 'Chess words', `${WORDS.length} words strong players use, like fork, pin and zugzwang.`)}
       ${tile('toCoords', 'eye', 'Coordinates', (b => b.w || b.b ? `Best ${b.w ?? '–'} as White · ${b.b ?? '–'} as Black` : 'Learn the square names, so you can follow games and lessons.')(store.get('coordBest', {})))}
       ${tile('toAna', 'target', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
@@ -2456,7 +2457,7 @@ function showLearn() {
   $$('[data-drill]').forEach(b => b.onclick = () => startDrill(b.dataset.drill));
   $('#toCb')?.addEventListener('click', () => startCb('comeback')); $('#toHold')?.addEventListener('click', () => startCb('hold'));
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
-  $('#toOpen')?.addEventListener('click', showOpenings);
+  $('#toOpen')?.addEventListener('click', showOpenings); $('#toTrain')?.addEventListener('click', () => myOps().length ? trainOps() : showOpenings());
   $('#toWords')?.addEventListener('click', () => showWords());
   $('#toAna')?.addEventListener('click', () => showAnalysis()); $('#toCoords')?.addEventListener('click', showCoords);
   $$('[data-eg]').forEach(b => b.onclick = () => showEndgame(b.dataset.eg));
@@ -3115,10 +3116,31 @@ async function drillMove(from, to, promotion) {
 }
 
 // ---------- Openings ----------
+// ---------- My openings: pick the ones you play, then train them all in one go. One you slip on comes back again at
+// the end of the same session and sooner next time (spaced repetition); ones you know come back less often.
+const myOps = () => store.get('myOps', []).filter(id => OPENINGS.some(o => o.id === id));
+const opDue = id => (store.get('srs', {})['op:' + id]?.due ?? 0) <= Date.now();
+let TR = null;
+function trainOps() {
+  const ids = myOps(); if (!ids.length) return toast('Open an opening and tap Add to my openings first.');
+  const s = store.get('srs', {}), due = k => s['op:' + k]?.due ?? 0;
+  TR = { q: [...ids].sort((a, b) => due(a) - due(b)).slice(0, 6), i: 0, again: new Set() }; TR.n = TR.q.length;
+  showLesson(TR.q[0], true, true);
+}
+function trainNext() {
+  if (!TR) return;
+  if (L?.wrong && !TR.again.has(L.o.id)) { TR.again.add(L.o.id); TR.q.push(L.o.id); }
+  if (++TR.i >= TR.q.length) { const n = TR.n, a = TR.again.size; TR = null; toast(`Training done: ${n} opening${n > 1 ? 's' : ''}${a ? `, ${a} practiced twice` : ', no slips'}.`); return showOpenings(); }
+  showLesson(TR.q[TR.i], true, true);
+}
+const myOpsCard = () => { const ids = myOps(), due = ids.filter(opDue).length;
+  return `<div class="card myops"><div class="tips-h">My openings</div>${ids.length ? `<p class="sub">${ids.map(id => esc(OPENINGS.find(o => o.id === id).name)).join(' · ')}</p><p class="sub">${due ? `${due} ready to practice.` : 'All practiced. Each one comes back right before you would forget it.'}</p><div class="cact"><button class="btn sm primary" id="train">${I('play')} Train my openings</button></div>`
+    : '<p class="sub">Open an opening and tap <b>Add to my openings</b>. Then train them all here in one go. The ones you slip on come back sooner.</p>'}</div>`; };
 function showOpenings() {
+  TR = null;
   const done = store.get('openingsDone', {});
   const nDone = OPENINGS.filter(o => done[o.id]).length;
-  screen('openings', `${topbar('Openings')}<p class="sub pgsub">Learn the first moves and the idea behind each one, then quiz yourself. ${nDone} of ${OPENINGS.length} learned.</p>
+  screen('openings', `${topbar('Openings')}<p class="sub pgsub">Learn the first moves and the idea behind each one, then quiz yourself. ${nDone} of ${OPENINGS.length} learned.</p>${myOpsCard()}
     <div class="opbar"><div class="opf"><span class="opl">Side</span>${seg('oside', [['all', 'Both'], ['w', 'White'], ['b', 'Black']], S.oside || 'all')}</div><div class="opf"><span class="opl">Level</span>${seg('olvl', [['all', 'All'], ['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']], S.olvl || 'all')}</div></div>
     <div id="opgrid"></div>
     <div class="card" style="margin-top:16px"><div class="tips-h"><span class="cav">${KN()}</span>Opening basics</div><p class="sub">Whatever you play: take the center, bring out knights and bishops, castle early, and don't move the same piece twice without a reason.</p><div style="margin-top:10px"><button class="btn sm" data-sit="opening">Read more</button></div></div>`, { wide: true });
@@ -3127,7 +3149,7 @@ function showOpenings() {
   const row = o => `<button class="oprow" data-op="${o.id}"><div class="opb" data-fen="${o.id}"></div>
     <div class="opt"><div class="opn"><b>${o.name}</b>${o.eco ? `<span class="eco">${o.eco}</span>` : ''}</div>
       <p class="opm">${esc(firstMoves(o))}</p><small>${o.blurb}</small>
-      <span class="chips"><span class="chip">${o.level}</span><span class="chip">${o.moves.length} moves</span>${done[o.id] ? '<span class="chip ok">Learned ✓</span>' : ''}</span></div>${I('next')}</button>`;
+      <span class="chips"><span class="chip">${o.level}</span><span class="chip">${o.moves.length} moves</span>${done[o.id] ? '<span class="chip ok">Learned ✓</span>' : ''}${myOps().includes(o.id) ? '<span class="chip">Mine</span>' : ''}</span></div>${I('next')}</button>`;
   const draw = () => {
     const side = S.oside || 'all', lvl = S.olvl || 'all';
     const list = OPENINGS.filter(o => (side === 'all' || o.side === side) && (lvl === 'all' || o.level === lvl)).sort((a, b) => order[a.level] - order[b.level]);
@@ -3139,6 +3161,7 @@ function showOpenings() {
   bindSeg('olvl', v => { S.olvl = v; draw(); });
   draw();
   bindSeg('oside', v => { S.oside = v; draw(); });
+  $('#train')?.addEventListener('click', trainOps);
   $$('[data-sit]').forEach(b => b.onclick = () => showSituation(b.dataset.sit));
 }
 function showLesson(id, quiz = false, review = false) {
@@ -3152,7 +3175,7 @@ function showLesson(id, quiz = false, review = false) {
         <div class="nav" id="lnav"><button class="btn" data-l="first" aria-label="Start">${I('first')}</button><button class="btn" data-l="prev" aria-label="Back">${I('back')}</button><button class="btn" data-l="next" aria-label="Next">${I('next')}</button><button class="btn" data-l="last" aria-label="End">${I('last')}</button></div>
         <div class="lmoves" id="lmoves"></div>
         ${o.plan || o.face ? `<div class="card lplan">${o.plan ? `<p><b>Plan after the opening:</b> ${esc(o.plan)}</p>` : ''}${o.face ? `<p><b>If someone plays it against you:</b> ${esc(o.face)}</p>` : ''}</div>` : ''}
-        <div class="stack"><button class="btn" id="lplay">${I('play')} Play from here vs ${BOTS[S.bot].name}</button></div></div></div>`, { wide: true, focus: true, nav: 'openings' });
+        <div class="stack"><button class="btn" id="lmine">${myOps().includes(o.id) ? 'Remove from my openings' : 'Add to my openings'}</button><button class="btn" id="lplay">${I('play')} Play from here vs ${BOTS[S.bot].name}</button></div></div></div>`, { wide: true, focus: true, nav: 'openings' });
   board = new Board($('#board'), { movable: () => L && !L.busy && L.ply < L.moves.length && new Chess(L.fens[L.ply]).turn() === L.o.side ? L.o.side : null, dests: sq => new Chess(L.fens[L.ply]).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: lessonMove });
   board.setFlip(o.side === 'b');
   setLine(quiz ? randomLine() : -1, 0);
@@ -3160,6 +3183,8 @@ function showLesson(id, quiz = false, review = false) {
   $$('[data-l]').forEach(b => b.onclick = () => lessonGo(b.dataset.l));
   bindSeg('lmode', v => { L.mode = v; setLine(v === 'quiz' ? randomLine() : -1, 0); L.wrong = 0; L.msg = ''; L.showHint = false; lessonDraw(false); lessonAuto(900); });
   $('#lplay').onclick = () => startGame({ mode: 'bot', bot: S.bot, user: o.side, fen: L.fens[L.ply] });
+  $('#lmine').onclick = e => { const m = store.get('myOps', []), k = m.indexOf(o.id); if (k < 0) m.push(o.id); else m.splice(k, 1); store.set('myOps', m);
+    e.currentTarget.textContent = k < 0 ? 'Remove from my openings' : 'Add to my openings'; toast(k < 0 ? 'Added to My openings. Train them from the Openings page.' : 'Removed from My openings.'); };
   lessonDraw(false); lessonAuto(1200);
 }
 // Which line the lesson follows: -1 = main line, otherwise a variation. Quizzes pick one at random, so the other side
@@ -3202,10 +3227,10 @@ function lessonDraw(animate = true) {
       + (ply >= moves.length ? `<p class="sub">That is the end of this line.${o.vars?.length ? ' Pick another line above, or' : ' Now'} try <b>Quiz me</b>.</p>` : yourTurn ? '<p class="sub">Your move: play the green arrow on the board.</p>' : '');
   } else {
     const lastOpp = ply > 0 && moves[ply - 1].color !== o.side && v && ply - 1 >= v.at ? `${cond(ply - 1)}<p><b>${esc(moves[ply - 1].san)}:</b> ${esc(L.notes[ply - 1] || '')}</p>` : '';
-    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}${v ? `: ${esc(v.name)}` : ''}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p>${o.vars?.length ? '<p class="sub">Each quiz picks a line at random, so the other side may answer differently next time.</p>' : ''}<div class="cact"><button class="btn sm primary" id="again">Again</button>${L.review && srsDue().length ? `<button class="btn sm" id="nextRev">Next review (${srsDue().length})</button>` : ''}</div>`
+    note.innerHTML = ply >= moves.length ? `<div class="clh"><span class="tag t-best">★ Done</span></div><p><b>You know the ${o.name}${v ? `: ${esc(v.name)}` : ''}!</b> ${L.wrong ? `${L.wrong} slip${L.wrong > 1 ? 's' : ''} along the way.` : 'No slips. Perfect.'}</p>${o.vars?.length ? '<p class="sub">Each quiz picks a line at random, so the other side may answer differently next time.</p>' : ''}<div class="cact">${TR && TR.q[TR.i] === o.id ? (x => `<button class="btn sm primary" id="trNext">${TR.i + 1 < TR.q.length + x ? 'Next opening' : 'Finish'} (${TR.i + 1} of ${TR.q.length + x})</button>`)(L.wrong && !TR.again.has(o.id) ? 1 : 0) : ''}<button class="btn sm${TR ? '' : ' primary'}" id="again">Again</button>${!TR && L.review && srsDue().length ? `<button class="btn sm" id="nextRev">Next review (${srsDue().length})</button>` : ''}</div>`
       : `<div class="clh"><span class="tag t-retry">Quiz</span><b>Move ${plyNo(fens[0], ply)}</b></div>${lastOpp}<p>${L.msg || `Play the next move for ${o.side === 'w' ? 'White' : 'Black'}.`}</p>${L.wrong ? `<div class="cact"><button class="btn sm" id="qhint">${I('bulb')} Show me</button></div>` : ''}`;
     $('#again')?.addEventListener('click', () => { setLine(randomLine(), 0); L.wrong = 0; L.msg = ''; lessonDraw(); lessonAuto(); });
-    $('#nextRev')?.addEventListener('click', runReview);
+    $('#nextRev')?.addEventListener('click', runReview); $('#trNext')?.addEventListener('click', trainNext);
     $('#qhint')?.addEventListener('click', () => { L.showHint = true; lessonDraw(false); });
   }
   $('#lnav').style.display = L.mode === 'learn' ? '' : 'none';
