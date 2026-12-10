@@ -63,5 +63,6 @@ export async function evaluate(fen, go = 'depth 13 movetime 800', isStale, multi
     cp: toCp(s) * sign, mate: s.type === 'mate' ? s.v * sign : null,
     best: r.best && r.best !== '(none)' ? r.best : null, pv: (s.pv || []).slice(0, 8),
     second: r.second ? { cp: toCp(r.second) * sign } : null,
+    lines: multipv > 1 ? (r.all || []).filter(x => x?.pv?.length).map(x => ({ cp: toCp(x) * sign, mate: x.type === 'mate' ? x.v * sign : null, pv: x.pv.slice(0, 8) })) : null,
   };
 }

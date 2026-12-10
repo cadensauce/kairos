@@ -3874,7 +3874,7 @@ function playFromSheet(fen) {
 function showAnalysis(fen = null, sans = [], cur = 0, flip = null) {
   const c = new Chess(fen || undefined), line = [];
   for (const s of sans) { try { const m = c.move(s); line.push({ san: m.san, from: m.from, to: m.to, flags: m.flags, captured: m.captured, promotion: m.promotion, fen: c.fen() }); } catch { break; } }
-  AN = { start: fen || START_FEN, line, cur: clamp(cur, 0, line.length), evc: {}, tok: 0, best: false, thr: store.get('anThr', false), thc: {} };
+  AN = { start: fen || START_FEN, line, cur: clamp(cur, 0, line.length), evc: {}, tok: 0, best: false, thr: store.get('anThr', false), lines: store.get('anLines', false), thc: {} };
   screen('analysis', `${topbar('Analysis board', `<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
@@ -3922,7 +3922,7 @@ async function anEval() {
   const c = new Chess(fen);
   if (c.isGameOver()) { a.evc[fen] = { cp: c.isCheckmate() ? (c.turn() === 'w' ? -10000 : 10000) : 0, mate: c.isCheckmate() ? 0 : null, best: null, pv: [] }; return anDraw(false); }
   try {
-    const ev = await evaluate(fen, 'depth 15 movetime 1000', () => AN !== a || tok !== a.tok);
+    const ev = await evaluate(fen, 'depth 15 movetime 1200', () => AN !== a || tok !== a.tok, 3);
     if (!ev || AN !== a) return;
     a.evc[fen] = ev; if (anFen() === fen) { anDraw(false); anThreat(); }
   } catch { if (AN === a && anFen() === fen) { const el = $('#aninfo'); if (el) el.innerHTML = `<div class="mcard"><p class="sub">The chess engine didn't load. Check your connection.</p></div>`; } }
@@ -3954,11 +3954,14 @@ function anDraw(animate) {
   const st = over ? (c.isCheckmate() ? `Checkmate. ${c.turn() === 'w' ? 'Black' : 'White'} wins.` : c.isStalemate() ? 'Stalemate: a draw. The side to move has no legal move but is not in check.' : c.isInsufficientMaterial() ? 'Draw: not enough pieces left to checkmate.' : c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw by the 50-move rule.') : ev ? standing(ev)[0].toUpperCase() + standing(ev).slice(1) + '.' : 'The engine is thinking…';
   $('#aninfo').innerHTML = `<div class="mcard"><div class="clh">${(l => l ? `<span class="tag t-${l}">${SYM[l] || ''} ${esc(m.san)} · ${LABEL[l]}</span>` : `<span class="tag t-explore">${m ? esc(m.san) : 'Position'}</span>`)(AN.cur && m ? AN.lab?.[AN.start + '|' + AN.line.slice(0, AN.cur).map(x => x.san).join(' ')] : null)}<span class="sub">${over ? '' : (c.turn() === 'w' ? 'White' : 'Black') + ' to move'}</span></div>
     <p>${esc(st)}</p>
+    ${AN.lines && !over && ev?.lines?.length ? `<div class="anlines">${ev.lines.slice(0, 3).map(l => `<button class="anl" data-anl="${l.pv[0]}"><b>${l.mate == null && l.cp > 0 ? "+" : ""}${evalText(l)}</b><span>${esc(lineText(fen, playLine(fen, l.pv, 6).sans))}</span></button>`).join('')}</div>` : ''}
     ${AN.best && bm ? `<div class="why good"><b>Best move: ${esc(bm.san)}</b><ul>${why.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     ${th ? `<div class="why bad"><b>Threat: ${th.who} wants to play ${esc(th.san)}</b></div>` : ''}
-    ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button><button class="btn sm" id="anThr">${AN.thr ? 'Hide threats' : 'Show threats'}</button></div>`}
+    ${over ? '' : `<div class="cact"><button class="btn sm" id="anBest">${AN.best ? 'Hide best move' : 'Show best move'}</button><button class="btn sm" id="anThr">${AN.thr ? 'Hide threats' : 'Show threats'}</button><button class="btn sm" id="anLines">${AN.lines ? 'Hide top lines' : 'Top lines'}</button></div>`}
     <p class="tiny">Move pieces for both sides to try any idea. Moves you play from an earlier spot replace the ones after it.</p></div>`;
   $('#anBest')?.addEventListener('click', () => { AN.best = !AN.best; anDraw(false); });
+  $('#anLines')?.addEventListener('click', () => { AN.lines = !AN.lines; store.set('anLines', AN.lines); anDraw(false); });
+  $$('[data-anl]').forEach(b => b.onclick = () => { const u = b.dataset.anl; anMove(u.slice(0, 2), u.slice(2, 4), u[4]); });
   $('#anThr')?.addEventListener('click', () => { AN.thr = !AN.thr; store.set('anThr', AN.thr); anDraw(false); if (AN.evc[anFen()]) anThreat(); });
   const el = $('#anlist'), [, side, , , , n] = AN.start.split(' '), off = side === 'b' ? 1 : 0, n0 = +n || 1;
   const chip = j => j < 0 || j >= AN.line.length ? '<span></span>' : `<button class="chip2${AN.cur === j + 1 ? ' on' : ''}" data-anp="${j + 1}">${esc(AN.line[j].san)}</button>`;

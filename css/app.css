@@ -1397,3 +1397,10 @@ button.oprow2:hover { background: var(--panel-2); }
 @media (max-width: 380px) { .ttabs { display: grid; grid-template-columns: repeat(3, 1fr); } .ttabs button { padding: 9px 4px; } }
 .wk .stats em { display: block; font-style: normal; font-size: var(--fs-xs); color: var(--faint); margin-top: 2px; min-height: 1.3em; } .wk .stats em.up { color: var(--good); } .wk .stats { margin-top: var(--s2); }
 .wk .stats div { background: none; border: 0; padding: 4px 0; } .wk .stats span { font-size: var(--fs-xs); }
+/* Analysis: top engine lines */
+.anlines { display: grid; gap: 4px; margin: var(--s2) 0; }
+.anl { display: flex; align-items: baseline; gap: var(--s2); width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-in); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.anl:hover { background: var(--panel-2); }
+.anl b { flex: none; min-width: 44px; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
+.anl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); }
+.anlines { grid-template-columns: minmax(0, 1fr); } .anl { min-width: 0; overflow: hidden; }
