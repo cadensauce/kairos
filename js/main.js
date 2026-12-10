@@ -100,7 +100,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -393,6 +393,7 @@ function showBots() {
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
+        <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
@@ -405,11 +406,13 @@ function showBots() {
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
-    $('#play').textContent = 'Play ' + b.name;
+    $('#play').textContent = 'Play ' + b.name; if ($('#bsnote')) bs();
   };
   stage();
   $$('[data-bot]').forEach(el => el.onclick = () => { S.bot = +el.dataset.bot; save(); $$('[data-bot]').forEach(x => x.setAttribute('aria-pressed', x === el)); sound.play('pop'); stage(); if (innerWidth < 1000) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   bindSeg("color", v => { S.color = v; save(); });
+  function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
+  bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); });
   const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
   bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); });
   const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); });
@@ -927,7 +930,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   S.flip = false; thinking = null;
@@ -944,7 +947,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -983,7 +986,7 @@ function watchShareSheet() {
 }
 function showGame() {
 
-  const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
+  const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}${G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
   screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
@@ -1244,7 +1247,7 @@ function finish(result, reason, quiet) {
   // Stop the running clock where it is (0:00 when someone ran out of time), not where it was at the start of the turn.
   if (G.clock && G.sans.length) { const t = C.turn(); G.clock[t] = reason === 'Time' ? 0 : Math.max(0, clockLeft(t)); }
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
-  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}) };
+  const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1321,6 +1324,18 @@ function botBudget() {
   return Math.round(clamp(left / 40 + inc * .7, 60, 4000));
 }
 const capGo = (go, ms) => ms == null ? go : /movetime \d+/.test(go) ? go.replace(/movetime (\d+)/, (_, t) => `movetime ${Math.min(+t, ms)}`) : `${go} movetime ${ms}`;
+// Bot styles. Every bot keeps its strength; the style only changes which of its near-equal moves it likes.
+// The bonus works like extra centipawns for moves that fit the style.
+const STYLES = { normal: ['Balanced', 'Plays whatever it thinks is best.'], attack: ['Attacker', 'Goes for your king: checks, sacrifices and pieces flying at you.'], defend: ['Defender', 'Keeps its king safe and its pieces close. Hard to break down.'], trade: ['Trader', 'Swaps pieces whenever it can, heading for a simpler endgame.'] };
+const PV = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+function styleBonus(fen, uci, style) {
+  const c = new Chess(fen), me = c.turn(); let m; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return 0; }
+  const ek = kingSq(c, me === 'w' ? 'b' : 'w'), ok = kingSq(c, me), d = (a, b) => a && b ? Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1])) : 9;
+  if (style === 'attack') return (m.san.includes('+') ? 40 : 0) + (d(m.to, ek) <= 2 ? 20 : 0) + (m.captured ? 10 : 0) + (m.piece === 'p' && Math.abs(m.to.charCodeAt(0) - ek.charCodeAt(0)) <= 1 ? 10 : 0);
+  if (style === 'defend') return (m.san.startsWith('O-O') ? 40 : 0) + (m.piece !== 'k' && d(m.to, ok) <= 2 ? 20 : 0) - (m.piece === 'p' && d(m.from, ok) <= 2 ? 25 : 0) - (m.san.includes('+') ? 10 : 0);
+  if (style === 'trade') return m.captured && m.piece !== 'k' && Math.abs(PV[m.captured] - PV[m.piece]) <= 1 ? 35 + (PV[m.captured] >= 5 ? 25 : 0) : 0;
+  return 0;
+}
 async function botMove(b) {
   const legal = C.moves({ verbose: true }), rand = () => { const m = legal[Math.floor(Math.random() * legal.length)]; return { from: m.from, to: m.to, promotion: m.promotion }; };
   const bk = bookMove(b); if (bk) return bk;
@@ -1337,14 +1352,22 @@ async function botMove(b) {
     // players notice those most of the time, more often the stronger they are (b.see). Without this, weak bots
     // missed free pieces most of the time and blunders went unpunished.
     const seen = b.see && ls.length > 4 && top - med >= 200 && Math.random() < b.see;
-    const w = ls.map(x => seen && top - cp(x) > 60 ? 0 : Math.exp(-Math.min(600, top - cp(x)) / b.t));
+    const st = G.style && G.style !== 'normal' ? G.style : null, fen = C.fen(), bon = ls.map(x => st ? styleBonus(fen, x.pv[0], st) : 0);
+    const w = ls.map((x, j) => seen && top - cp(x) > 60 ? 0 : Math.exp(-Math.min(600, Math.max(0, top - cp(x) - bon[j])) / b.t));
     let k = Math.random() * w.reduce((a, c) => a + c, 0), i = 0;
     while (i < w.length - 1 && (k -= w[i]) > 0) i++;
     while (i > 0 && !w[i]) i--;   // never land on a move it ruled out
     const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
   }
-  const r = await botEngine.search(C.fen(), capGo(b.go, budget), b.opts), u = r?.best;
+  const st = G.style && G.style !== 'normal' && !b.max ? G.style : null;
+  const r = await botEngine.search(C.fen(), capGo(b.go, budget), st ? { ...b.opts, MultiPV: Math.min(4, legal.length) } : b.opts);
+  let u = r?.best;
   if (!u || u === '(none)') return rand();
+  if (st) {
+    // Swap the engine's choice for a move that fits the style only when it's at most 30 centipawns worse.
+    const cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10, ls = (r.all || []).filter(x => x.pv?.length), base = ls.find(x => x.pv[0] === u);
+    if (base) { let best = 0; for (const x of ls) { const v = styleBonus(C.fen(), x.pv[0], st) - styleBonus(C.fen(), u, st); if (cp(x) >= cp(base) - 30 && v > best) { best = v; u = x.pv[0]; } } }
+  }
   return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
 }
 async function maybeBot() {
