@@ -1359,3 +1359,6 @@ button.oprow2:hover { background: var(--panel-2); }
 .anl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); }
 .anlines { grid-template-columns: minmax(0, 1fr); } .anl { min-width: 0; overflow: hidden; }
 .stack { grid-template-columns: minmax(0, 1fr); } .stack > .btn { white-space: normal; height: auto; min-height: 44px; padding-block: 8px; text-align: center; }
+.clrow .opm { white-space: normal; }
+[data-seg="bstyle"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 420px) { [data-seg="bstyle"] { grid-template-columns: 1fr 1fr; } }

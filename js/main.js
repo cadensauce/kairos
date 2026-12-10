@@ -3134,9 +3134,9 @@ function startGuess(id) {
   const g = CLASSICS.find(x => x.id === id); if (!g) return;
   engine.start().catch(() => {});
   GM = { g, c: new Chess(), i: 0, pts: 0, max: 0, same: 0, n: 0, busy: true, msg: '' };
-  screen('guess', `${topbar(g.title)}
+  screen('guess', `${topbar('Guess the move')}
     <div class="lesson"><div class="lboard"><div id="board"></div></div>
-      <div class="lside"><div class="card"><b>${esc(g.white)} vs ${esc(g.black)}</b><p class="sub">${esc(g.where)}, ${g.year}. You play ${g.side === 'w' ? 'White' : 'Black'}.</p></div>
+      <div class="lside"><div class="card"><b>${esc(g.title)}</b><p class="sub">${esc(g.white)} vs ${esc(g.black)}, ${esc(g.where)} ${g.year}. You play ${g.side === 'w' ? 'White' : 'Black'}.</p></div>
         <div id="gmsg" class="mcard"></div><div class="controls" id="gctl"></div><div class="lmoves" id="gmoves"></div></div></div>`, { wide: true, focus: true, nav: 'learn' });
   board = new Board($('#board'), { movable: () => GM && !GM.busy && GM.i < GM.g.sans.length && GM.c.turn() === GM.g.side ? GM.g.side : null, dests: sq => GM.c.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })), onMove: guessMove });
   board.setFlip(g.side === 'b'); board.set(GM.c.fen(), { animate: false }); board.deal();
