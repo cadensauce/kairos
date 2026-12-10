@@ -1089,7 +1089,7 @@ function drawControls() {
     // Takebacks only with the coach on (practice games). Real games and online games never have them.
     const my = C.turn() === G.user && !busy;
     const canUndo = G.help !== false && G.coach && !G.goal && thinking !== G.id && G.sans.length > (C.turn() === G.user ? 1 : 0) && G.sans.length > 0;
-    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}${G.help !== false && G.coach && !G.goal ? `<button class="btn" id="undo" ${canUndo ? '' : 'disabled'} title="Take back your last move and try another">${I('undo')} Undo</button>` : ''}${G.goal ? '' : `<button class="btn" id="drawb" ${my && gamePly() >= 20 ? "" : "disabled"} title="${gamePly() < 20 ? 'You can offer a draw after move 10' : 'Offer a draw'}"><span class="ihalf" aria-hidden="true">½</span> Draw</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
+    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my && G.hintFen !== C.fen() ? "" : "disabled"}>${I("bulb")} Hint</button>`}${G.help !== false && G.coach && !G.goal ? `<button class="btn" id="undo" ${canUndo ? '' : 'disabled'} title="Take back your last move and try another">${I('undo')} Undo</button>` : ''}${G.goal ? '' : `<button class="btn" id="drawb" ${my && gamePly() >= 20 ? "" : "disabled"} title="${gamePly() < 20 ? 'You can offer a draw after move 10' : 'Offer a draw'}"><span class="ihalf" aria-hidden="true">½</span> Draw</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
     $("#hint")?.addEventListener("click", hint);
     $('#drawb')?.addEventListener('click', offerDrawBot);
     $('#undo')?.addEventListener('click', () => { if (thinking === G.id) return; takeBack(C.turn() === G.user ? 2 : 1); });
@@ -1359,7 +1359,7 @@ async function maybeBot() {
 function takeBack(n) {
   if (!G || G.result) return;
   for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); G.mt?.pop(); }
-  G.undos = (G.undos || 0) + 1;
+  G.undos = (G.undos || 0) + 1; G.hintFen = null;
   G.lastT = Date.now();
   for (const k in G.badges || {}) if (+k >= G.sans.length) delete G.badges[k];
   G.hold = false; G.hintArrow = null; hideCoach(); if ($("#whyBox")) $("#whyBox").innerHTML = ""; saveCurrent(); sound.play('move'); syncBoard(true);
@@ -1454,12 +1454,12 @@ function showCoach({ tone, title, text, actions = [], auto, box = 'coachBox' }) 
 }
 function hideCoach() { for (const id of ['coachBox', 'tipBox']) { const el = $('#' + id); if (el) { clearTimeout(el._t); el.innerHTML = ''; } } }
 async function hint() {
-  if (!G || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id || G.hold) return;
-  const id = G.id, fen = C.fen(); $('#hint').disabled = true;
+  if (!G || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id || G.hold || G.hintFen === C.fen()) return;
+  const id = G.id, fen = C.fen(); $("#hint").disabled = true;
   let ev, th = null; try { ev = await preEval(fen); th = await threatOf(fen, ev); } catch { toast("The engine didn't load. Check your connection."); drawControls(); return; }
   if (!G || G.id !== id || C.fen() !== fen || !ev?.best) return;
   const m = moveOf(fen, ev.best); if (!m) return;
-  G.hints++; G.hintArrow = { from: m.from, to: m.to, color: 'hint' }; board?.setArrows([G.hintArrow]);
+  G.hints++; G.hintFen = fen; G.hintArrow = { from: m.from, to: m.to, color: "hint" }; board?.setArrows([G.hintArrow]);
   const me = G.user, s = me === 'w' ? 1 : -1, bot = BOTS[G.bot].name;
   const why = whyGood(fen, m, ev, G.sans.length, 3), line = playLine(fen, ev.pv || [], 5).sans;
   let extra = '';
