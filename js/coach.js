@@ -255,7 +255,12 @@ export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   const solid = uci === best || loss < 0.5;
   // Kept rare: a real sacrifice (a piece of yours left to be taken, new or one you chose not to save, or the best line
   // costs you material), as good as the best move, you end up fine, and you weren't already completely winning.
-  if (loss < 1 && o.sac && !o.recapture && !o.inCheck && o.winA >= 50 && (o.winB < 95 || o.mate) && (gap >= 10 || (o.winB >= 75 && (gap >= 4 || o.sac === 2)) || o.mate)) return 'brilliant';
+  // Brilliant (rare): a real sacrifice (a piece, not just a pawn) that is the best move, when you weren't already winning
+  // easily (not already up 3+ points or above 80% to win), and that keeps you fine (50%+). Either it's the only good move
+  // by far, or it's a rook/queen sacrifice that starts a forced mate from a roughly equal material position.
+  const calm = !o.recapture && !o.inCheck && (o.up ?? 0) < 3;
+  if (loss < 1 && o.sac && calm && o.winA >= 50 && o.winB < 80 && (gap >= 10 || (o.winB >= 55 && (gap >= 5 || o.sac === 2)))) return 'brilliant';
+  if (loss < 1 && o.sac === 2 && calm && o.mate && (o.up ?? 0) <= 1) return 'brilliant';
   if (solid) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
   if (loss < 2) return 'excellent';
   if (loss < 5) return 'good';
@@ -271,10 +276,10 @@ function sacOf(fen, fenAfter, m, pv) {
     const before = new Set(hanging(new Chess(fen), m.color).map(p => p.square)), now = hanging(new Chess(fenAfter), m.color);
     // A piece left to be taken only counts if it's worth clearly more than anything this move captured.
     const took = m.captured ? VAL[m.captured] || 0 : 0;
-    const left = now.some(p => VAL[p.type] >= 3 && VAL[p.type] - took >= 2);   // also a piece you chose not to save
+    const left = now.some(p => !before.has(p.square) && VAL[p.type] >= 3 && VAL[p.type] - took >= 2);   // newly left to be taken (not one that was already loose)
     const drop = (pv || []).length >= 2 ? bal(fen, m.color) - bal(playLine(fenAfter, pv, 4).fen, m.color) : 0;
     const big = now.some(p => VAL[p.type] >= 5 && VAL[p.type] - took >= 2) || drop >= 5;
-    return big ? 2 : drop >= 2 || left ? 1 : 0;   // 2 = a rook or queen offered (or 5+ points), 1 = a smaller sacrifice
+    return big ? 2 : drop >= 3 || left ? 1 : 0;   // 2 = a rook or queen offered (or 5+ points), 1 = a smaller sacrifice
   } catch { return false; }
 }
 
@@ -290,7 +295,7 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0)
     const gap = ev[i].second ? Math.max(0, forMover(ev[i].cp, m.color) - forMover(ev[i].second.cp, m.color)) : 0;
     const bad = uci === ev[i].best ? { text: '', kind: null } : whyBad({ fen: fens[i], fenAfter: fens[i + 1], move: m, best: ev[i].best, reply: ev[i + 1].best, evB: ev[i], evA: ev[i + 1], loss, ply, opp });
     const winB = forMover(ev[i].cp, m.color), winA = forMover(ev[i + 1].cp, m.color), good = uci === ev[i].best || loss < 1;
-    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { book: ply < book, winB, winA, mate: ev[i].mate != null && ev[i].mate !== 0 && (ev[i].mate > 0) === (m.color === 'w'), sac: good && !m.san.includes('#') && sacOf(fens[i], fens[i + 1], m, ev[i + 1].pv), recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
+    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { book: ply < book, winB, winA, mate: ev[i].mate != null && ev[i].mate !== 0 && (ev[i].mate > 0) === (m.color === 'w'), sac: good && !m.san.includes('#') && sacOf(fens[i], fens[i + 1], m, ev[i + 1].pv), up: bal(fens[i], m.color), recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
     if (!BAD.includes(cls)) bad.kind = null;
     const bm = moveOf(fens[i], ev[i].best);
     const bestLine = playLine(fens[i], ev[i].pv?.length ? ev[i].pv : ev[i].best ? [ev[i].best] : [], 5);

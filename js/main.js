@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=63';
-import { engine, evaluate } from './engine.js?v=63';
-import { sound, SOUND_THEMES } from './sound.js?v=63';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=63';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=63';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=63';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=65';
+import { engine, evaluate } from './engine.js?v=65';
+import { sound, SOUND_THEMES } from './sound.js?v=65';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=65';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=65';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=65';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=63';
-import { WORDS, WORD_GROUPS } from './words.js?v=63';
-import { PUZZLES } from './puzzles.js?v=63';
-import { ENDGAMES } from './endgames.js?v=63';
-import { sendFeedback, device } from './feedback.js?v=63';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=63';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=65';
+import { WORDS, WORD_GROUPS } from './words.js?v=65';
+import { PUZZLES } from './puzzles.js?v=65';
+import { ENDGAMES } from './endgames.js?v=65';
+import { sendFeedback, device } from './feedback.js?v=65';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=65';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2057,7 +2057,7 @@ function showProgress() {
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
-        ${unchecked.length ? `<div class="card chk"><b>${unchecked.length} game${unchecked.length > 1 ? 's are' : ' is'} not checked yet</b><p class="sub">Checking them makes your projected Elo and tips more accurate.</p><div class="cact"><button class="btn sm primary" id="chkAll">Check them now</button></div><p class="sub" id="chkStat"></p></div>` : ''}
+        ${unchecked.length ? `<div class="card chk"><b>Checking ${unchecked.length} game${unchecked.length > 1 ? 's' : ''}</b><p class="sub" id="chkStat">${chkText()}</p></div>` : ''}
         <div class="card"><div class="ch">By part of the game</div>${['opening', 'middlegame', 'endgame'].map(p => { const v = ph(p); return `<div class="phrow"><span>${LABEL_PH[p]}</span><div class="phbar"><i style="width:${v ?? 0}%"></i></div><b>${v != null ? Math.round(v) + '%' : '–'}</b></div>`; }).join('')}</div>
       </div>
       <div class="card wide2"><div class="ch">Accuracy per game</div>${barChart(games)}</div>
@@ -2069,30 +2069,45 @@ function showProgress() {
   $$('[data-area]').forEach(b => b.onclick = () => AREAS[b.dataset.area].acts[+b.dataset.i][1]());
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
   $('#eloCC')?.addEventListener('click', importSheet);
-  $('#chkAll')?.addEventListener('click', () => checkAll(unchecked.map(g => g.id)));
+  autoCheck();
 }
-async function checkAll(ids) {
-  const btn = $('#chkAll'); if (btn) btn.disabled = true;
-  for (let k = 0; k < ids.length; k++) {
-    if (view !== 'progress') return;
-    const g = store.get('games', []).find(x => x.id === ids[k]); if (!g) continue;
-    const rp = replay(g.sans, g.start), ev = [];
-    try {
+// Games are checked automatically in the background, one at a time, whenever you're on a screen that doesn't use the
+// engine (it pauses during games, reviews, puzzles and lessons, and when the app is hidden, then carries on later).
+const ENGINE_VIEWS = new Set(['game', 'review', 'analysis', 'replay', 'watch', 'puzzle', 'drill', 'lesson', 'endgame', 'situation', 'coords']);
+let AC = null, acFail = 0;
+const uncheckedIds = () => store.get('games', []).filter(g => g.review?.v !== 3 && g.sans?.length >= 2).slice(0, 30).map(g => g.id);
+const chkText = () => AC ? `Game ${AC.k + 1} of ${AC.n}${AC.m ? `: move ${AC.i} of ${AC.m}` : ''}…` : acFail >= 3 ? "The chess engine didn't load. It'll try again later." : 'Starting…';
+const chkShow = () => { const st = $('#chkStat'); if (st) st.textContent = chkText(); };
+async function autoCheck() {
+  if (AC || document.hidden || ENGINE_VIEWS.has(view) || acFail >= 3) return;
+  const ids = uncheckedIds(); if (!ids.length) return;
+  const stop = () => document.hidden || ENGINE_VIEWS.has(view);
+  AC = { k: 0, n: ids.length, i: 0, m: 0 }; let done = 0;
+  try {
+    for (const id of ids) {
+      const g = store.get('games', []).find(x => x.id === id); if (!g || g.review?.v === 3) { AC.k++; continue; }
+      let rp; try { rp = replay(g.sans, g.start); } catch { AC.k++; continue; }
+      const ev = []; AC.m = rp.fens.length - 1;
       for (let i = 0; i < rp.fens.length; i++) {
+        if (stop()) throw 'stop';
         const c = new Chess(rp.fens[i]);
         if (c.isCheckmate()) ev.push({ cp: c.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
         else if (c.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
-        else ev.push(await evaluate(rp.fens[i], 'depth 12 movetime 500', null, 2));
-        const st = $('#chkStat'); if (st) st.textContent = `Game ${k + 1} of ${ids.length}: move ${Math.min(i + 1, rp.fens.length - 1)} of ${rp.fens.length - 1}…`;
-        if (view !== 'progress') return;
+        else { const e = await evaluate(rp.fens[i], 'depth 12 movetime 500', stop, 2); if (!e) throw 'stop'; ev.push(e); }
+        AC.i = Math.min(i + 1, AC.m); chkShow();
       }
-    } catch { const st = $('#chkStat'); if (st) st.textContent = "The chess engine didn't load. Check your connection and try again."; if (btn) btn.disabled = false; return; }
-    const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g), 0, bookPly(g));
-    const all = store.get('games', []), j = all.findIndex(x => x.id === g.id);
-    if (j >= 0) { all[j].review = { v: 3, ev }; all[j].acc = sideAcc(det); all[j].sum = summarize(all[j], det); store.set('games', all); }
-  }
-  if (view === 'progress') { sound.play('good'); showProgress(); }
+      const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g), 0, bookPly(g));
+      const all = store.get('games', []), j = all.findIndex(x => x.id === g.id);
+      if (j >= 0 && all[j].review?.v !== 3) { all[j].review = { v: 3, ev }; all[j].acc = sideAcc(det); all[j].sum = summarize(all[j], det); store.set('games', all); done++; }
+      if (det.some(d => d?.cls === 'brilliant' && mine(g).has(d.mover)) && g.mode !== 'import') feat('brilliant');
+      AC.k++; AC.m = 0; acFail = 0;
+    }
+  } catch (e) { if (e !== 'stop') acFail++; }
+  AC = null;
+  if (done && view === 'progress') showProgress(); else chkShow();
 }
+setInterval(autoCheck, 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoCheck, 1500); });
 
 // ---------- Learn hub, situations ----------
 const DRILLS = {
