@@ -1337,3 +1337,16 @@ button.perow:hover { background: var(--panel-2); }
 .perow .pesp { width: 16px; flex: none; }
 @media (max-width: 360px) { .top { gap: 0; } .top .ib { width: 36px; } }
 @media (max-width: 420px) { .top:has(> :nth-child(8)) > [data-sound] { display: none; } .top .tb { width: 36px; } }
+/* Phones turned sideways (short, wide screens): board on the left, moves and buttons beside it, nothing off screen */
+@media (min-width: 600px) and (max-height: 520px) and (orientation: landscape) {
+  .app, .app.wide { max-width: none; padding: 6px 16px 12px; }
+  .top { min-height: 40px; margin-bottom: 4px; }
+  .play { display: grid; grid-template-columns: var(--bw) minmax(220px, 1fr); gap: 16px; align-items: start; --bw: calc(100dvh - 158px); }
+  .play .stage { width: var(--bw); max-width: none; margin: 0; }
+  .play .side { max-width: none; margin: 0; max-height: calc(100dvh - 60px); overflow: auto; padding: var(--s3); }
+  .lesson { grid-template-columns: var(--lw) minmax(220px, 1fr); gap: 16px; align-items: start; max-width: none; --lw: calc(100dvh - 76px); }
+  .lesson .lboard { width: var(--lw); }
+  .lesson .lside { max-height: calc(100dvh - 60px); overflow: auto; }
+  .play.rvw { --bw: calc(100dvh - 150px); }
+  .boardbox.edge { margin: 0; }
+}
