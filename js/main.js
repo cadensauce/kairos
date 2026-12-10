@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=66';
-import { engine, evaluate } from './engine.js?v=66';
-import { sound, SOUND_THEMES } from './sound.js?v=66';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=66';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=66';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=66';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=67';
+import { engine, evaluate } from './engine.js?v=67';
+import { sound, SOUND_THEMES } from './sound.js?v=67';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=67';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=67';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=67';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=66';
-import { WORDS, WORD_GROUPS } from './words.js?v=66';
-import { PUZZLES } from './puzzles.js?v=66';
-import { ENDGAMES } from './endgames.js?v=66';
-import { sendFeedback, device } from './feedback.js?v=66';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=66';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=67';
+import { WORDS, WORD_GROUPS } from './words.js?v=67';
+import { PUZZLES } from './puzzles.js?v=67';
+import { ENDGAMES } from './endgames.js?v=67';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=67';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=67';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -227,11 +227,13 @@ function go(k) {
   if (view === 'game' && G?.mode === 'online' && !G.result) return goBack(() => go(k));
   ({ home: showHome, bots: showBots, friend: showFriend, learn: showLearn, puzzles: showPuzzles, openings: showOpenings, games: showGames, progress: showProgress, theme: showTheme, account: () => showAccount(), friends: showFriends })[k]?.();
 }
+let lastScreen = 'home';
 function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   navPush(); timers.forEach(clearInterval); timers = []; closeSheet(); board = null;
   if (name !== 'drill') D = null;
   if (name !== 'lesson') L = null;
   nav = { friend: 'bots', invite: 'bots', join: 'bots', friends: 'bots', account: 'theme', profile: 'games', openings: 'learn', lesson: 'learn', puzzles: 'learn', puzzle: 'learn' }[nav] || nav;
+  if (name !== view) logEv('screen ' + name); if (name !== 'feedback') lastScreen = name;
   view = name; app.className = 'app' + (wide ? ' wide' : '');
   document.body.classList.toggle('focus', focus);
   app.innerHTML = `<div class="screen">${html.includes('<header class="top"') ? '' : `<header class="top appbar phone-only"><span class="mark">${KN()}</span><b class="grow">Kairos</b><button class="ib" data-sound aria-label="Sound"></button></header>`}${html}</div>`; window.scrollTo(0, 0);
@@ -1508,7 +1510,7 @@ function showReview() {
         <div class="pstrip" id="sBot"></div>
         <div class="nav"><button class="btn" data-go="first" aria-label="Start">${I('first')}</button><button class="btn" data-go="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-go="play" id="rvPlay" aria-label="Play through the game">${I('play')}</button><button class="btn" data-go="next" aria-label="Next move">${I('next')}</button><button class="btn" data-go="last" aria-label="End">${I('last')}</button></div>
       </div>
-      <aside class="side"><div class="cline" id="cline"></div><div class="mlist rvl" id="mlist"></div><div id="graph"></div><div id="sum"></div></aside>
+      <aside class="side"><div class="cline" id="cline"></div><div id="graph"></div><div class="mlist rvl" id="mlist"></div><div id="sum"></div></aside>
     </div>`, { wide: true, focus: true, nav: 'games' });
   board = new Board($('#board'), {
     movable: () => { if (R.retry) return R.retry.state === 'ask' ? R.retry.c.turn() : null; const c = new Chess(curFen()); return c.isGameOver() ? null : c.turn(); },
@@ -1583,21 +1585,25 @@ function drawSummary() {
   $('#nextBot')?.addEventListener('click', () => { S.bot = g.bot + 1; save(); showBots(); });
 }
 // Grades that get an icon in the move list and a dot on the graph (the everyday ones stay plain, so the rest stand out).
+// Chess's own notation marks, used as text next to a move.
+const MARK = { brilliant: '!!', great: '!', inaccuracy: '?!', mistake: '?', miss: '?', missedWin: '?', blunder: '??' };
 const RV_MARK = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
 function drawGraph() {
   const el = $('#graph'); if (!el || !R.det) return;
   const ev = R.g.review.ev, n = Math.max(1, ev.length - 1), pts = ev.map((e, i) => `${i},${(100 - winPct(e.cp)).toFixed(1)}`).join(' ');
-  const y = i => clamp(100 - winPct(ev[i].cp), 4, 96);
-  const dots = R.det.map((d, i) => RV_MARK.includes(d.cls) ? `<i class="gdot t-${d.cls}" style="left:${((i + 1) / n * 100).toFixed(2)}%;top:${y(i + 1).toFixed(1)}%"></i>` : '').join('');
+  void pts; const y = i => clamp(100 - winPct(ev[i].cp), 4, 96);
   const p = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply;
-  el.innerHTML = `<div class="gwrap"><svg class="graph" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Who was ahead during the game"><rect class="gb" width="${n}" height="100"/><polygon class="gw" points="0,100 ${pts} ${n},100"/><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/><line class="gcur" x1="${p}" x2="${p}" y1="0" y2="100" vector-effect="non-scaling-stroke"/></svg>${dots}</div>`;
+  // Swing bars: one per move. Up = White ahead, down = Black ahead; key moments get their grade's color.
+  const bars = ev.slice(1).map((e, k) => { const v = clamp(winPct(e.cp) - 50, -48, 48), d = R.det[k], h = Math.max(1.2, Math.abs(v));
+    return `<rect class="sb${v < 0 ? ' dn' : ''}${d && RV_MARK.includes(d.cls) ? ` key t-${d.cls}` : ''}${k + 1 === p ? ' on' : ''}" x="${k + .12}" width=".76" y="${v >= 0 ? 50 - h : 50}" height="${h}"/>`; }).join('');
+  el.innerHTML = `<div class="gwrap"><svg class="graph sw" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-label="Who was ahead after each move"><line class="gmid" x1="0" x2="${n}" y1="50" y2="50" vector-effect="non-scaling-stroke"/>${bars}</svg><span class="gcap"><b>White</b><b>Black</b></span></div>`;
   // Point at the graph to see the score at that move; click (or tap) to jump there.
-  const gw = el.firstChild, at = e => { const bb = gw.getBoundingClientRect(); return clamp(Math.round((e.clientX - bb.left) / bb.width * n), 0, Math.min(R.moves.length, ev.length - 1)); };
+  const gw = el.firstChild, at = e => { const bb = gw.getBoundingClientRect(); return clamp(Math.floor((e.clientX - bb.left) / bb.width * n) + 1, 1, Math.min(R.moves.length, ev.length - 1)); };
   gw.onclick = e => { rvStop(); R.explore = null; R.retry = null; R.ply = at(e); drawPly(); };
   gw.onmousemove = e => {
     const k = at(e); let t = gw.querySelector('.gtip'); if (!t) { gw.insertAdjacentHTML('beforeend', '<i class="ghov"></i><span class="gtip"></span>'); t = gw.querySelector('.gtip'); }
-    const x = k / n * 100; gw.querySelector('.ghov').style.left = x + '%';
-    t.textContent = evalSigned(ev[k]); t.style.left = clamp(x, 8, 92) + '%'; t.style.top = y(k) + "%"; t.classList.toggle("dn", y(k) < 50);
+    const x = (k - .5) / n * 100; gw.querySelector('.ghov').style.left = x + '%';
+    t.textContent = k ? `${plyNo(R.fens[0], k - 1)} ${R.moves[k - 1].san}  ${evalSigned(ev[k])}` : `Start  ${evalSigned(ev[0])}`; t.style.left = clamp(x, 8, 92) + '%'; t.style.top = '0%';
   };
   gw.onmouseleave = () => gw.querySelectorAll('.gtip,.ghov').forEach(x => x.remove());
 }
@@ -1713,19 +1719,25 @@ function drawCline() {
     $('#exX').onclick = () => { R.ply = ex.base; ex.playing = false; R.explore = null; drawPly(); };
     return;
   }
-  // The coach's speech bubble: the grade in one line, a short sentence, the score, then Explain (details) and Next.
-  const bubble = (head, text, ev, details = '') => {
-    const atEnd = R.ply >= R.moves.length, bd = R.ply ? R.det?.[R.ply - 1] : null, canBest = !!(bd?.bestUci && !bd.isBest && bd.cls !== 'forced');
-    el.innerHTML = `<div class="rvc"><span class="cav big">${KN()}</span><div class="bub"><div class="bh">${head}${ev ? `<span class="evc${ev.cp < 0 ? ' dk' : ''}">${evalSigned(ev)}</span>` : ''}</div><p>${text}</p></div></div>
-      <div class="rvb"><button class="btn" id="rvEx" ${details ? '' : 'disabled'}>${I('bulb')} ${S.rvx ? 'Hide' : 'Explain'}</button><button class="btn" id="rvBest" ${canBest ? '' : 'disabled'}>${SYM.best} Best</button><button class="btn primary" id="rvNx" ${atEnd ? 'disabled' : ''}>${I('next')} ${R.ply ? 'Next' : 'Start'}</button></div>
+  // Kairos's move card: the move and its grade on one line, the score before and after, one plain sentence,
+  // then three quick actions: Why (the full breakdown), Better move (played out on the board), Next key moment.
+  const keyOf = k => R.det && R.det.findIndex((x, j) => j >= k && RV_MARK.includes(x.cls) && (g.mode === 'local' || mine(g).has(x.mover)));
+  const card = (head, text, evs, details = '') => {
+    const bd = R.ply ? R.det?.[R.ply - 1] : null, canBest = !!(bd?.bestUci && !bd.isBest && bd.cls !== 'forced'), nk = keyOf(R.ply);
+    el.innerHTML = `<div class="rvk${bd ? ` t-${bd.cls}` : ''}"><div class="rvk-h">${head}${evs ? `<span class="rvk-ev">${evs}</span>` : ''}</div><p>${text}</p>
+      <div class="rvk-a"><button class="lnk" id="rvEx" ${details ? '' : 'disabled'}>${S.rvx ? 'Hide' : 'Why?'}</button><button class="lnk" id="rvBest" ${canBest ? '' : 'disabled'}>Better move</button><button class="lnk" id="rvKey" ${nk >= 0 ? '' : 'disabled'}>Next key moment ${I('next')}</button></div></div>
       ${details && S.rvx ? `<div class="rvx">${details}</div>` : ''}`;
     $('#rvEx').onclick = () => { S.rvx = !S.rvx; drawCline(); };
-    $('#rvNx').onclick = () => rv('next');
     $('#rvBest').onclick = () => { rvStop(); showLine(R.ply - 1); };
+    $('#rvKey').onclick = () => { rvStop(); R.explore = null; R.ply = nk + 1; drawPly(); };
   };
-  if (R.ply === 0) return bubble('<b>Game review</b>', R.det ? "Let's go over the game together. Press Next to step through it, or tap any move." : 'Checking every move. You can step through the game already.', null, R.det ? '<p class="sub">Each move gets a grade. Explain shows what the move does, what went wrong, and what was better and why. Move any piece on the board to try your own ideas.</p>' : '');
+  if (R.ply === 0) {
+    if (!R.det) return card('<b class="rvk-no">Game review</b>', 'Checking every move. You can step through the game already.', '');
+    const mk = R.det.filter(x => (g.mode === 'local' || mine(g).has(x.mover)) && RV_MARK.includes(x.cls) && BAD.includes(x.cls)).length;
+    return card('<b class="rvk-no">Game review</b>', mk ? `${mk} moment${mk === 1 ? '' : 's'} worth a second look. Jump straight to them with Next key moment, or step through with the arrows.` : 'No big slips in this one. Step through with the arrows to see each grade.', '', '<p class="sub">Each move gets a grade. Why? shows what the move does, what went wrong, and what was better. Better move plays it out on the board. Move any piece to try your own ideas.</p>');
+  }
   const i = R.ply - 1, m = R.moves[i], d = R.det?.[i], no = `${plyNo(R.fens[0], i)} ${esc(m.san)}`;
-  if (!d) return bubble(`<b>${no}</b>`, 'Checking this move…', null);
+  if (!d) return card(`<b class="rvk-no">${no}</b>`, 'Checking this move…', '');
   const my = mine(g).has(d.mover), ev0 = g.review.ev[i], ev1 = g.review.ev[i + 1];
   const weak = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'].includes(d.cls);
   const who = my ? (g.watch ? esc(nameOf(g, d.mover)) : g.mode === 'local' ? (d.mover === 'w' ? 'White' : 'Black') : 'You') : esc(nameOf(g, d.mover));
@@ -1739,7 +1751,6 @@ function drawCline() {
       <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show it on the board</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
   }
   const Who = who === 'You' ? 'You' : who, bs = d.bestSan ? `<b>${esc(d.bestSan)}</b>` : 'the best move';
-  const verb = { brilliant: 'is brilliant', great: 'is a great move', best: 'is best', excellent: 'is excellent', good: 'is good', book: 'is a book move', forced: 'is forced', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', miss: 'is a miss', missedWin: 'misses a win', blunder: 'is a blunder' }[d.cls] || '';
   const line = {
     brilliant: `${Who} gave up material for something better, and it was the best move.`,
     great: `The only good move here, and ${who === 'You' ? 'you' : who} found it.`,
@@ -1748,7 +1759,7 @@ function drawCline() {
     good: `A solid move. ${bs} was a little stronger.`,
     book: 'A well-known opening move.', forced: 'The only legal move.',
   }[d.cls] || esc((d.bad || GRADE_HELP[d.cls] || '').split(/(?<=\.)\s/)[0]);
-  bubble(`<span class="gi t-${d.cls}">${SYM[d.cls]}</span><b>${esc(m.san)}</b>${verb}`, line, ev1,
+  card(`<b class="rvk-no">${no}</b><span class="rvk-g">${LABEL[d.cls]}${MARK[d.cls] ? ` ${MARK[d.cls]}` : ''}</span>`, `${who === 'You' ? '' : `<span class="sub">${who}:</span> `}${line}`, `${evalSigned(ev0)} <i>to</i> ${evalSigned(ev1)}`,
     `<p class="gradeline">${no} · ${who}. ${esc(GRADE_HELP[d.cls] || '')}</p><p class="evch">${esc(evalPlain(ev0, ev1))}</p>${body}`);
   $('#tryIt')?.addEventListener('click', () => startRetry(i));
   $('#showMe')?.addEventListener('click', () => showLine(i));
@@ -1758,8 +1769,8 @@ function drawMlist() {
   const cur = R.explore ? R.explore.base : R.retry ? R.retry.i : R.ply, off = R.fens[0].split(' ')[1] === 'b' ? 1 : 0, n0 = +R.fens[0].split(' ')[5] || 1;
   const chip = j => {
     if (j < 0 || j >= R.moves.length) return '<span></span>';
-    const d = R.det?.[j], mv = R.moves[j], mk = d && RV_MARK.includes(d.cls), san = mv.piece !== 'p' && /^[KQRBN]/.test(mv.san) ? mv.san.slice(1) : mv.san;
-    return `<span class="mc">${mk ? `<i class="gi t-${d.cls}">${SYM[d.cls]}</i>` : ''}<button class="chip2${cur === j + 1 ? ' on' : ''}${mk ? ` t-${d.cls} hl` : ''}" data-ply="${j + 1}">${san !== mv.san ? pieceSvg(mv.piece, mv.color, 'fig') : ''}${esc(san)}</button></span>`;
+    const d = R.det?.[j], mk = d && RV_MARK.includes(d.cls);
+    return `<button class="chip2${cur === j + 1 ? ' on' : ''}${mk ? ` t-${d.cls} hl` : ''}" data-ply="${j + 1}">${esc(R.moves[j].san)}${mk && MARK[d.cls] ? `<sup>${MARK[d.cls]}</sup>` : ''}</button>`;
   };
   let h = '';
   for (let k = -off; k < R.moves.length; k += 2) h += `<div class="mrow"><span class="no">${n0 + (k + off) / 2}.</span>${chip(k)}${chip(k + 1)}</div>`;
@@ -3015,19 +3026,32 @@ function showTheme(tab = S.ttab || 'look') {
   $('#wipe')?.addEventListener('click', () => { if (confirm('Delete all saved games? This cannot be undone.')) { store.set('games', []); store.set('current', null); toast('Saved games deleted'); } });
 }
 // ---------- Bugs & ideas: sent to Kairos's to-do list (GitHub), where duplicates are merged ----------
+// What the app was doing, sent with a bug report (no names, no game moves, nothing you typed elsewhere).
+const appState = () => [`Screen: ${lastScreen}`, `Version: ${MY_VER}`, `Device: ${device()}`, `Look: ${S.look}`, `Signed in: ${account() ? 'yes' : 'no'}`,
+  `Engine: ${engine.name || 'not started'}`, `Online: ${navigator.onLine ? 'yes' : 'no'}`, G && !G.result ? `In a game: ${G.mode}` : ''].filter(Boolean).join('\n');
 function showFeedback(kind = 'idea', err = '') {
-  const draft = store.get('fbDraft', {});
+  const draft = store.get('fbDraft', {}), rep = bugReport(err, appState());
   screen('feedback', `${topbar('Bugs & ideas')}
-    <div class="narrow fb">
-      ${seg('fbk', [['bug', 'Report a bug'], ['idea', 'Suggest an idea']], kind)}
-      <label class="field"><span id="fbl"></span><textarea id="fbt" maxlength="1000" rows="5"></textarea></label>
-      ${err ? `<details class="fberr"><summary>Error details (sent with your report)</summary><pre>${esc(err)}</pre></details>` : ''}
-      <div class="stack"><button class="btn primary big" id="fbs">Send</button></div>
-      <p class="sub" id="fbm" aria-live="polite"></p>
-      <p class="tiny">What's sent: what you type${err ? ', the error details' : ''}, the Kairos version and your device type (${esc(device())}). No name or account. Reports go on Kairos's public to-do list on GitHub, so leave out personal details.</p>
+    <div class="fbpg">
+      <div class="fbmain">
+        ${seg('fbk', [['bug', 'Report a bug'], ['idea', 'Suggest an idea']], kind)}
+        <label class="field"><span id="fbl"></span><textarea id="fbt" maxlength="1000" rows="8"></textarea></label>
+        <div class="fbrow"><button class="btn primary big" id="fbs">Send</button><p class="sub" id="fbm" aria-live="polite"></p></div>
+      </div>
+      <aside class="card fbside">
+        <b id="fbsh"></b>
+        <p class="sub" id="fbsp"></p>
+        <details class="fberr" id="fbdet"><summary>See exactly what's sent</summary><pre>${esc(rep)}</pre></details>
+        <p class="tiny">No name or account is sent. Reports go on Kairos's public to-do list on GitHub, so leave out personal details.</p>
+      </aside>
     </div>`, { nav: 'theme' });
   const t = $('#fbt'), L = { bug: ['What went wrong? What were you doing when it happened?', 'e.g. The clock kept running after I resigned'], idea: ['What should Kairos add or change?', 'e.g. A puzzle rush mode'] };
-  const setKind = k => { kind = k; $('#fbl').textContent = L[k][0]; t.placeholder = L[k][1]; };
+  const setKind = k => {
+    kind = k; $('#fbl').textContent = L[k][0]; t.placeholder = L[k][1];
+    $('#fbsh').textContent = k === 'bug' ? 'Sent with your report' : 'Sent with your idea';
+    $('#fbsp').textContent = k === 'bug' ? `What you type, plus details that help find the problem: the error${err ? ' that just happened' : 's from this visit, if any'}, the screen you were on, the Kairos version, your device (${device()}), a few settings, and a short log of the screens you opened.` : `What you type, the Kairos version and your device (${device()}).`;
+    $('#fbdet').hidden = k !== 'bug';
+  };
   setKind(kind); t.value = draft[kind] || '';
   bindSeg('fbk', v => { draft[kind] = t.value; setKind(v); t.value = draft[v] || ''; });
   t.oninput = () => { draft[kind] = t.value; store.set('fbDraft', draft); };
@@ -3039,10 +3063,10 @@ function showFeedback(kind = 'idea', err = '') {
     if (sent.length >= 5) { msg.textContent = "That's 5 reports this hour. Thanks! Try again a bit later."; return; }
     const b = $('#fbs'); b.disabled = true; b.textContent = 'Sending…'; msg.textContent = '';
     try {
-      await sendFeedback(kind, text, kind === 'bug' ? err : '');
+      await sendFeedback(kind, text, kind === 'bug' ? bugReport(err, appState()) : '');
       store.set('fbSent', [...sent, Date.now()]); delete draft[kind]; store.set('fbDraft', draft);
       if (view !== 'feedback') return;
-      $('.fb').innerHTML = `<div class="card center fbdone">${I(kind === 'bug' ? 'flag' : 'bulb')}<h2>Thanks! It's on the list.</h2><p class="sub">${kind === 'bug' ? 'The bug is on the to-do list. If someone else already reported it, yours was added to theirs.' : 'Your idea is on the list to look at. Similar ideas get combined.'}</p><div class="stack"><button class="btn big" id="fbMore">Send another</button><button class="btn primary big" id="fbDone">Done</button></div></div>`;
+      $('.fbpg').innerHTML = `<div class="card center fbdone">${I(kind === 'bug' ? 'flag' : 'bulb')}<h2>Thanks! It's on the list.</h2><p class="sub">${kind === 'bug' ? 'The bug is on the to-do list. If someone else already reported it, yours was added to theirs.' : 'Your idea is on the list to look at. Similar ideas get combined.'}</p><div class="stack"><button class="btn big" id="fbMore">Send another</button><button class="btn primary big" id="fbDone">Done</button></div></div>`;
       $('#fbMore').onclick = () => showFeedback(kind);
       $('#fbDone').onclick = () => go('home');
     } catch {
@@ -3247,12 +3271,14 @@ async function lookupLichess(name) {
 let LOOK = null; // the last search, so Back from a replay shows the same results again
 function showLookup(site, name) {
   if (site === undefined) { site = LOOK?.site || store.get('lookSite', 'chesscom'); name = LOOK?.name || ''; }
+  if (!SRC[site] && site !== 'kairos') site = 'chesscom';
+  store.set('lookRecent', store.get('lookRecent', []).filter(r => SRC[r.site] && r.name));
   const recent = store.get('lookRecent', []);
   screen('lookup', `${topbar('Look up a player')}
     <div class="narrow lookup">
       ${seg('lsite', [['kairos', 'Kairos'], ['chesscom', 'Chess.com'], ['lichess', 'Lichess']], site)}
       <form class="lform" id="lform"><input id="lname" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(name)}" aria-label="Username"><button class="btn primary" type="submit">Search</button></form>
-      ${recent.length ? `<div class="lchips">${recent.filter(r => SRC[r.site]).map(r => `<button class="lchip" data-look="${r.site}:${esc(r.name)}">${esc(r.name)} <span class="sub">${SRC[r.site]}</span></button>`).join('')}</div>` : ''}
+      ${recent.length ? `<div class="lchips">${recent.filter(r => SRC[r.site]).map(r => `<button class="lchip" data-lk="${r.site}:${esc(r.name)}">${esc(r.name)} <span class="sub">${SRC[r.site]}</span></button>`).join('')}</div>` : ''}
       <div id="lout"><p class="sub">See anyone's ratings and recent games. Only public profiles are read, and nothing is saved except your recent searches on this device.</p></div>
     </div>`, { nav: 'games' });
   let cur = site;
@@ -3287,7 +3313,7 @@ function showLookup(site, name) {
     });
   };
   $('#lform').onsubmit = e => { e.preventDefault(); run(cur, $('#lname').value.trim()); };
-  $$('[data-look]').forEach(b => b.onclick = () => { const [s, n] = b.dataset.look.split(':'); cur = s; store.set('lookSite', s); $$('[data-seg="lsite"] [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s)); $('#lname').value = n; run(s, n); });
+  $$("#app [data-lk]").forEach(b => b.onclick = () => { const [s, n] = b.dataset.lk.split(':'); cur = s; store.set('lookSite', s); $$('[data-seg="lsite"] [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s)); $('#lname').value = n; run(s, n); });
   if (name) run(site, name);
 }
 async function kairosLook(n, out) {
