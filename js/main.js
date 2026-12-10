@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=70';
-import { engine, evaluate } from './engine.js?v=70';
-import { sound, SOUND_THEMES } from './sound.js?v=70';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=70';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=70';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=70';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=71';
+import { engine, evaluate } from './engine.js?v=71';
+import { sound, SOUND_THEMES } from './sound.js?v=71';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=71';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=71';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=71';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=70';
-import { WORDS, WORD_GROUPS } from './words.js?v=70';
-import { PUZZLES } from './puzzles.js?v=70';
-import { ENDGAMES } from './endgames.js?v=70';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=70';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=70';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=71';
+import { WORDS, WORD_GROUPS } from './words.js?v=71';
+import { PUZZLES } from './puzzles.js?v=71';
+import { ENDGAMES } from './endgames.js?v=71';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=71';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=71';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -3356,10 +3356,13 @@ function drawPE(res, p, site) {
       ${pr ? `<div class="pemeta"><b>±${pr.rd}</b><small>how sure</small></div>${pr.acc != null ? `<div class="pemeta"><b>${Math.round(pr.acc)}%</b><small>accuracy</small></div>` : ''}` : ''}</div>
     <p class="sub">Worked out like your own Projected Elo, from every rated game ${esc(p.name)} played on ${SRC[site]} in the last 2 months (${res.of} game${res.of === 1 ? '' : 's'}; custom games, variants and unrated games left out)${res.part ? `. Stopped early: ${res.checked} checked move by move, the rest count by result only` : ''}. Each result counts against the opponent's rating, plus how accurately they played. Kairos's own estimate, not an official rating.</p>
     ${real.length ? `<p class="sub pereal">On ${SRC[site]}: ${real.map(x => `${x.l} <b>${x.r}</b>`).join(' · ')}</p>` : ''}
-    <div class="perows">${res.rows.slice(0, 300).map(x => `<div class="perow"><span class="res ${o(x)}">${{ win: 'W', loss: 'L', draw: '½' }[o(x)]}</span><span class="grow">vs ${esc(x.g.oppName)}${x.opp ? ` <small>(${x.opp})</small>` : ''}</span><span class="pea">${x.acc != null ? Math.round(x.acc) + '%' : '–'}</span><span class="peg">${x.gr ?? '–'}</span></div>`).join('')}
-      <div class="perow peh"><span></span><span class="grow"></span><span class="pea">accuracy</span><span class="peg">game rating</span></div></div>
+    <div class="perows">${res.rows.slice(0, 300).map((x, i) => `<button class="perow" data-pg="${i}" aria-label="Replay the game vs ${esc(x.g.oppName)}"><span class="res ${o(x)}">${{ win: 'W', loss: 'L', draw: '½' }[o(x)]}</span><span class="grow">vs ${esc(x.g.oppName)}${x.opp ? ` <small>(${x.opp})</small>` : ''}</span><span class="pea">${x.acc != null ? Math.round(x.acc) + '%' : '–'}</span><span class="peg">${x.gr ?? '–'}</span>${I('next')}</button>`).join('')}
+      <div class="perow peh"><span></span><span class="grow"></span><span class="pea">accuracy</span><span class="peg">game rating</span><span class="pesp"></span></div></div>
   </div>`;
+  el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => replayLooked(res.rows[+b.dataset.pg].g));
 }
+// Open a looked-up player's game in Replay (Review is one tap from there).
+const replayLooked = g => showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc, wr: g.user === 'w' ? g.myRating : g.oppRating, br: g.user === 'b' ? g.myRating : g.oppRating });
 let LOOK = null; // the last search, so Back from a replay shows the same results again
 function showLookup(site, name) {
   if (site === undefined) { site = LOOK?.site || store.get('lookSite', 'chesscom'); name = LOOK?.name || ''; }
@@ -3404,10 +3407,7 @@ function showLookup(site, name) {
     const pk = s + ':' + p.name.toLowerCase();
     $('#lpeGo')?.addEventListener('click', () => projOther(pk, p, games, s));
     if (PEC[pk]) drawPE(PEC[pk], p, s);
-    $$('[data-lg]').forEach(b => b.onclick = () => {
-      const g = games[+b.dataset.lg];
-      showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc, wr: g.user === 'w' ? g.myRating : g.oppRating, br: g.user === 'b' ? g.myRating : g.oppRating });
-    });
+    $$('[data-lg]').forEach(b => b.onclick = () => replayLooked(games[+b.dataset.lg]));
   };
   $('#lform').onsubmit = e => { e.preventDefault(); run(cur, $('#lname').value.trim()); };
   $$("#app [data-lk]").forEach(b => b.onclick = () => { const [s, n] = b.dataset.lk.split(':'); cur = s; store.set('lookSite', s); $$('[data-seg="lsite"] [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === s)); $('#lname').value = n; run(s, n); });

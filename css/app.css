@@ -1331,3 +1331,7 @@ html[data-look="minimal"] .graph.sw .sb.key { fill: var(--text); }
 .perow.peh .peg { font-weight: 400; }
 @media (max-width: 380px) { .perow .pea, .perow .peg { width: 52px; } }
 .perows { max-height: 420px; overflow: auto; scrollbar-width: thin; }
+button.perow { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; padding-left: 4px; padding-right: 4px; border-radius: 0; }
+button.perow:hover { background: var(--panel-2); }
+.perow > .i { width: 16px; height: 16px; color: var(--faint); flex: none; }
+.perow .pesp { width: 16px; flex: none; }
