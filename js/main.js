@@ -68,7 +68,9 @@ function confetti() {
 }
 function kingSq(c, color) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; }
 const checkOf = c => c.inCheck() ? kingSq(c, c.turn()) : null;
-function moveSound(mv, c) { sound.play(c.isCheckmate() ? 'capture' : c.inCheck() ? 'check' : mv.promotion ? 'promote' : mv.flags.includes('k') || mv.flags.includes('q') ? 'castle' : mv.captured ? 'capture' : 'move'); }
+// A tiny buzz on phones that support it (Android): a light tap for a move, a firmer one for captures and checks.
+const buzz = ms => { if (S.buzz !== false && IS_MOBILE && !document.hidden) try { navigator.vibrate?.(ms); } catch {} };
+function moveSound(mv, c) { buzz(c.isCheckmate() ? [25, 60, 25] : c.inCheck() || mv.captured ? 22 : 10); sound.play(c.isCheckmate() ? 'capture' : c.inCheck() ? 'check' : mv.promotion ? 'promote' : mv.flags.includes('k') || mv.flags.includes('q') ? 'castle' : mv.captured ? 'capture' : 'move'); }
 function capsHtml(fen, color) {
   const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
   for (const ch of fen.split(' ')[0]) { const t = ch.toLowerCase(); if (cnt.w[t] != null) cnt[ch === t ? 'b' : 'w'][t]++; }
@@ -101,7 +103,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -379,7 +381,7 @@ function showHome() {
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
   $('#toProg')?.addEventListener('click', showProgress); $('#toDaily')?.addEventListener('click', openDaily);
-  $('#toStreak')?.addEventListener('click', () => { showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
+  $('#toStreak')?.addEventListener('click', () => { ptab = 'overview'; showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
   $('#noWin')?.addEventListener('click', () => { store.set('winDismissed', 1); $('.winapp')?.remove(); toast('Hidden. You can still get it in Theme > More.'); });
@@ -429,19 +431,12 @@ function showLadder() {
 // ---------- Bot picker ----------
 function showBots() {
   engine.start().catch(() => {}); botEngine.start().catch(() => {});
-  screen('bots', `${pageHead('Play', 'Pick a bot, or play a friend online or on this device.')}
-    <button class="tile friendrow" id="toLadder"><span class="ti">${I('medal')}</span><span class="grow"><b>Bot ladder</b><small>${ladder().done ? 'Complete! You beat every bot.' : `Rung ${ladderNext() + 1} of ${BOTS.length}: beat ${BOTS[ladderNext()].name} to climb`}</small></span>${I('next')}</button>
-    <button class="tile friendrow" id="toFriend"><span class="ti">${I('users')}</span><span class="grow"><b>Play a friend</b><small>Online with a link, or two people on one device</small></span>${I('next')}</button>
+  screen('bots', `${pageHead('Play', 'Pick a bot to play.')}
+    <div class="playlinks"><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button></div>
     <div class="botwrap">
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
-        <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
-        <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
-        <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
-        <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
-        ${sw("c960", "Chess960", "The pieces start in a random order, so there are no openings to learn. No castling, and it doesn't count toward your Elo", S.c960)}
-        ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}
+        <button class="card gsum" id="gset"><span class="grow"><b>Game settings</b><small id="gsumT">${esc(gsText())}</small></span>${I('next')}</button>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div>`).join('')}</div>
@@ -450,27 +445,45 @@ function showBots() {
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
-    $('#play').textContent = 'Play ' + b.name; if ($('#bsnote')) bs();
+    $('#play').textContent = 'Play ' + b.name;
   };
   stage();
   $$('[data-bot]').forEach(el => el.onclick = () => { S.bot = +el.dataset.bot; save(); $$('[data-bot]').forEach(x => x.setAttribute('aria-pressed', x === el)); sound.play('pop'); stage(); if (innerWidth < 1000) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
-  bindSeg("color", v => { S.color = v; save(); });
-  function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
-  bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); });
-  const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
-  bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); });
-  const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); });
-  num('bcm', 'bcm', .5, 180); num('bci', 'bci', 0, 60);
-  const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
-  gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); });
-  $('#coach').onchange = e => { S.coach = e.target.checked; save(); };
-  $('#rated').onchange = e => { S.rated = e.target.checked; save(); };
-  $('#c960').onchange = e => { S.c960 = e.target.checked; save(); };
+  $('#gset').onclick = gameSettings;
   $('#play').onclick = () => {
     const cur = store.get('current', null), go = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() });
     if (cur && cur.sans.length > 1) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
     go();
   };
+}
+// Game settings for bot games, in one sheet; the Play screen shows them as one short line.
+const gsText = () => [{ w: 'White', b: 'Black', r: 'Random color' }[S.color] || 'White', !S.btime || S.btime === 'none' ? 'No clock' : S.btime === 'custom' ? `${S.bcm} min${S.bci ? ` + ${S.bci}s` : ''}` : BCLOCK.find(x => x[0] === S.btime)?.[1],
+  S.gtype === 'real' ? 'Real game' : S.coach ? 'Practice with coach' : 'Practice', S.bstyle && S.bstyle !== 'normal' ? STYLES[S.bstyle][0] : null, S.c960 ? 'Chess960' : null, S.rated === false && !S.c960 ? "Doesn't count toward Elo" : null].filter(Boolean).join(' · ');
+function gameSettings() {
+  openSheet(`<h2>Game settings</h2>
+        <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
+        <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
+        <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
+        <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
+        <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
+        ${sw("c960", "Chess960", "The pieces start in a random order, so there are no openings to learn. No castling, and it doesn't count toward your Elo", S.c960)}
+        ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}
+        <button class="btn primary big gsdone" id="gsDone">Done</button>`, 'gsheet');
+  const sum = () => { const t = $('#gsumT'); if (t) t.textContent = gsText(); };
+  $('#gsDone').onclick = () => { closeSheet(); sum(); };
+  $('.scrim').addEventListener('click', e => { if (e.target.classList.contains('scrim')) sum(); });
+  bindSeg("color", v => { S.color = v; save(); sum(); });
+  function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
+  bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); sum(); });
+  const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
+  bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); sum(); });
+  const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); sum(); });
+  num('bcm', 'bcm', .5, 180); num('bci', 'bci', 0, 60);
+  const gt = () => { $("#gtnote").textContent = S.gtype === "real" ? "No hints, no coach and no move explanations while you play. Everything shows up in the review afterwards." : "Hints, a coach after every move, and why the bot played each move."; $("#coachRow").style.display = S.gtype === "real" ? "none" : ""; };
+  gt(); bindSeg("gtype", v => { S.gtype = v; save(); gt(); sum(); });
+  $('#coach').onchange = e => { S.coach = e.target.checked; save(); sum(); };
+  $('#rated').onchange = e => { S.rated = e.target.checked; save(); sum(); };
+  $('#c960').onchange = e => { S.c960 = e.target.checked; save(); sum(); };
 }
 
 // ---------- Friend ----------
@@ -2360,10 +2373,12 @@ function checkBadges(delay = 0) {
 }
 const badgeHtml = () => {
   const got = store.get('badgesGot', {}), n = BADGES.filter(b => got[b[0]]).length;
-  return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges">${BADGES.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;
+  const list = [...BADGES.filter(b => got[b[0]]), ...BADGES.filter(b => !got[b[0]])];   // earned ones first; the rest behind "Show all"
+  return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges short" id="bdgs">${list.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div><button class="lnk bdgmore" onclick="this.previousElementSibling.classList.remove('short');this.remove()">Show all ${BADGES.length} badges</button>`;
 };
 const streakCard = s => `<div class="card strk"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
-const addStreak = () => app.querySelector('.screen')?.insertAdjacentHTML('beforeend', `<div class="h" id="streakH">Streak</div>${streakCard(streakInfo())}${badgeHtml()}`);
+let ptab = 'overview';   // which Progress tab is open
+const addStreak = (el = app.querySelector('.screen')) => el?.insertAdjacentHTML('beforeend', `<div class="h" id="streakH">Streak</div>${streakCard(streakInfo())}${badgeHtml()}`);
 // Your results by opening (as White and as Black), from every game you've played or imported. Tap a row for the
 // latest game with that opening.
 function drawOpenings(games) {
@@ -2415,8 +2430,10 @@ function showProgress() {
   const unchecked = games.filter(g => g.review?.v !== 3 && g.sans.length >= 2).slice(0, 30);
   const areas = weakAreas(recent);
   const ph = p => { const v = sums.slice(0, 15).map(s => s.ph?.[p]).filter(x => x != null); return v.length ? avg(v) : null; };
+  const hid = k => ptab === k ? '' : ' hidden';
   screen('progress', `${pageHead('Progress', 'How you are doing and what to work on next.')}
-    <div class="pgrid">
+    <div class="ltabs ptabs">${seg('ptab', [['overview', 'Overview'], ['improve', 'Improve'], ['openings', 'Openings']], ptab)}</div>
+    <section data-pt="overview"${hid('overview')}><div class="pgrid">
       <div class="card elo"><div class="sub">Projected Elo${prov && est != null ? ' <span class="chip">Provisional</span>' : ''}</div><div class="elo-n">${est ?? '–'}${prov && est != null ? '<span class="q">?</span>' : ''}</div>
         <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? `Starts from your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and adds your games against Kairos bots, the way Chess.com works it out.${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}. <button class="linkbtn" id="eloCC">Import from Chess.com</button> to start from your real rating.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
         ${lineChart(trend)}</div>
@@ -2428,11 +2445,12 @@ function showProgress() {
       </div>
       <div class="card wide2"><div class="ch">Accuracy per game</div>${barChart(games)}</div>
     </div>
-    <div class="h">Where you can improve</div>
+    </section><section data-pt="improve"${hid('improve')}>
     ${areas.length ? `<div class="areas">${areas.map(a => { const A = a.A || AREAS[a.k]; return `<div class="card area"><b>${A.title}</b><p class="sub">${a.stat}</p><p>${A.why} ${A.tip}</p><div class="cact">${A.acts.map(([l], i) => `<button class="btn sm ${i ? '' : 'primary'}" data-area="${a.k}" data-i="${i}">${i ? '' : I('play') + ' '}${l}</button>`).join('')}</div></div>`; }).join('')}</div>`
       : `<div class="card"><p class="sub">${sums.length ? 'Nothing stands out right now. Try a stronger bot to find your next weak spot.' : 'Check a few games and your weak spots show up here.'}</p></div>`}
-    <div class="h">Your openings</div><div id="pgOpen"><div class="card"><p class="sub">Loading opening names…</p></div></div>`, { wide: true });
-  addStreak();
+    </section><section data-pt="openings"${hid('openings')}><div id="pgOpen"><div class="card"><p class="sub">Loading opening names…</p></div></div></section>`, { wide: true });
+  addStreak($('[data-pt="overview"]'));
+  bindSeg('ptab', v => { ptab = v; $$('[data-pt]').forEach(s => s.hidden = s.dataset.pt !== v); window.scrollTo(0, 0); });
   loadEco().then(() => { if (view === 'progress' && $('#pgOpen')) drawOpenings(games); });
   $$('[data-area]').forEach(b => b.onclick = () => { const a = areas.find(x => x.k === b.dataset.area); (a.A || AREAS[a.k]).acts[+b.dataset.i][1](); });
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
@@ -3468,7 +3486,7 @@ function showTheme(tab = S.ttab || 'look') {
   if (tab === 'board') body = `<div class="swgrid">${Object.entries(BOARDS).map(([k, [n, a, b]]) => `<button class="swb" data-t="${k}" aria-pressed="${S.theme === k}"><i style="--a:${a};--b:${b}"></i><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'pieces') body = `<div class="swgrid">${Object.entries(PIECE_SETS).map(([k, n]) => `<button class="swp" data-p="${k}" aria-pressed="${S.set === k}"><span class="pp">${pieceSvg('n', 'w', '', k)}${pieceSvg('q', 'b', '', k)}</span><span>${n}</span></button>`).join('')}</div>`;
   if (tab === 'bg') body = `<div class="swgrid">${Object.entries(BGS).map(([k, [n, c]]) => `<button class="swb" data-bg="${k}" aria-pressed="${S.bg === k}"><i style="background:${c};border:1px solid rgba(255,255,255,.12)"></i><span>${n}</span></button>`).join('')}</div>`;
-  if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', SOUND_THEMES, S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>`;
+  if (tab === 'sounds') body = `${sw('snd', 'Sounds', 'Moves, captures, checks and more', S.soundOn)}<div class="h">Style</div>${seg('sndt', SOUND_THEMES, S.snd)}<div class="h">Volume</div><input type="range" class="range" id="vol" min="0" max="100" value="${S.vol}"><div style="margin-top:12px"><button class="btn" id="test">${I('sound')} Play a test</button></div>${IS_MOBILE && 'vibrate' in navigator ? sw('buzz', 'Vibrate on moves', 'A tiny buzz when a piece moves, a firmer one for captures and checks', S.buzz !== false) : ''}`;
   if (tab === 'more') body = `<button class="tile friendrow" id="toAcct2"><span class="ti">${I('users')}</span><span class="grow"><b>${account() ? 'Account: ' + esc(account().name) : 'Account'}</b><small>${account() ? 'Friends, sync, password' : 'Optional. Keep your games on every device, add friends'}</small></span>${I('next')}</button>
     ${account() ? '' : `<label class="field"><span>Your name</span><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Shown to friends you play online"></label>`}
     <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
@@ -3496,6 +3514,7 @@ function showTheme(tab = S.ttab || 'look') {
   $$('.swp[data-p]').forEach(b => b.onclick = () => { upd('set', b.dataset.p); $$('.swp[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.deal(); sound.play('pop'); });
   $$('.swb[data-bg]').forEach(b => b.onclick = () => { upd('bg', b.dataset.bg); $$('.swb[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('#snd')?.addEventListener('change', e => upd('soundOn', e.target.checked));
+  $('#buzz')?.addEventListener('change', e => { upd('buzz', e.target.checked); if (e.target.checked) navigator.vibrate?.(22); });
   bindSeg('sndt', v => { upd('snd', v); sound.play('move'); });
   $('#vol')?.addEventListener('input', e => upd('vol', +e.target.value));
   $('#test')?.addEventListener('click', () => { sound.play('move'); setTimeout(() => sound.play('capture'), 350); setTimeout(() => sound.play('check'), 700); });

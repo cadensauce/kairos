@@ -1309,6 +1309,7 @@ button.perow:hover { background: var(--panel-2); }
   .botcol { display: contents; }
   .botcol > * { order: 3; }
   .botcol > .botstage { order: 1; margin-bottom: var(--s2); }
+  .botcol > .gsum { order: 1; margin: 0 0 var(--s2); }
   .botwrap > .botlist { order: 2; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); margin-bottom: var(--s1); }
   .botcol > .sticky { order: 4; }
 }
@@ -1367,6 +1368,16 @@ button.oprow2:hover { background: var(--panel-2); }
 .lad-lock { opacity: .45; }
 .lad-now { box-shadow: inset 3px 0 0 var(--ac, var(--text)); }
 .ladmsg { margin: 0 0 var(--s3); }
+.playlinks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-bottom: var(--s3); }
+.playlinks .btn { justify-content: center; gap: 8px; min-width: 0; padding-inline: 10px; }
+@media (max-width: 360px) { .playlinks .btn svg { display: none; } }
+.playlinks small { color: var(--muted); font-size: var(--fs-sm); }
+.gsum { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; margin-top: var(--s3); }
+.gsum small { display: block; color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
+.gsheet .gsdone { margin-top: var(--s4); }
+.ptabs { margin-bottom: var(--s3); }
+.badges.short .bdg:nth-child(n+7) { display: none; }
+.bdgmore { margin-top: var(--s2); }
 .mnote { margin-top: var(--s2); padding: var(--s3); border-radius: 12px; background: var(--panel-2); }
 .mnote-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .mnote p { white-space: pre-wrap; overflow-wrap: anywhere; }
