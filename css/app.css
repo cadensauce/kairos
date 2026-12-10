@@ -1350,3 +1350,12 @@ button.perow:hover { background: var(--panel-2); }
   .play.rvw { --bw: calc(100dvh - 150px); }
   .boardbox.edge { margin: 0; }
 }
+/* Phones: pick the bot first (list right under the chosen bot), then the game settings */
+@media (max-width: 759px) {
+  .botwrap { gap: 0; }
+  .botcol { display: contents; }
+  .botcol > * { order: 3; }
+  .botcol > .botstage { order: 1; margin-bottom: var(--s2); }
+  .botwrap > .botlist { order: 2; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); margin-bottom: var(--s1); }
+  .botcol > .sticky { order: 4; }
+}
