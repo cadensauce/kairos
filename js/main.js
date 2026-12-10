@@ -1089,8 +1089,9 @@ function drawControls() {
     // Takebacks only with the coach on (practice games). Real games and online games never have them.
     const my = C.turn() === G.user && !busy;
     const canUndo = G.help !== false && G.coach && !G.goal && thinking !== G.id && G.sans.length > (C.turn() === G.user ? 1 : 0) && G.sans.length > 0;
-    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}${G.help !== false && G.coach && !G.goal ? `<button class="btn" id="undo" ${canUndo ? '' : 'disabled'} title="Take back your last move and try another">${I('undo')} Undo</button>` : ''}<button class="btn" id="resign">${I('flag')} Resign</button>`;
+    el.innerHTML = `${G.help === false ? "" : `<button class="btn" id="hint" ${my ? "" : "disabled"}>${I("bulb")} Hint</button>`}${G.help !== false && G.coach && !G.goal ? `<button class="btn" id="undo" ${canUndo ? '' : 'disabled'} title="Take back your last move and try another">${I('undo')} Undo</button>` : ''}${G.goal ? '' : `<button class="btn" id="drawb" ${my && gamePly() >= 20 ? "" : "disabled"} title="${gamePly() < 20 ? 'You can offer a draw after move 10' : 'Offer a draw'}"><span class="ihalf" aria-hidden="true">½</span> Draw</button>`}<button class="btn" id="resign">${I('flag')} Resign</button>`;
     $("#hint")?.addEventListener("click", hint);
+    $('#drawb')?.addEventListener('click', offerDrawBot);
     $('#undo')?.addEventListener('click', () => { if (thinking === G.id) return; takeBack(C.turn() === G.user ? 2 : 1); });
   } else if (G.mode === 'local') {
     el.innerHTML = `<button class="btn" id="draw"><span class="ihalf" aria-hidden="true">½</span> Draw</button><button class="btn" id="resign">${I('flag')} Resign</button>`;
@@ -1107,6 +1108,22 @@ function drawControls() {
       finish(loser === 'w' ? '0-1' : '1-0', 'Resigned', true);
     });
   };
+}
+// Offering a bot a draw: it says yes when its own position is worse, or when the game has been level for a long time
+// (move 30 or later). Otherwise it plays on. One offer every 10 moves.
+// Half-moves played in the game so far, counting the move number of a set-up start position.
+const gamePly = () => { const f = G?.start?.split(" "); return (G?.sans.length || 0) + (f ? ((+f[5] || 1) - 1) * 2 + (f[1] === "b" ? 1 : 0) : 0); };
+async function offerDrawBot() {
+  if (!G || G.result || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id) return;
+  const ply = gamePly(), id = G.id, fen = C.fen(), bot = G.user === 'w' ? 'b' : 'w', name = BOTS[G.bot]?.name || 'The bot';
+  if (G.drawAsk != null && ply - G.drawAsk < 20) return toast(`${name} said no a moment ago. Try again in a few moves.`);
+  G.drawAsk = ply; G.hold = true; drawControls(); toast(`Draw offered to ${name}`);
+  const e = await evaluate(fen, 'depth 12 movetime 500').catch(() => null);
+  if (!G || G.id !== id || G.result) return;
+  G.hold = false;
+  const s = bot === 'w' ? 1 : -1, v = e?.mate != null ? Math.sign(e.mate) * s * 10000 : (e?.cp ?? 0) * s;   // the bot's view, in centipawns
+  if (v <= -150 || (Math.abs(v) <= 40 && ply >= 60)) { say(v <= -150 ? "Fair enough. I'll take the draw." : 'Nobody is getting anywhere. A draw it is.'); finish('1/2-1/2', 'Draw agreed'); }
+  else { say(v >= 150 ? 'No thanks. I like my position.' : "Not yet. Let's keep playing."); drawControls(); }
 }
 function confirmSheet(title, text, yes, fn, no = 'Keep playing') {
   const sh = openSheet(`<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn primary big" id="y">${yes}</button><button class="btn big" id="n">${no}</button></div>`);

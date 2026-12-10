@@ -1385,3 +1385,4 @@ button.oprow2:hover { background: var(--panel-2); }
 .wdl { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); max-width: 220px; }
 .wdl i { display: block; height: 100%; } .wdl .w { background: var(--good); } .wdl .d { background: var(--faint); } .wdl .l { background: var(--bad); }
 .oprow2 .grow b { white-space: normal; } @media (max-width: 420px) { .oprow2 { gap: var(--s2); } .oprow2 .opn { width: 30px; } .oprow2 .ops { width: 42px; } .oph { padding-right: 24px; } }
+.controls .btn { min-width: 0; } @media (max-width: 420px) { .controls:has(> :nth-child(4)) .btn { flex-direction: column; height: 54px; gap: 2px; padding: 4px 2px; font-size: var(--fs-xs); } }
