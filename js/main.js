@@ -1,17 +1,17 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=71';
-import { engine, evaluate } from './engine.js?v=71';
-import { sound, SOUND_THEMES } from './sound.js?v=71';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=71';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=71';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=71';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=72';
+import { engine, evaluate } from './engine.js?v=72';
+import { sound, SOUND_THEMES } from './sound.js?v=72';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=72';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=72';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=72';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=71';
-import { WORDS, WORD_GROUPS } from './words.js?v=71';
-import { PUZZLES } from './puzzles.js?v=71';
-import { ENDGAMES } from './endgames.js?v=71';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=71';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=71';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=72';
+import { WORDS, WORD_GROUPS } from './words.js?v=72';
+import { PUZZLES } from './puzzles.js?v=72';
+import { ENDGAMES } from './endgames.js?v=72';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=72';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=72';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -1872,11 +1872,11 @@ function summarize(g, det) {
   const ph = {}; for (const p of ['opening', 'middlegame', 'endgame']) ph[p] = avg(mv.filter(d => d.phase === p));
   const kinds = {}; for (const d of mv) if (d.kind) kinds[d.kind] = (kinds[d.kind] || 0) + 1;
   const acc = avg(mv);
-  return { v: 2, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
+  return { v: 3, acc, ph, kinds, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
 }
 function ensureSummaries(games) {
   let changed = false;
-  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 2) {
+  for (const g of games) if (g.review?.v === 3 && g.sum?.v !== 3) {
     try { const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g)); g.sum = summarize(g, det); g.acc = sideAcc(det); changed = true; } catch {}
   }
   if (changed) store.set('games', games);
@@ -1894,11 +1894,14 @@ const botRating = b => b.elo || parseInt(b.tag) || 3500;
 // hit 97%), so it's mixed with who you played and the result, the way a performance rating works. Longer games let
 // accuracy count for more. Numbers from the rating study (tools/elo-study.html).
 // A game's rating mixes both: mostly how accurately the moves were played (65%), plus the result against the
-// opponent's rating (35%: a win counts as opponent + 400, a draw as the opponent's rating, a loss as opponent − 400).
+// opponent's rating (35%: a win counts as opponent + 200, a draw as the opponent's rating, a loss as opponent − 200).
 // Very short games say less (a few easy moves can be near-perfect), so their accuracy is pulled a little toward a
 // typical 82% until the player has made about 25 moves.
 const ACC_MID = 82, shortAcc = (acc, n) => ACC_MID + (acc - ACC_MID) * clamp((n || 0) / 25, .4, 1);
-const mixRating = (accR, opp, s) => accR == null ? null : !opp || s == null ? accR : Math.round(clamp(.65 * accR + .35 * (opp + 400 * (2 * s - 1)), 100, 3000) / 50) * 50;
+// One game is a weak clue, so the accuracy part is eased a third of the way toward 1000 (an 82% game reads about 550,
+// not 300) and the result part is opponent ± 200.
+const mixRating = (accR0, opp, s) => { if (accR0 == null) return null; const accR = accR0 + (1000 - accR0) * .35;
+  return Math.round(clamp(!opp || s == null ? accR : .65 * accR + .35 * (opp + 200 * (2 * s - 1)), 100, 3000) / 50) * 50; };
 function gameRating(g, color, acc, n) {
   if (acc == null) return null;
   const fromAcc = accRating(shortAcc(acc, n)); if (fromAcc == null) return null;
@@ -3365,6 +3368,7 @@ function drawPE(res, p, site) {
 const replayLooked = g => showReplay(0, true, { id: 0, shared: true, white: g.user === 'w' ? g.myName : g.oppName, black: g.user === 'b' ? g.myName : g.oppName, sans: g.sans, start: g.start, result: g.result, reason: g.reason, date: g.date, mt: g.mt, tc: g.tc, wr: g.user === 'w' ? g.myRating : g.oppRating, br: g.user === 'b' ? g.myRating : g.oppRating });
 let LOOK = null; // the last search, so Back from a replay shows the same results again
 function showLookup(site, name) {
+  if (site === undefined && !LOOK) { try { LOOK = JSON.parse(sessionStorage.getItem("kairos:look") || "null"); } catch {} }
   if (site === undefined) { site = LOOK?.site || store.get('lookSite', 'chesscom'); name = LOOK?.name || ''; }
   if (!SRC[site] && site !== 'kairos') site = 'chesscom';
   store.set('lookRecent', store.get('lookRecent', []).filter(r => SRC[r.site] && r.name));
@@ -3388,7 +3392,7 @@ function showLookup(site, name) {
     try { [p, games] = await Promise.all([s === 'lichess' ? lookupLichess(n) : lookupChesscom(n), (s === 'lichess' ? fetchLichess(n, 10) : fetchChesscom(n, new Date().getDate() <= 3 ? 2 : 1)).catch(() => [])]); }
     catch (e) { if (view === 'lookup') out.innerHTML = `<p class="sub">${e.message === 'nouser' ? `There's no player called <b>${esc(n)}</b> on ${SRC[s]}.` : `Couldn't reach ${SRC[s]}. Check your connection and try again.`}</p>`; return; }
     if (view !== 'lookup') return;
-    LOOK = { site: s, name: p.name };
+    LOOK = { site: s, name: p.name }; try { sessionStorage.setItem("kairos:look", JSON.stringify(LOOK)); } catch {}
     store.set('lookRecent', [{ site: s, name: p.name }, ...store.get('lookRecent', []).filter(r => !(r.site === s && r.name.toLowerCase() === p.name.toLowerCase()))].slice(0, 6));
     games = games.slice(0, 10);
     const tot = p.rec.win + p.rec.loss + p.rec.draw, pc = k => tot ? Math.round(p.rec[k] / tot * 100) : 0;
@@ -3980,14 +3984,32 @@ let curRoute = null, pendingRoute = null, navBack = false;
 const navStack = [];
 function navPush() {
   const r = pendingRoute; pendingRoute = null;
-  if (!r) { if (!navBack && curRoute) { navStack.push(curRoute); history.pushState({ k: navStack.length }, ''); } curRoute = null; return; }
+  if (!r) { if (!navBack && curRoute) { navStack.push(curRoute); history.pushState({ k: navStack.length }, ''); } curRoute = null; saveRoute(null); return; }
   if (!navBack && curRoute && (curRoute[0] !== r[0] || JSON.stringify(curRoute[1]) !== JSON.stringify(r[1]))) {
     navStack.push(curRoute); if (navStack.length > 40) navStack.shift();
     history.pushState({ k: navStack.length }, '');
   }
-  curRoute = r;
+  curRoute = r; saveRoute(r);
 }
-const routed = fn => { const w = function (...a) { pendingRoute = [w, a]; return fn.apply(this, a); }; return w; };
+// Refresh keeps you where you were: the current screen is remembered for this tab (sessionStorage, so a new tab
+// still opens Home) and opened again on load.
+const ROUTE_FN = {};
+function saveRoute(r) {
+  try {
+    if (!r) return sessionStorage.removeItem('kairos:route');
+    const a = r[1].some(x => x instanceof Event || typeof x === 'function') ? [] : r[1];
+    sessionStorage.setItem('kairos:route', JSON.stringify([r[0].rk, a]));
+  } catch {}
+}
+function restoreRoute() {
+  let r; try { r = JSON.parse(sessionStorage.getItem('kairos:route') || 'null'); } catch {}
+  if (!r || !ROUTE_FN[r[0]] || r[0] === 'showHome' || r[0] === 'showFriend') return false;
+  try {
+    if (r[0] === 'showGame') { const cur = store.get('current', null); if (!cur || cur.mode === 'online') return false; resumeGame(); return view === 'game'; }
+    ROUTE_FN[r[0]](...(r[1] || [])); return !!view && view !== 'home';
+  } catch { return false; }
+}
+const routed = fn => { const w = function (...a) { pendingRoute = [w, a]; return fn.apply(this, a); }; w.rk = fn.name; ROUTE_FN[fn.name] = w; return w; };
 showHome = routed(showHome); showGames = routed(showGames); showBots = routed(showBots); showFriend = routed(showFriend); showGame = routed(showGame);
 openReview = routed(openReview); showProgress = routed(showProgress); showLearn = routed(showLearn); showEndgame = routed(showEndgame);
 showPuzzles = routed(showPuzzles); solvePuzzle = routed(solvePuzzle); showWords = routed(showWords); showWord = routed(showWord); wordQuiz = routed(wordQuiz);
@@ -4005,7 +4027,7 @@ addEventListener('popstate', () => {
 const jc = new URLSearchParams(location.search).get('join'), goP = new URLSearchParams(location.search).get('go');
 const sharedG = location.hash.startsWith("#g=") ? location.hash.slice(3) : null;
 if (sharedG) history.replaceState(null, "", location.pathname + location.search);
-if (goP) { history.replaceState(null, '', location.pathname); openGoLink(goP); } else if (jc && /^\d{6}$/.test(jc)) showJoin(jc); else if (jc) { history.replaceState(null, '', location.pathname); showHome(); toast("That invite is from an older version of Kairos. Ask your friend for a new code."); } else if (!(sharedG && openShared(sharedG))) { showHome(); if (FIRST_VISIT || new URLSearchParams(location.search).has('welcome')) showWelcome(); }
+if (goP) { history.replaceState(null, '', location.pathname); openGoLink(goP); } else if (jc && /^\d{6}$/.test(jc)) showJoin(jc); else if (jc) { history.replaceState(null, '', location.pathname); showHome(); toast("That invite is from an older version of Kairos. Ask your friend for a new code."); } else if (!(sharedG && openShared(sharedG))) { if (FIRST_VISIT || !restoreRoute()) showHome(); if (FIRST_VISIT || new URLSearchParams(location.search).has('welcome')) showWelcome(); }
 // Offline support and home-screen install (service worker). Not on plain http other than localhost.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
