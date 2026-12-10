@@ -212,6 +212,15 @@ function shell() {
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
   addEventListener('resize', () => moveNavInd(false)); document.fonts?.ready.then(() => moveNavInd(false));
 }
+// Tapping what's already picked (the menu button for the page you're on, the current tab, bot, color or option) does
+// nothing, instead of redrawing the page and replaying its animations and sound. The menu button scrolls back to the top.
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('#side [data-nav], #tabs [data-nav], [data-v], [data-bot], [data-tab]'); if (!b || b.disabled) return;
+  const nav = b.matches('[data-nav]'), on = nav ? b.dataset.nav === view : b.getAttribute('aria-pressed') === 'true' || (b.matches('[data-tab]') && b.classList.contains('on'));
+  if (!on) return;
+  e.stopPropagation(); e.preventDefault();
+  if (nav) window.scrollTo({ top: 0, behavior: 'smooth' });
+}, true);
 // The highlight behind the current menu button slides from the old button to the new one.
 function moveNavInd(animate = true) {
   for (const box of [$('#side'), $('#tabs')]) {
