@@ -1,18 +1,18 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=80';
-import { engine, botEngine, evaluate } from './engine.js?v=80';
-import { sound, SOUND_THEMES } from './sound.js?v=80';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=80';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=80';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=80';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=81';
+import { engine, botEngine, evaluate } from './engine.js?v=81';
+import { sound, SOUND_THEMES } from './sound.js?v=81';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=81';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=81';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=81';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=80';
-import { WORDS, WORD_GROUPS } from './words.js?v=80';
-import { PUZZLES } from './puzzles.js?v=80';
-import { ENDGAMES } from './endgames.js?v=80';
-import { CLASSICS } from './classics.js?v=80';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=80';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=80';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=81';
+import { WORDS, WORD_GROUPS } from './words.js?v=81';
+import { PUZZLES } from './puzzles.js?v=81';
+import { ENDGAMES } from './endgames.js?v=81';
+import { CLASSICS } from './classics.js?v=81';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=81';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=81';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2041,7 +2041,7 @@ const SUM_V = 4, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.s
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
-  try { sumW ||= new Worker(new URL('./sumworker.js?v=80', import.meta.url), { type: 'module' }); } catch { return; }
+  try { sumW ||= new Worker(new URL('./sumworker.js?v=81', import.meta.url), { type: 'module' }); } catch { return; }
   sumBusy = true; let done = 0;
   const next = () => {
     const g = store.get('games', []).find(needSum);
