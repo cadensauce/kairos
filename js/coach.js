@@ -254,7 +254,14 @@ export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, loss, ply, 
   if (lost >= 1 && rm?.captured && !move.captured && loss >= 5) return out(`It leaves your ${NAME[rm.captured]} on ${rm.to} unprotected: ${opp} can take it with ${rm.san}.`, loss >= 10 ? 'hang' : null, rWhy.length > 1 ? ` Then ${rWhy[1].replace(/^It /, 'it ').replace(/\.$/, '')}.` : '');
   const pieces = (fen.split(' ')[0].match(/[nbrqNBRQ]/g) || []).length;
   const kind = loss >= 10 ? (ply < 20 ? 'opening' : pieces <= 6 ? 'endgame' : 'middle') : null;
-  if (rm && loss >= 5) return out(lost <= 0 ? `No material is lost right away, but it gives ${opp} a strong reply.` : `It gives ${opp} a strong reply.`, kind);
+  if (rm && loss >= 5) {
+    // Say what the reply actually does when we can tell: a passed pawn running, the king coming in, or a check.
+    const what = pieces <= 6 && rm.piece === 'p' ? `it lets ${opp}'s pawn on ${rm.from} run toward promotion`
+      : pieces <= 6 && rm.piece === 'k' ? `it lets ${opp}'s king walk in and get active`
+      : rm.san.includes('+') ? `it lets ${opp} start with a check, ${rm.san}`
+      : `it gives ${opp} a strong reply`;
+    return out(lost <= 0 ? `No material is lost right away, but ${what}.` : `${cap(what)}.`, kind);
+  }
   return out(loss >= 2 ? 'A playable move, but it lets your position slip a little.' : 'A fine move, just not the most accurate.', kind, '');
 }
 
