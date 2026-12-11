@@ -26,6 +26,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('kairos:' + k, JSON.stringify(v)); } catch {} touched(k); },   // touched: sync to the account, if signed in
 };
 const P = {
+  check: 'M5 12.5l4.5 4.5L19 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', down: 'M6 9l6 6 6-6',
   flame: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.6 1 2.5 2 3 .5-3-.5-5.5 1-8.5z', medal: 'M8 3l2.5 5M16 3l-2.5 5M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 12.5l1 2 2 .3-1.5 1.4.4 2L12 17.2l-1.9 1 .4-2L9 14.8l2-.3z',
   back: 'M15 18l-6-6 6-6', save: 'M6 3h12v18l-6-4-6 4V3z', next: 'M9 18l6-6-6-6', first: 'M18 18l-6-6 6-6M6 6v12', last: 'M6 18l6-6-6-6M18 6v12',
   sound: 'M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14', mute: 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
@@ -5215,3 +5216,83 @@ function newsSheet(list, title, sub = '') {
   store.set('seenVer', MY_VER); newsSheet(list, "What's new", 'Things that have been added since you last played!');
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
+// ---- Custom controls: no plain browser widgets anywhere. Runs on every render, so new screens get them too. ----
+// Dropdowns: the real <select> stays (hidden) so existing onchange code keeps working; a themed button + list drives it.
+function fancySelect(sel) {
+  sel.dataset.fx = 1;
+  const wrap = document.createElement('div'); wrap.className = 'dd';
+  sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); wrap.appendChild(btn);
+  const lab = () => { btn.innerHTML = `<span>${esc(sel.options[sel.selectedIndex]?.text || '')}</span>${I('down')}`; };
+  let list = null, act = 0;
+  const outside = e => { if (!wrap.contains(e.target) && !list?.contains(e.target)) close(); };
+  const onScroll = e => { if (list && !list.contains(e.target)) close(); };
+  function close(focus) {
+    if (!list) return; list.remove(); list = null; btn.setAttribute('aria-expanded', 'false'); wrap.classList.remove('open');
+    document.removeEventListener('pointerdown', outside, true); removeEventListener('scroll', onScroll, true); removeEventListener('resize', close);
+    if (focus) btn.focus();
+  }
+  const mark = () => list.querySelectorAll('[role=option]').forEach((o, i) => { o.classList.toggle('act', i === act); if (i === act) o.scrollIntoView({ block: 'nearest' }); });
+  const pick = i => { if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })); } lab(); close(true); };
+  function open() {
+    list = document.createElement('div'); list.className = 'dd-list'; list.setAttribute('role', 'listbox');
+    list.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" tabindex="-1" aria-selected="${i === sel.selectedIndex}" data-i="${i}"><span>${esc(o.text)}</span>${i === sel.selectedIndex ? I('check') : ''}</button>`).join('');
+    document.body.appendChild(list);
+    const r = btn.getBoundingClientRect(), h = list.offsetHeight, below = innerHeight - r.bottom - 8;
+    list.style.left = r.left + 'px'; list.style.width = r.width + 'px';
+    list.style.top = (below < h && r.top > below ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    list.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
+    list.onpointermove = e => { const b = e.target.closest('[data-i]'); if (b && +b.dataset.i !== act) { act = +b.dataset.i; mark(); } };
+    btn.setAttribute('aria-expanded', 'true'); wrap.classList.add('open'); act = Math.max(0, sel.selectedIndex); mark();
+    document.addEventListener('pointerdown', outside, true); addEventListener('scroll', onScroll, true); addEventListener('resize', close);
+  }
+  btn.onclick = () => (list ? close() : open());
+  btn.onkeydown = e => {
+    const n = sel.options.length, k = e.key;
+    if (!list) { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(k)) { e.preventDefault(); open(); } return; }
+    if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Home' || k === 'End') { e.preventDefault(); act = k === 'Home' ? 0 : k === 'End' ? n - 1 : (act + (k === 'ArrowDown' ? 1 : -1) + n) % n; mark(); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(act); }
+    else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (k === 'Tab') close();
+  };
+  sel.addEventListener('change', lab); lab();
+}
+// Number boxes: themed - / + buttons instead of the browser's tiny arrows.
+function fancyNumber(inp) {
+  inp.dataset.fx = 1;
+  const wrap = document.createElement('div'); wrap.className = 'nstep';
+  inp.parentNode.insertBefore(wrap, inp);
+  const mk = (d, icon, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nbtn'; b.innerHTML = I(icon); b.setAttribute('aria-label', label);
+    b.onclick = () => { d < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }; return b; };
+  wrap.append(mk(-1, 'minus', 'Less'), inp, mk(1, 'plus', 'More'));
+}
+// Sliders: the filled part of the track follows the value.
+const fillRange = r => r.style.setProperty('--p', ((r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0)) * 100) + '%');
+document.addEventListener('input', e => { if (e.target.matches?.('input[type=range]')) fillRange(e.target); });
+const enhance = () => {
+  document.querySelectorAll('select:not([data-fx])').forEach(fancySelect);
+  document.querySelectorAll('input[type=number]:not([data-fx])').forEach(fancyNumber);
+  document.querySelectorAll('input[type=range]:not([data-fx])').forEach(r => { r.dataset.fx = 1; fillRange(r); });
+};
+new MutationObserver(enhance).observe(document.body, { childList: true, subtree: true }); enhance();
+// Hover hints: a themed tooltip instead of the browser's plain grey box (mouse only; touch has no hover).
+{
+  let tip = null, cur = null, tm = 0;
+  const hide = () => { clearTimeout(tm); tip?.remove(); tip = null; if (cur) { if (cur.dataset.tip && !cur.title) cur.title = cur.dataset.tip; cur = null; } };
+  document.addEventListener('mouseover', e => {
+    if (e.sourceCapabilities?.firesTouchEvents) return;
+    const t = e.target.closest?.('[title]'); if (t === cur) return; hide(); if (!t || !t.title) return;
+    cur = t; t.dataset.tip = t.title; t.removeAttribute('title');
+    tm = setTimeout(() => {
+      if (cur !== t || !t.isConnected) return;
+      tip = document.createElement('div'); tip.className = 'tip'; tip.setAttribute('role', 'tooltip'); tip.textContent = t.dataset.tip; document.body.appendChild(tip);
+      const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+      tip.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + 'px';
+    }, 350);
+  });
+  document.addEventListener('mouseout', e => { if (cur && !cur.contains(e.relatedTarget)) hide(); });
+  addEventListener('scroll', hide, true); document.addEventListener('pointerdown', hide, true);
+}
