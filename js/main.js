@@ -4419,7 +4419,6 @@ function showAccount(mode = 'make') {
         ${make ? '<label class="field"><span>Password again</span><input id="apw2" type="password" maxlength="100" autocomplete="new-password"></label>' : ''}
         <label class="chk"><input type="checkbox" id="ashow"> Show password</label>
         <p class="sub amsg" id="amsg" aria-live="polite"></p>
-        ${make ? '<label class="chk"><input type="checkbox" id="a13"> I\'m 13 or older</label>' : ''}
         <button class="btn primary big" type="submit" id="ago">${make ? 'Make my account' : 'Sign in'}</button>
         ${make ? "<p class=\"tiny\">No email needed. Write your password down somewhere safe: without an email, a forgotten password can't be reset.</p>" : ''}
       </form>
@@ -4438,7 +4437,7 @@ function showAccount(mode = 'make') {
     e.preventDefault();
     const n = $('#aname').value.trim(), pw = $('#apw').value, msg = $('#amsg');
     if (needNet(make ? 'Making an account' : 'Signing in')) return;
-    if (make) { const p = nameProblem(n) || pwProblem(pw) || (pw !== $('#apw2').value ? "The two passwords don't match." : '') || (!$('#a13').checked ? 'Accounts are for ages 13 and up. You can still use everything else in Kairos without one.' : ''); if (p) { msg.textContent = p; return; } }
+    if (make) { const p = nameProblem(n) || pwProblem(pw) || (pw !== $('#apw2').value ? "The two passwords don't match." : ''); if (p) { msg.textContent = p; return; } }
     $('#ago').disabled = true; msg.textContent = make ? 'Making your account…' : 'Signing in…';
     try {
       const a = await (make ? signUp(n, pw) : signIn(n, pw));
@@ -5050,7 +5049,7 @@ const NEWS = [
     what: 'Paste a PGN or open a .pgn file from anywhere (a book, a tournament, another site), then save it and get the full review.',
     how: 'Paste the game, pick which side you were, and tap Save and review.' },
   { v: '0.68', title: 'Block players', where: "A player's profile",
-    what: "Block someone and you won't see their friend requests or challenges. Names with rude words are filtered everywhere. Accounts are for ages 13 and up.",
+    what: "Block someone and you won't see their friend requests or challenges. Names with rude words are filtered everywhere.",
     how: "Open their profile and tap Block. Unblock the same way." },
   { v: '0.67', title: 'Daily', go: () => showDaily(), where: 'Home › Daily',
     what: 'Everything daily in one place: the daily puzzle, an opening of the day, and a daily game that starts from that opening.',
