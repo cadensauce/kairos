@@ -1,18 +1,18 @@
-import { Chess } from './vendor/chess.js?v=88';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=88';
-import { engine, botEngine, evaluate } from './engine.js?v=88';
-import { sound, SOUND_THEMES } from './sound.js?v=88';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=88';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=88';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=88';
+import { Chess } from './vendor/chess.js?v=89';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=89';
+import { engine, botEngine, evaluate } from './engine.js?v=89';
+import { sound, SOUND_THEMES } from './sound.js?v=89';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=89';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=89';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=89';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=88';
-import { WORDS, WORD_GROUPS } from './words.js?v=88';
-import { PUZZLES } from './puzzles.js?v=88';
-import { ENDGAMES } from './endgames.js?v=88';
-import { CLASSICS } from './classics.js?v=88';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=88';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=88';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=89';
+import { WORDS, WORD_GROUPS } from './words.js?v=89';
+import { PUZZLES } from './puzzles.js?v=89';
+import { ENDGAMES } from './endgames.js?v=89';
+import { CLASSICS } from './classics.js?v=89';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=89';
+import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=89';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2284,7 +2284,7 @@ function summarize(g, det) {
 let anW = null, anN = 0; const anP = new Map();
 function analyzeOff(sans, start, ev, opp, book) {
   if (!anW) try {
-    anW = new Worker(new URL('./sumworker.js?v=88', import.meta.url), { type: 'module' });
+    anW = new Worker(new URL('./sumworker.js?v=89', import.meta.url), { type: 'module' });
     anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
     anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
   } catch { anW = null; }
@@ -2298,7 +2298,7 @@ const SUM_V = 4, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.s
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
-  try { sumW ||= new Worker(new URL('./sumworker.js?v=88', import.meta.url), { type: 'module' }); } catch { return; }
+  try { sumW ||= new Worker(new URL('./sumworker.js?v=89', import.meta.url), { type: 'module' }); } catch { return; }
   sumBusy = true; let done = 0;
   const next = () => {
     const g = store.get('games', []).find(needSum);
