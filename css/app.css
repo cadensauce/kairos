@@ -410,7 +410,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .result .crown img { width: 72px; height: 72px; }
 .result .say { display: flex; align-items: center; justify-content: center; gap: var(--s2); margin: var(--s2) 0; }
 .result .say .bubble { margin: 0; }
-.toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line-hi); padding: 10px 16px; border-radius: var(--r-pill); font-size: var(--fs-sm); z-index: 60; max-width: calc(100% - 32px); text-align: center; box-shadow: var(--shadow); animation: up .3s var(--ease); }
+.toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line-hi); padding: 10px 16px; border-radius: var(--r-pill); font-size: var(--fs-sm); z-index: 60; max-width: calc(100% - 32px); text-align: center; box-shadow: var(--shadow); animation: up .3s var(--ease); }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
 .confetti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; animation: fall 1.8s cubic-bezier(.3,.6,.5,1) forwards; }
 @keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); opacity: .8; } }
