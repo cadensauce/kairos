@@ -5086,7 +5086,8 @@ const newsItem = n => `<div class="news"><div class="nwhead"><b>${esc(n.title)}<
 function newsSheet(list, title) {
   const sh = openSheet(`<h2>${title}</h2><div class="newslist">${list.map(newsItem).join('')}</div>
     <div class="stack">${list.length < NEWS.length ? '<button class="btn" id="nwAll">All updates</button>' : ''}<button class="btn primary big" id="nwOk">Got it</button></div>
-    <p class="sub tiny">You can turn these notes off in Theme › More.</p>`);
+    ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`);
+  sh.querySelector('#nwShow').onchange = e => { S.whatsNew = e.target.checked; save(); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); };
   sh.querySelectorAll('[data-ngo]').forEach(b => b.onclick = () => { closeSheet(); NEWS[+b.dataset.ngo].go(); });
   sh.querySelector('#nwOk').onclick = closeSheet;
   sh.querySelector('#nwAll')?.addEventListener('click', () => { closeSheet(); setTimeout(() => newsSheet(NEWS, 'All updates'), 50); });
@@ -5100,6 +5101,6 @@ function newsSheet(list, title) {
   const list = NEWS.filter(n => seen == null ? n.v === MY_VER : isNewer(n.v, seen) && !isNewer(n.v, MY_VER));
   if (!list.length || S.whatsNew === false) return store.set('seenVer', MY_VER);
   if (view === 'game' || $('.scrim')) return tries < 60 && setTimeout(() => whatsNew(tries + 1), 5000);
-  store.set('seenVer', MY_VER); newsSheet(list, list.length === 1 ? "What's new" : `What's new in ${MY_VER}`);
+  store.set('seenVer', MY_VER); newsSheet(list, list.every(n => n.v === MY_VER) && list.length > 1 ? `What's new in ${MY_VER}` : "What's new since your last visit");
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
