@@ -1468,3 +1468,15 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .fbask { display: flex; gap: var(--s3); align-items: flex-start; }
 .fbask .grow > b, .fbask .grow > small { display: block; }
 .fbask .grow > small { color: var(--muted); margin-top: 2px; }
+/* Bot speech: a big balloon just under the bot, over the top of the board, so everyone sees it.
+   It doesn't block moves (taps go through to the board) and fades out on its own. */
+.pstrip { position: relative; }
+.pstrip .bubble.bsay { position: absolute; z-index: 30; left: 8px; right: auto; top: calc(100% + 6px); max-width: min(92%, 460px); margin: 0;
+  display: block; -webkit-line-clamp: unset; overflow: visible; font-size: var(--fs-body); line-height: 1.35; font-weight: 500; padding: 10px 14px;
+  border-radius: 14px; border-top-left-radius: 4px; background: var(--text); color: var(--bg); border: 0; pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35); animation: bsay 9s ease-out forwards; }
+.pstrip .bubble.bsay b { display: block; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; opacity: .65; margin-bottom: 2px; }
+.pstrip .bubble.bsay::before { content: ''; position: absolute; left: 14px; top: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--text); }
+@keyframes bsay { 0% { opacity: 0; transform: translateY(-4px); } 4% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: .9; } }
+#sBot .bubble.bsay { top: auto; bottom: calc(100% + 6px); border-radius: 14px; border-bottom-left-radius: 4px; }
+#sBot .bubble.bsay::before { top: auto; bottom: -7px; border-bottom: 0; border-top: 7px solid var(--text); }

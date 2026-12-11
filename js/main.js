@@ -1310,7 +1310,7 @@ function stripHtml(color) {
   const fen = G.viewPly != null ? G.fens[G.viewPly] : C.fen();
   const dots = G.mode === 'bot' && !me && thinking === G.id ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
   const retry = G.mode === 'bot' && !me && G.engineError ? '<button class="btn sm" id="retryEng">Try again</button>' : '';
-  const bubble = G.mode === 'bot' && !me && G.bubble ? `<div class="bubble pop">${esc(G.bubble)}</div>` : '';
+  const bubble = G.mode === 'bot' && !me && G.bubble ? `<div class="bubble pop bsay" role="status"><b>${esc(botAt(G).name)}</b> ${esc(G.bubble)}</div>` : '';
   const clock = G.clock ? `<div class="clock" data-clock="${color}"></div>` : '';
   return `${av}<div class="grow"><div class="pname">${esc(name)} <span class="sub">${sub}</span>${dots}</div><div class="caps">${G.goal ? "" : capsHtml(fen, color)}</div></div>${bubble}${retry}${clock}`;
 }
@@ -1599,7 +1599,7 @@ function rematch() {
 function say(text) {
   if (!G || !text) return;
   G.bubble = text; clearTimeout(G.bubT);
-  G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, 6000);
+  G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
   drawStrips();
 }
 // Opening variety: while the game is still in a known opening, bots pick one of the book continuations at random,
