@@ -3747,7 +3747,7 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="news">What's new</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="reTour">Take the tour</button><button class="btn" id="news">What's new</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
     ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
@@ -3758,6 +3758,7 @@ function showTheme(tab = S.ttab || 'look') {
   $$('[data-tab]').forEach(b => b.onclick = () => showTheme(b.dataset.tab));
   const upd = (k, v) => { S[k] = v; save(); apply(); };
   $('#reWelcome')?.addEventListener('click', () => showWelcome());
+  $('#reTour')?.addEventListener('click', () => startTour());
   $$('.acc').forEach(b => b.onclick = () => { upd('accent', b.dataset.acc); $$('.acc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.lookc').forEach(b => b.onclick = () => { upd('look', b.dataset.look); $$('.lookc').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
   $$('.swb[data-t]').forEach(b => b.onclick = () => { upd('theme', b.dataset.t); $$('.swb[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); sound.play('pop'); });
@@ -3926,7 +3927,7 @@ function showWelcome(step = 0) {
     <div class="onbbody">${body}</div>
     <div class="onbnav">${step > 0 && step < last ? `<button class="btn" id="onbBack">${I('back')} Back</button>` : '<span></span>'}<button class="btn primary big" id="onbNext">${step === 0 ? "Let's go" : step === last ? 'Start playing' : 'Next'}</button></div></div>`;
   document.body.append(d);
-  const end = () => { store.set('onb', 1); save(); d.classList.add('out'); setTimeout(() => d.remove(), 250); showHome(); };
+  const end = () => { store.set('onb', 1); save(); d.classList.add('out'); setTimeout(() => d.remove(), 250); showHome(); if (!store.get('tour', 0)) startTour.t = setTimeout(() => startTour(), 700); };
   d.querySelector('#onbSkip')?.addEventListener('click', end);
   d.querySelector('#onbBack')?.addEventListener('click', () => showWelcome(step - 1));
   d.querySelector('#onbNext').onclick = () => step === last ? end() : showWelcome(step + 1);
@@ -3939,6 +3940,46 @@ function showWelcome(step = 0) {
   const bel = d.querySelector('#onbB'); if (bel) { const bb = new Board(bel, { static: true }); bb.set(START_FEN, { animate: false }); }
   if (step > 0 || $('#onb.seen')) d.classList.add('seen');
 }
+// ---------- Intro tour: a few short stops that point at where things are. Runs once after the welcome setup;
+// Theme › More can run it again. The highlighted thing stays visible; the rest of the screen is dimmed.
+const navBtn = k => [...document.querySelectorAll(`.nv[data-nav="${k}"]`)].find(e => e.offsetParent);
+const TOUR = [
+  { nav: 'home', el: () => navBtn('home'), t: 'Home', d: 'Where you start: pick up a game you left, see your streak, and find your games.' },
+  { nav: 'bots', el: () => navBtn('bots'), t: 'Play', d: '18 bots, from total beginner to the strongest engine there is. Pick one, choose a clock and play. You can play a friend here too.' },
+  { nav: 'bots', el: () => $('#toRival'), t: 'Meet your rival', d: 'A bot at your level. Three honest placement games find where you are, then it keeps up as you improve, remembers your games and talks back in the personality you pick.' },
+  { nav: 'learn', el: () => navBtn('learn'), t: 'Learn', d: 'Lessons, openings, endgames and practice, including puzzles made from your own mistakes.' },
+  { nav: 'progress', el: () => navBtn('progress'), t: 'Progress', d: 'Your Projected Elo, badges, and what to work on next.' },
+  { nav: 'theme', el: () => navBtn('theme'), t: 'Theme', d: "Boards, pieces, sounds and settings. More has your account, What's new, and this tour again." },
+];
+function startTour(i = 0) {
+  $('#tour')?.remove(); clearTimeout(startTour.t);
+  const s = TOUR[i]; if (!s) return endTour();
+  if (view !== s.nav) navBtn(s.nav)?.click();
+  const d = document.createElement('div'); d.id = 'tour'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Tour of Kairos');
+  d.innerHTML = `<div class="tring"></div><div class="tcard"><div class="ttop"><span class="onbdots">${TOUR.map((_, j) => `<i class="${j === i ? 'on' : j < i ? 'past' : ''}"></i>`).join('')}</span><button class="linkbtn" id="tSkip">Skip tour</button></div>
+    <b>${s.t}</b><p>${s.d}</p><div class="tnav">${i ? `<button class="btn" id="tBack">${I('back')} Back</button>` : '<span></span>'}<button class="btn primary" id="tNext">${i === TOUR.length - 1 ? 'Done' : 'Next'}</button></div></div>`;
+  document.body.append(d);
+  const place = () => {
+    const el = s.el(), ring = d.querySelector('.tring'), card = d.querySelector('.tcard');
+    if (!el) { ring.hidden = true; card.style.top = ''; card.style.bottom = '24px'; return; }
+    el.scrollIntoView({ block: 'nearest' });
+    const r = el.getBoundingClientRect(), p = 6;
+    Object.assign(ring.style, { left: r.left - p + 'px', top: r.top - p + 'px', width: r.width + p * 2 + 'px', height: r.height + p * 2 + 'px' }); ring.hidden = false;
+    if (innerWidth >= 760 && r.right < innerWidth * .3) { Object.assign(card.style, { left: r.right + p + 16 + 'px', transform: 'none', bottom: '', top: clamp(r.top - 8, 12, innerHeight - card.offsetHeight - 12) + 'px' }); return; }
+    card.style.left = ''; card.style.transform = '';
+    const below = r.top + r.height / 2 < innerHeight / 2;
+    card.style.top = below ? Math.min(innerHeight - card.offsetHeight - 12, r.bottom + p + 12) + 'px' : '';
+    card.style.bottom = below ? '' : Math.max(12, innerHeight - r.top + p + 12) + 'px';
+  };
+  requestAnimationFrame(() => requestAnimationFrame(place));
+  d._re = () => place(); addEventListener('resize', d._re);
+  d.querySelector('#tNext').onclick = () => { removeEventListener('resize', d._re); startTour(i + 1); };
+  d.querySelector('#tBack')?.addEventListener('click', () => { removeEventListener('resize', d._re); startTour(i - 1); });
+  d.querySelector('#tSkip').onclick = endTour;
+  d.querySelector('#tNext').focus();
+}
+function endTour() { const d = $('#tour'); if (d) { removeEventListener('resize', d._re); d.remove(); } store.set('tour', 1); }
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tour')) endTour(); });
 // ---------- Import your games from Lichess and Chess.com (their free public game lists). Imported games get the full review. ----------
 const SRC = { lichess: 'Lichess', chesscom: 'Chess.com' };
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -4872,6 +4913,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.66', title: 'Tour of Kairos', go: () => startTour(), where: 'Theme › More › Take the tour',
+    what: 'A quick walk through where everything is: Play, your rival, Learn, Progress and Theme.',
+    how: 'Tap Show me, then Next at each stop. New players get it once after the welcome setup.' },
   { v: '0.65', title: 'Rival stats', go: () => showRival(), where: 'Play › Rival',
     what: 'Your record against your rival: win rate, streaks, last 5 games, biggest comeback, closest game, and a chart of its rating.',
     how: 'Play your rival and the stats fill in. Win 3 in a row and it steps up faster, so it keeps up if you improve quickly.' },
