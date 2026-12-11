@@ -12,6 +12,7 @@ import { PUZZLES } from './puzzles.js?v=92';
 import { ENDGAMES } from './endgames.js?v=92';
 import { CLASSICS } from './classics.js?v=92';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=92';
+import { CHAT, nextLine } from './talk.js?v=92';
 import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=92';
 
 // ---------- Helpers ----------
@@ -46,7 +47,31 @@ const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi
 // What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
 // A bot's personality: the rival's from its Customize sheet, any other bot's from Game settings ('own' = its own lines).
 const persOf = g => g?.bot === RIV ? (RPERS[pkey(rival().pers)] ? pkey(rival().pers) : 'funny') : pkey(S.bpers?.[botAt(g)?.name] || 'own');
-const botLine = (kind, shared = []) => { const pp = persOf(G); const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
+// A line for this moment. A bot with a personality always stays in character (never a generic line); a bot with its
+// own voice mixes its lines with friendly ones. nextLine never repeats a line until the whole list has been used.
+const botLine = (kind, shared = []) => {
+  const pp = persOf(G), b = botAt(G), P = RPERS[pp];
+  const list = P ? [...(P[2][kind] || []), ...(CHAT[pp]?.[kind] || [])] : [...(VOICE[b?.name]?.[kind] || []), ...(CHAT.own[kind] || []), ...shared];
+  return nextLine((P ? pp : 'own:' + b?.name) + ':' + kind, list.length ? list : shared);
+};
+// Talk during the game like a person across the table: small talk early, comments on your moves, who's ahead,
+// the endgame. Spaced out so it doesn't talk over itself.
+function chatter() {
+  if (!G || G.mode !== 'bot' || G.result) return;
+  const ply = G.sans.length, gap = ply - (G.lastTalk ?? -99);
+  if (gap < 3 || (gap < 7 && Math.random() > .5)) return;
+  const bot = G.user === 'w' ? 'b' : 'w', m = material(C.fen()), d = bot === 'w' ? m.w - m.b : m.b - m.w;
+  const pieces = C.fen().split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+  let k = ply < 12 ? 'open' : pieces <= 12 && !G.saidEnd ? 'endgame' : Math.abs(d) >= 3 && Math.random() < .5 ? (d > 0 ? 'ahead' : 'behind') : Math.random() < .6 ? 'move' : 'mid';
+  if (k === 'endgame') G.saidEnd = 1;
+  say(botLine(k));
+}
+// If you think a long time, the bot says something (once per move).
+function thinkTalk() {
+  clearTimeout(G?.thinkT); if (!G || G.mode !== 'bot') return;
+  const at = G.sans.length;
+  G.thinkT = setTimeout(() => { if (G && !G.result && G.sans.length === at && C.turn() === G.user && view === 'game') say(botLine('think')); }, 25000 + Math.random() * 15000);
+}
 const cleanName = n => { const s = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20); return !s ? 'Friend' : rudeName(s) ? 'Player' : s; };   // name filter
 // The coach is a knight. Its name can be changed in Theme › More.
 const coachName = () => cleanName(S.coachName || 'Kai').replace(/^(Friend|Player)$/, 'Kai').slice(0, 14);
@@ -1220,7 +1245,7 @@ function startGame(cfg) {
   if (G.mode !== 'online') saveCurrent();
   sound.play('start'); showGame(); board?.deal();
   if (G.mode === 'online') pushWatch();
-  if (G.mode === 'bot') { const pp = persOf(G); say(G.bot === RIV || !RPERS[pp] ? botAt(G).greet : pick(RPERS[pp][2].greet || [''])); maybeBot(); prepCoach(); }
+  if (G.mode === 'bot') { const pp = persOf(G); say(G.bot === RIV || !RPERS[pp] ? botAt(G).greet : nextLine(pp + ':greet', [...(RPERS[pp][2].greet || []), ...(CHAT[pp]?.open || [])])); maybeBot(); prepCoach(); }
 }
 function resumeGame() {
   const cur = store.get('current', null); if (!cur) return showHome();
@@ -1520,11 +1545,18 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'local' && G.autoFlip) setTimeout(() => { if (view === 'game' && board && G && !G.result) { board.setFlip(orient()); drawStrips(); } }, 450);
   if (G.mode === 'bot') {
     if (byUser) {
+      clearTimeout(G.thinkT);
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
+      else if (mv.captured && VAL[mv.captured] === 3) say(botLine('minorL').replace('{p}', NAME[mv.captured]));
+      else if (C.inCheck() && Math.random() < .6) say(botLine('checked'));
+      else if (mv.flags.includes('k') || mv.flags.includes('q')) say(botLine('castle'));
+      else chatter();
       if (G.coach || G.place || G.bot === RIV) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
     } else {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('take', LINES.takeBig).replace('{p}', NAME[mv.captured]));
+      else if (mv.captured && VAL[mv.captured] === 3) { const prev = G.sans[G.sans.length - 2] || ''; say(prev.includes('x') && Math.random() < .7 ? botLine('trade') : botLine('minor').replace('{p}', NAME[mv.captured])); }
       else if (C.inCheck() && Math.random() < .5) say(botLine('check', LINES.check));
+      thinkTalk();
       prepCoach(); explainBot(mv); situationTip();
     }
   }
@@ -1612,7 +1644,7 @@ function rematch() {
 }
 function say(text) {
   if (!G || !text) return;
-  G.bubble = text; G.bubOld = false; clearTimeout(G.bubT);
+  G.bubble = text; G.bubOld = false; G.lastTalk = G.sans.length; clearTimeout(G.bubT);
   // After a while the line fades back but stays, so the space under the board never jumps around.
   G.bubT = setTimeout(() => { if (G && G.bubble === text) { G.bubOld = true; drawSay(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
   drawStrips();
@@ -5054,6 +5086,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.71', title: 'Bots talk more', go: () => showBots(), where: 'Any bot game',
+    what: 'Bots now chat through the whole game: small talk, comments on your moves, trades, checks and who is ahead. Lines never repeat until a bot has used them all, and bots with a personality always stay in character.',
+    how: 'Just play. Pick a personality in Play › Game settings. What they say shows in a card next to the board.' },
   { v: '0.68', title: 'Smooth rating graphs', go: () => showProgress(), where: 'Progress, and your Rival',
     what: 'Rating graphs are now smooth curves. Point at any spot to see what your rating was then.',
     how: 'Hover with the mouse, or touch and drag on a phone.' },
