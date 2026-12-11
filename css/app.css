@@ -1437,3 +1437,16 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 #tour .ttop { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--s2); }
 #tour .tnav { display: flex; justify-content: space-between; gap: var(--s2); }
 #tour .tring[hidden] { display: none; }
+.botpick .vhard { display: block; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.vhnote { margin: var(--s2) 0; font-size: var(--fs-sm); border-left: 2px solid var(--text); padding-left: var(--s2); }
+.rcard .easier { width: 100%; margin: var(--s2) 0; text-align: left; }
+/* Daily */
+.dlhead { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-bottom: var(--s3); }
+.dlhead b { display: block; font-size: 24px; line-height: 1.2; }
+.dlist { display: grid; gap: var(--s3); }
+.dl { display: flex; gap: var(--s3); align-items: flex-start; text-align: left; width: 100%; }
+.dl .grow { min-width: 0; }
+.dl .grow > b, .dl .grow > small { display: block; }
+.dl .grow > small { color: var(--muted); margin-top: 4px; }
+.dl .opm { font-family: ui-monospace, monospace; }
+.dlbtns { display: flex; gap: var(--s2); margin-top: var(--s2); }

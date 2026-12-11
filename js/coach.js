@@ -151,7 +151,7 @@ export function whyGood(fen, m, ev, ply, max = 3) {
   } else if (m.captured) {
     const recapture = canAtt && after.attackers(m.to, them).length;
     if (VAL[m.captured] > VAL[m.piece] || !recapture) R.push(`It wins a ${NAME[m.captured]}${recapture ? '' : ' for free'}.`);
-    else R.push(`It trades a ${P} for a ${NAME[m.captured]}.`);
+    else R.push(`It trades a ${P} for a ${NAME[m.captured]}. Even trades are good when you're ahead in material, or when the piece you take was doing important work.`);
   }
   if (m.promotion) R.push(`The pawn becomes a ${NAME[m.promotion]}.`);
   // threats it stops
@@ -160,10 +160,10 @@ export function whyGood(fen, m, ev, ply, max = 3) {
   if (before.inCheck()) R.push(m.piece === 'k' ? 'It steps the king out of check.' : m.captured ? 'It gets out of check by taking the attacker.' : 'It blocks the check.');
   // safety of its own pieces
   const hb = hanging(before, me), ha = hanging(after, me);
-  if (hb.some(p => p.square === m.from)) R.push(`It moves the ${P} out of danger.`);
-  else { const saved = hb.find(p => !ha.some(q => q.square === p.square) && p.square !== m.from); if (saved) R.push(`It protects the ${NAME[saved.type]} on ${saved.square}.`); }
+  if (hb.some(p => p.square === m.from)) R.push(`It moves the ${P} out of danger: it was under attack and could have been taken for free.`);
+  else { const saved = hb.find(p => !ha.some(q => q.square === p.square) && p.square !== m.from); if (saved) R.push(`It protects the ${NAME[saved.type]} on ${saved.square}, so if they take it, you can take back and lose nothing.`); }
   // threats it creates
-  if (m.san.includes('+') && !mateFor) R.push('It gives check, so the other side has to answer it first.');
+  if (m.san.includes('+') && !mateFor) R.push('It gives check, so the other side has to deal with it before anything else. That takes away their time to carry out their own plans.');
   const mt = mateThreat(fenA, me);
   if (mt && !after.inCheck()) R.push(`It threatens checkmate with ${mt.san}.`);
   if (canAtt) {
@@ -172,28 +172,28 @@ export function whyGood(fen, m, ev, ply, max = 3) {
       if (p && p.color === them && p.type !== 'k' && (p.type !== 'p' || !after.attackers(p.square, them).length) && after.attackers(p.square, me).includes(m.to) && !before.attackers(p.square, me).includes(m.from) && (VAL[p.type] > VAL[m.piece] || !after.attackers(p.square, them).length)) hits.push(p);
     const kingHit = m.san.includes('+');
     if (hits.length + (kingHit ? 1 : 0) >= 2) R.push(`It attacks two things at once (a fork): ${[kingHit ? 'the king' : null, ...hits.map(p => `the ${NAME[p.type]}`)].filter(Boolean).slice(0, 2).join(' and ')}.`);
-    else if (hits.length) R.push(`It attacks the ${NAME[hits[0].type]} on ${hits[0].square}${!after.attackers(hits[0].square, them).length ? ', which has no defender' : ''}.`);
+    else if (hits.length) R.push(`It attacks the ${NAME[hits[0].type]} on ${hits[0].square}${!after.attackers(hits[0].square, them).length ? ', which has no defender' : ''}. They now have to spend a move saving it.`);
     const pin = pinBy(after, m.to, me);
-    if (pin) R.push(`It pins the ${NAME[pin.pinned.type]} to the ${NAME[pin.behind.type]} behind it, so it can't move safely.`);
+    if (pin) R.push(`It pins the ${NAME[pin.pinned.type]} to the ${NAME[pin.behind.type]} behind it: if the ${NAME[pin.pinned.type]} moves, the ${NAME[pin.behind.type]} gets taken, so it's stuck.`);
   }
   // plans and structure
   const fullEnd = isEndgame(fen);
-  if (m.flags.includes('k') || m.flags.includes('q')) R.push('Castling puts the king somewhere safe and brings a rook into the game.');
-  else if (ply < 24 && (m.piece === 'n' || m.piece === 'b') && /[18]/.test(m.from[1])) R.push(`It develops the ${P}: knights and bishops belong in the game early.`);
-  if (m.piece === 'p' && ply < 24 && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5', 'f4', 'f5'].includes(m.to)) R.push('It grabs space in the center.');
+  if (m.flags.includes('k') || m.flags.includes('q')) R.push('Castling tucks the king behind a wall of pawns, away from the open middle where attacks happen, and brings a rook toward the center where it can help. Try to castle within your first 10 moves.');
+  else if (ply < 24 && (m.piece === 'n' || m.piece === 'b') && /[18]/.test(m.from[1])) R.push(`It develops the ${P}: it leaves its starting square and joins the game. In the opening, try to bring out a new knight or bishop with most moves, so your army is ready before the fighting starts.`);
+  if (m.piece === 'p' && ply < 24 && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5', 'f4', 'f5'].includes(m.to)) R.push("It grabs space in the center. Pawns in the middle give your pieces room to move and keep the other side's pieces off good squares.");
   if (m.piece === 'p') {
     const f = FILES.indexOf(m.to[0]), r = +m.to[1], dir = me === 'w' ? 1 : -1;
     let passed = true;
     for (let rr = r + dir; rr >= 1 && rr <= 8; rr += dir) for (const ff of [f - 1, f, f + 1]) { const s = sqAt(ff, rr); const q = s && after.get(s); if (q && q.type === 'p' && q.color === them) passed = false; }
     if (passed && (me === 'w' ? r >= 4 : r <= 5)) R.push('It pushes a passed pawn: no enemy pawn can stop it, so it is racing to become a queen.');
-    for (const df of [-1, 1]) { const s = sqAt(f + df, r + dir), q = s && after.get(s); if (q && q.color === them && q.type === 'p' && !m.captured) { R.push(`It challenges the pawn on ${s}.`); break; } }
+    for (const df of [-1, 1]) { const s = sqAt(f + df, r + dir), q = s && after.get(s); if (q && q.color === them && q.type === 'p' && !m.captured) { R.push(`It challenges the pawn on ${s}. Now the pawns can take each other, which opens lines for your pieces and can loosen the other side's position.`); break; } }
   }
-  if (m.piece === 'r' && !/[pP]/.test(fen.split(' ')[0].split('/').map(row => row.replace(/\d/g, d => '.'.repeat(+d))[FILES.indexOf(m.to[0])]).join(''))) R.push('It puts the rook on an open file, where it can reach deep into the position.');
+  if (m.piece === 'r' && !/[pP]/.test(fen.split(' ')[0].split('/').map(row => row.replace(/\d/g, d => '.'.repeat(+d))[FILES.indexOf(m.to[0])]).join(''))) R.push("It puts the rook on an open file (no pawns in the way), so it can reach deep into the other side's position.");
   if (m.piece === 'k' && fullEnd && !before.inCheck()) {
     const d = s => Math.abs(FILES.indexOf(s[0]) - 3.5) + Math.abs(+s[1] - 4.5);
     if (d(m.to) < d(m.from)) R.push('In the endgame the king is a strong piece; it walks toward the center to help.');
   }
-  if (m.piece === 'n' && (me === 'w' ? ['c3', 'f3', 'd4', 'e4', 'd5', 'e5'] : ['c6', 'f6', 'd5', 'e5', 'd4', 'e4']).includes(m.to) && !R.some(x => x.startsWith('It develops'))) R.push('The knight is strongest near the center, where it reaches the most squares.');
+  if (m.piece === 'n' && (me === 'w' ? ['c3', 'f3', 'd4', 'e4', 'd5', 'e5'] : ['c6', 'f6', 'd5', 'e5', 'd4', 'e4']).includes(m.to) && !R.some(x => x.startsWith('It develops'))) R.push('The knight is strongest near the center, where it reaches the most squares. On the edge of the board a knight can only reach a few.');
   if (m.piece === 'b' && ['g2', 'b2', 'g7', 'b7'].includes(m.to)) R.push('The bishop sits on the long diagonal, aiming across the whole board.');
   if (m.captured && !R.length) { const d = bal(fen, me); if (d >= 2) R.push('Trading pieces helps when you are ahead in material.'); }
   // mobility as a last, still specific, reason

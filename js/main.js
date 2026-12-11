@@ -364,7 +364,7 @@ function showHome() {
       </section>
       <div class="hlinks">
         ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
-        ${(d => `<button class="card hsum" id="toDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${d.done ? `${d.ok ? 'Solved' : 'Tried'} · new one tomorrow` : 'Same for everyone at your level'}${dailyRun() > 1 ? ` · ${dailyRun()} days in a row` : ''}</small></span>${d.done ? '' : '<span class="chip">New</span>'}${I('next')}</button>`)(dailyPuzzle())}
+        ${(n => `<button class="card hsum" id="toDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily</b><small>Puzzle, opening and game · ${n === 3 ? 'all done today' : `${n} of 3 done`}${streakInfo().n > 1 ? ` · ${streakInfo().n}-day streak` : ''}</small></span>${n < 3 ? '<span class="chip">New</span>' : ''}${I('next')}</button>`)(dailyCount())}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
@@ -392,7 +392,7 @@ function showHome() {
   $('#qFriend').onclick = showFriend;
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
-  $('#toProg')?.addEventListener('click', showProgress); $('#toDaily')?.addEventListener('click', openDaily);
+  $('#toProg')?.addEventListener('click', showProgress); $('#toDaily')?.addEventListener('click', showDaily);
   $('#toStreak')?.addEventListener('click', () => { ptab = 'overview'; showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
@@ -642,12 +642,12 @@ function showBots() {
         <button class="card gsum" id="gset"><span class="grow"><b>Game settings</b><small id="gsumT">${esc(gsText())}</small></span>${I('next')}</button>
         <div class="sticky"><button class="btn primary big" id="play"></button></div>
       </div>
-      <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div></div>`).join('')}</div>
+      <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small>${b.lvl === 5 ? '<small class="vhard">Very hard</small>' : ''}</button>` : '').join('')}</div></div>`).join('')}</div>
     </div>`, { wide: true });
   $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
   const stage = () => {
     const b = BOTS[S.bot];
-    $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
+    $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div>${b.lvl === 5 ? `<p class="vhnote"><b>Very hard.</b> Almost nobody beats ${b.name}, even strong players. New here? Start with a bot near your level, or try your Rival.</p>` : ''}<div class="bubble pop">${esc(b.greet)}</div></div>`;
     $('#play').textContent = 'Play ' + b.name;
   };
   stage();
@@ -1197,7 +1197,7 @@ function startGame(cfg) {
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, relo: cfg.relo ?? null, place: cfg.place || 0, accs: [], c960: !!cfg.c960, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, daily: !!cfg.daily, relo: cfg.relo ?? null, place: cfg.place || 0, accs: [], c960: !!cfg.c960, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
   if (G.place) { G.style = null; G.c960 = false; }
@@ -1215,7 +1215,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, rblun: G.rblun, rgood: G.rgood, repSaid: G.repSaid, rmin: G.rmin, rmax: G.rmax, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, daily: G.daily, relo: G.relo, place: G.place, accs: G.accs, rblun: G.rblun, rgood: G.rgood, repSaid: G.repSaid, rmin: G.rmin, rmax: G.rmax, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1518,6 +1518,7 @@ function finish(result, reason, quiet) {
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
+  if (G.daily) { rec.daily = 1; dailyMark('game', outcome(G)); }
   if (G.bot === RIV) { rec.relo = G.relo; if (G.rmin != null) { rec.rmin = G.rmin; rec.rmax = G.rmax; } if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
@@ -1538,7 +1539,8 @@ function resultSheet() {
   // Result card: the result, your Projected Elo and its change, a coach comment, how many strong moves you found, and what next.
   const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal && !G.cb;
   const eAfter = mine ? projectElo(ownGames(games).slice(0, 15), true) : null, eBefore = mine ? projectElo(ownGames(games).slice(1, 16), true) : null;
-  const delta = eAfter?.elo != null && eBefore?.elo != null ? eAfter.elo - eBefore.elo : null;
+  let delta = eAfter?.elo != null && eBefore?.elo != null ? eAfter.elo - eBefore.elo : null;
+  if ((o === "loss" && delta > 0) || (o === "win" && delta < 0)) delta = null;   // the 15-game window can shift the wrong way; don't show that
   let streak = 0; for (const g of games) { if (g.mode === 'local') continue; if (outcome(g) === 'win') streak++; else break; }
   const n = Math.ceil(G.sans.length / 2);
   const say = G.cb ? CB_END[G.cb.kind][o][1] : G.mode === 'local' ? 'A good game is one you can learn from. The review shows the moments that mattered most.'
@@ -1547,14 +1549,23 @@ function resultSheet() {
     : 'A draw. The review shows where either side could have pushed for more.';
   const gr = G.grades || {}, shown = ['great', 'best', 'excellent'].filter(k => gr[k]);
   const lad = G.ladder ? (G.climbed ? (ladder().done ? `<p class="ladmsg"><b>Ladder complete!</b> You beat every bot.</p>` : `<p class="ladmsg"><b>Rung up!</b> Next on the ladder: ${BOTS[ladderNext()].name} (${eloText(BOTS[ladderNext()])}).</p>`) : `<p class="ladmsg">Win to climb the ladder. Try ${botAt(G).name} again.</p>`) : '';
+  // After a loss to a bot that's well above you (or one that beat you 2 of the last 3 times), suggest one closer to your level.
+  let easy = null;
+  if (G.mode === 'bot' && o === 'loss' && G.bot !== RIV && !G.cb && !G.goal && !G.ladder && BOTS[G.bot]) {
+    const me = eAfter?.elo, b = BOTS[G.bot], lost = games.slice(0, 3).filter(g => g.mode === 'bot' && g.bot === G.bot && outcome(g) === 'loss').length;
+    let i = me != null && botRating(b) - me >= 300 ? nearBot(me) : lost >= 2 ? Math.max(0, G.bot - 2) : null;
+    if (i != null && i < G.bot) easy = { i, why: me != null && botRating(b) - me >= 300 ? `Closer to your level (${me}), so games are more even.` : `${b.name} won ${lost} of your last 3. A slightly easier bot is a good way to build up.` };
+  }
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div><div><span class="opl">Win streak</span><b>${streak}</b></div></div>` : ''}
     ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
+    ${easy ? `<button class="tile easier" id="easier">${avatar(BOTS[easy.i])}<span class="grow"><b>Try ${BOTS[easy.i].name} (${eloText(BOTS[easy.i])})</b><small>${easy.why}</small></span>${I('next')}</button>` : ''}
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
     <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.bot === RIV ? 'Rival' : G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.bot === RIV && G.mode === 'bot' ? (G.place && G.place < 3 ? 'Next game' : 'Play again') : G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
+  sh.querySelector('#easier')?.addEventListener('click', () => { closeSheet(); S.bot = easy.i; save(); startGame({ mode: 'bot', bot: easy.i, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() }); });
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); if (G.bot === RIV) return playRival(); rematch(); };
   sh.querySelector('#nw').onclick = () => { if (G.ladder) return showLadder(); if (G.bot === RIV) { closeSheet(); return showRival(); } if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
@@ -1758,7 +1769,7 @@ async function coachCheck(mv, fenBefore) {
     if (BAD.includes(cls)) {
       const big = cls === 'blunder' || (['miss', 'missedWin'].includes(cls) && loss >= 20);
       if (big) sound.play('warn');
-      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}`, actions: show });
+      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}${bm ? lineP(bestLine) : ''}`, actions: show });
     } else {
       const why = whyGood(fenBefore, mv, uci === evB.best ? evB : { cp: evA.cp, mate: evA.mate, pv: evP.pv }, ply, 3);
       const intro = cls === 'great' ? 'The only good move here: the others lose a lot. ' : cls === 'forced' ? 'Your only legal move. ' : uci === evB.best ? "The engine's first choice. " : cls === 'best' ? 'As good as the engine\'s first choice. ' : '';
@@ -2307,7 +2318,7 @@ const ownGames = gs => gs.filter(g => g.mode !== 'import');
 // Projected Elo, worked out the way Chess.com does it: Glicko. You have a rating and a "rating deviation" (RD),
 // how sure we are about it. Each game moves the rating by how surprising the result was and by how unsure we
 // still are; RD shrinks as you play and grows back slowly when you don't. Games against bots count as rated games
-// against the bot's rating. If you've imported from Chess.com, we start from your real Chess.com rating and RD.
+// against the bot's rating. With a Chess.com rating, Projected Elo is the average of that rating and this Kairos estimate (owner, Dec 11).
 const ELO_START = 800, ELO_STEADY = 5, RD_NEW = 350, RD_DAY = 14, BOT_RD = 60;
 const GQ = Math.log(10) / 400, gOf = rd => 1 / Math.sqrt(1 + 3 * GQ * GQ * rd * rd / Math.PI ** 2);
 const botRating = b => b.elo || parseInt(b.tag) || 3500;
@@ -2356,7 +2367,9 @@ const eloCal = () => store.get('eloCal', null);   // { site, name, tc, r, rd, da
 function projectElo(list, withInfo) {
   const a = eloCal()?.r ? eloCal() : null;
   const games = list.filter(g => g.mode === 'bot' && botAt(g) && g.result && g.rated !== false).slice().reverse();   // oldest first
-  let r = a ? a.r : ELO_START, rd = a ? clamp(a.rd || 80, 45, RD_NEW) : RD_NEW, t = a ? a.date : null, n = 0;
+  // Owner's rule: Projected Elo = the average of (1) your Chess.com rating and (2) the Kairos estimate, rounded to 1.
+  // The Kairos estimate uses only games played in Kairos (bot results and accuracy), starting from scratch.
+  let r = ELO_START, rd = RD_NEW, t = null, n = 0;
   for (const g of games) {
     const s = { win: 1, loss: 0, draw: .5 }[outcome(g)]; if (s == null) continue;
     if (t && g.date > t) rd = Math.min(RD_NEW, Math.sqrt(rd * rd + RD_DAY * RD_DAY * (g.date - t) / 864e5));
@@ -2365,17 +2378,18 @@ function projectElo(list, withInfo) {
   }
   // How well you played: checked Kairos games (bots and online) each give a rating from accuracy (learned from real
   // Chess.com players, see ratingFromAcc). Averaged, then mixed with the results above by how reliable each one is.
-  // (Imported games are skipped once your Chess.com rating is the starting point: that rating already covers them.)
+  // (Imported games are skipped when you have a Chess.com rating: that rating is the other half of the average.)
   const accs = list.filter(g => g.mode !== 'local' && g.rated !== false && g.sum?.n >= 10 && g.sum.acc != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.acc);
   if (accs.length) {
     const m = accRating(accs.reduce((s, x) => s + x, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
-    if (!a && !n) { r = m; rd = Math.sqrt(v); }
+    if (!n) { r = m; rd = Math.sqrt(v); }
     else { const w1 = 1 / (rd * rd), w2 = 1 / v; r = (r * w1 + m * w2) / (w1 + w2); rd = Math.sqrt(1 / (w1 + w2)); }
     n = Math.max(n, accs.length);
   }
-  if (!a && !n) return withInfo ? { elo: null, n: 0, rd: RD_NEW } : null;
-  const elo = Math.round(clamp(r, 100, 3300) / 25) * 25;
-  return withInfo ? { elo, n: a ? Math.max(n, ELO_STEADY) : n, rd: Math.round(rd), anchored: !!a } : elo;
+  const k = n ? clamp(r, 100, 3300) : null;
+  if (!a && k == null) return withInfo ? { elo: null, n: 0, rd: RD_NEW } : null;
+  const elo = Math.round(a && k != null ? (a.r + k) / 2 : a ? a.r : k);
+  return withInfo ? { elo, n: a ? Math.max(n, ELO_STEADY) : n, rd: Math.round(rd), anchored: !!a, kairos: k == null ? null : Math.round(k), cc: a ? a.r : null } : elo;
 }
 // Game rating from accuracy, corrected by what we learned from your Chess.com games (your real rating vs. your accuracy).
 const accRating = acc => { const v = ratingFromAcc(acc); return v == null ? null : Math.round(clamp(v + (eloCal()?.acc || 0), 100, 3000) / 50) * 50; };
@@ -2389,7 +2403,7 @@ async function chesscomRating(name, quiet = true) {
   if (!best) return null;
   const cal = { site: 'chesscom', name, tc: N[best.k], r: best.v.last.rating, rd: best.v.last.rd || 80, date: (best.v.last.date || 0) * 1000 || Date.now(), games: best.n, at: Date.now(), acc: learnAcc() };
   const old = eloCal(); store.set('eloCal', cal);
-  if (!quiet && (!old || old.r !== cal.r)) toast(`Projected Elo now starts from your Chess.com ${cal.tc.toLowerCase()} rating (${cal.r}).`);
+  if (!quiet && (!old || old.r !== cal.r)) toast(`Projected Elo now averages your Chess.com ${cal.tc.toLowerCase()} rating (${cal.r}) with your Kairos games.`);
   return cal;
 }
 function learnAcc() {
@@ -2681,7 +2695,7 @@ function showProgress() {
     <div class="ltabs ptabs">${seg('ptab', [['overview', 'Overview'], ['improve', 'Improve'], ['openings', 'Openings']], ptab)}</div>
     <section data-pt="overview"${hid('overview')}><div class="pgrid">
       <div class="card elo"><div class="sub">Projected Elo${prov && est != null ? ' <span class="chip">Provisional</span>' : ''}</div><div class="elo-n">${est ?? '–'}${prov && est != null ? '<span class="q">?</span>' : ''}</div>
-        <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? `Starts from your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and adds your games against Kairos bots, the way Chess.com works it out.${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}. <button class="linkbtn" id="eloCC">Import from Chess.com</button> to start from your real rating.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
+        <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? (info.kairos == null ? `Your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) for now. Play Kairos bots and it becomes the average of that and your Kairos games.` : `The average of your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and your Kairos games (${info.kairos}).`) + `${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}. <button class="linkbtn" id="eloCC">Import from Chess.com</button> to mix in your real rating.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
@@ -2920,6 +2934,36 @@ function pickPuzzle() {
   const p = pzStats(), f = PZ_THEMES[S.pzt || 'mix']?.[1];
   for (const w of [125, 250, 450, 4000]) { const c = PUZZLES.filter(a => Math.abs(a[3] - p.r) <= w && !p.seen[a[0]] && (!f || f(a[4]))); if (c.length) return pzObj(c[Math.floor(Math.random() * c.length)]); }
   p.seen = {}; store.set('puz', p); return pzObj(PUZZLES[Math.floor(Math.random() * PUZZLES.length)]);
+}
+// ---------- Daily: everything that changes each day in one place. The daily puzzle, an opening of the day (the same
+// for everyone, picked by date), and a daily game that starts from that opening against a bot near your level.
+const dailyOpening = () => { let h = 11; for (const ch of dayKey() + 'op') h = (h * 31 + ch.charCodeAt(0)) >>> 0; return OPENINGS[h % OPENINGS.length]; };
+const dailyState = () => { const k = dayKey(), o = store.get('dailyDone', {}); return o.d === k ? o : { d: k }; };
+const dailyMark = (f, v = 1) => { const s = dailyState(); s[f] = v; store.set('dailyDone', s); };
+const dailyCount = () => { const s = dailyState(); return (dailyPuzzle().done ? 1 : 0) + (s.op ? 1 : 0) + (s.game ? 1 : 0); };
+function showDaily() {
+  const s = dailyState(), dp = dailyPuzzle(), o = dailyOpening(), st = streakInfo(), n = dailyCount();
+  const pe = projectElo(ownGames(store.get('games', [])).slice(0, 15), true), bi = nearBot(pe?.elo ?? null), b = BOTS[bi];
+  const first = o.moves.slice(0, 6).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}.`) + m).join(' ');
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  screen('daily', `${topbar('Daily')}<p class="sub pgsub">${esc(date)}. New every day, the same for everyone.</p>
+    <div class="card dlhead"><div><span class="opl">Today</span><b>${n} of 3</b><small class="sub">${n === 3 ? 'All done. See you tomorrow!' : 'done'}</small></div><div><span class="opl">Day streak</span><b>${st.n}</b><small class="sub">Best ${st.best}</small></div><div><span class="opl">Puzzle streak</span><b>${dailyRun()}</b><small class="sub">days</small></div></div>
+    <div class="dlist">
+      <button class="card dl" id="dlPz"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${dp.done ? (dp.ok ? 'Solved' : 'Tried') + '. A new one tomorrow.' : 'One puzzle, the same for everyone at your level.'}</small></span>${dp.done ? '<span class="chip ok">Done</span>' : '<span class="chip">New</span>'}</button>
+      <div class="card dl"><span class="ti">${I('book')}</span><span class="grow"><b>Opening of the day: ${esc(o.name)}</b><small class="opm">${esc(first)}</small><small>${esc(o.blurb)}</small>
+        <span class="dlbtns"><button class="btn sm" id="dlOp">Learn it</button></span></span>${s.op ? '<span class="chip ok">Done</span>' : ''}</div>
+      <div class="card dl"><span class="ti">${I('play')}</span><span class="grow"><b>Daily game</b><small>Play the ${esc(o.name)} against ${b.name} (${eloText(b)}), a bot near your level. You're ${o.side === 'w' ? 'White' : 'Black'}, starting after the first few moves. It doesn't count toward your Elo.</small>
+        <span class="dlbtns"><button class="btn sm primary" id="dlGame">${s.game ? 'Play again' : 'Play'}</button></span></span>${s.game ? `<span class="chip ok">${s.game === 'win' ? 'Won' : s.game === 'draw' ? 'Drew' : 'Played'}</span>` : ''}</div>
+    </div>`);
+  $('#dlPz').onclick = openDaily;
+  $('#dlOp').onclick = () => { dailyMark('op'); showLesson(o.id); };
+  $('#dlGame').onclick = () => {
+    const c = new Chess(); for (const m of o.moves.slice(0, 6)) c.move(m);
+    const go = () => startGame({ mode: 'bot', bot: bi, user: o.side, fen: c.fen(), rated: false, daily: true });
+    const cur = store.get('current', null);
+    if (cur && cur.sans.length > 1 && !cur.place) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
+    go();
+  };
 }
 // The daily puzzle is the same for everyone at your level (three levels by puzzle rating), so friends can compare.
 const DAILY_LV = [[0, 900, 'beginner', 400, 900], [900, 1500, 'club', 1000, 1400], [1500, 1e4, 'strong', 1600, 2000]];
@@ -4107,7 +4151,7 @@ function projectOther(rows) {   // rows oldest first
     if (!n) { r = m; rd = Math.sqrt(v); } else { const w1 = 1 / (rd * rd), w2 = 1 / v; r = (r * w1 + m * w2) / (w1 + w2); rd = Math.sqrt(1 / (w1 + w2)); }
   }
   if (!n && !accs.length) return null;
-  return { elo: Math.round(clamp(r, 100, 3300) / 25) * 25, rd: Math.round(rd), n: Math.max(n, accs.length), acc: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : null };
+  return { elo: Math.round(clamp(r, 100, 3300)), rd: Math.round(rd), n: Math.max(n, accs.length), acc: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : null };
 }
 async function projOther(key, p, games, site) {
   const box = $('#lpe'); if (!box || PE) return;
@@ -4913,6 +4957,15 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.67', title: 'Daily', go: () => showDaily(), where: 'Home › Daily',
+    what: 'Everything daily in one place: the daily puzzle, an opening of the day, and a daily game that starts from that opening.',
+    how: 'Open Daily on Home. Do all three to finish the day, and keep your streak going.' },
+  { v: '0.67', title: 'Smarter help after a loss', go: () => showBots(), where: 'Result card, and Play',
+    what: 'After a loss to a bot far above you, the result card suggests one closer to your level. The strongest bots are now marked Very hard.',
+    how: "Tap the suggestion to play it right away. The coach's explanations are also longer and clearer, and mistakes now show the better plan." },
+  { v: '0.67', title: 'Projected Elo, simpler', go: () => showProgress(), where: 'Progress',
+    what: 'With a Chess.com account linked, Projected Elo is now the average of your Chess.com rating and your Kairos games, to the exact point.',
+    how: 'Import from Chess.com in Progress to link it. Without it, Projected Elo comes from your Kairos games only.' },
   { v: '0.66', title: 'Tour of Kairos', go: () => startTour(), where: 'Theme › More › Take the tour',
     what: 'A quick walk through where everything is: Play, your rival, Learn, Progress and Theme.',
     how: 'Tap Show me, then Next at each stop. New players get it once after the welcome setup.' },
