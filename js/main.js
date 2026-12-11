@@ -1078,6 +1078,12 @@ function syncBoard(animate = true) {
   board.setArrows(G.hintArrow ? [G.hintArrow] : []); board.setBadge(gameBadge());
   drawStrips(); drawMoves(); drawControls();
   if (G.mode === 'bot') showOpening();
+  keepScroll();
+}
+// Undo shortens the page, which snaps it to the top. Put the reader back where they were once the coach card has loaded and the page is tall enough again.
+function keepScroll() {
+  const y = G?.keepY; if (y == null) return;
+  for (const t of [200, 600, 1200, 2000, 3000]) setTimeout(() => { if (G && G.keepY === y && document.documentElement.scrollHeight >= y + innerHeight) { window.scrollTo(0, y); G.keepY = null; } }, t);
 }
 function stripHtml(color) {
   const me = G.mode !== 'local' && color === G.user;
@@ -1451,6 +1457,7 @@ async function maybeBot() {
 }
 function takeBack(n) {
   if (!G || G.result) return;
+  G.keepY = G.keepY ?? window.scrollY;
   for (let i = 0; i < n && G.sans.length; i++) { C.undo(); G.sans.pop(); G.fens.pop(); G.mt?.pop(); }
   G.undos = (G.undos || 0) + 1; G.hintFen = null;
   G.lastT = Date.now();
