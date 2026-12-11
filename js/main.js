@@ -45,8 +45,8 @@ const KN = () => pieceSvg('n', 'w', 'kn');
 const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi ${cls}" style="--h:${b.hue}"><svg viewBox="0 0 24 24" aria-hidden="true">${BOT_ICON[b.icon || b.name]}</svg></span>` : `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
 // What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
 // A bot's personality: the rival's from its Customize sheet, any other bot's from Game settings ('own' = its own lines).
-const persOf = g => g?.bot === RIV ? rival().pers || 'friendly' : S.bpers?.[botAt(g)?.name] || 'own';
-const botLine = (kind, shared = []) => { const pp = persOf(G); if (pp === 'quiet') return ''; const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
+const persOf = g => g?.bot === RIV ? (RPERS[pkey(rival().pers)] ? pkey(rival().pers) : 'funny') : pkey(S.bpers?.[botAt(g)?.name] || 'own');
+const botLine = (kind, shared = []) => { const pp = persOf(G); const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
 // Things that need internet say so right away when offline, instead of spinning.
 const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
@@ -458,23 +458,26 @@ function rivalBot(elo, place) {
 }
 // Your rival's personality: what it says during games. {p} is a piece name. Quiet says nothing.
 const RPERS = {
-  friendly: ['Friendly', 'Kind and encouraging.', { greet: ['Hey! Ready for a good game?', "Back again? Let's play!"], win: ["Good game! You'll get me next time."], lose: ['You got me! Nice game.'], take: ['Thanks for the {p}!'], lost: ['Oh, my {p}! Nice one.'], oops: ['Hmm, are you sure about that?'], wow: ['Wow, great move!'], check: ['Check!'] }],
-  cheeky: ['Cheeky', 'Playful trash talk. All in fun.', { greet: ["Oh, it's you again. Ready to lose?", "I've been waiting. Try to keep up."], win: ['Too easy. Rematch, if you dare.'], lose: ['Lucky. Totally lucky. Rematch?'], take: ['Your {p}? Mine now.'], lost: ["Okay, okay, I didn't need that {p} anyway."], oops: ['Thanks for the gift!'], wow: ["Huh. Didn't see that coming."], check: ['Check! Sweating yet?'] }],
-  calm: ['Calm', 'Quiet, wise and patient.', { greet: ["Let's play a thoughtful game.", 'Take your time. I will.'], win: ['A good game. The review shows where it turned.'], lose: ['Well played. You earned it.'], take: ["I'll take the {p}, thank you."], lost: ['A fair price for my {p}.'], oops: ['Hmm. Think that one over.'], wow: ['A strong move.'], check: ['Check.'] }],
-  dramatic: ['Dramatic', 'Every game is an epic battle.', { greet: ['At last, we meet again!', 'The rematch of the century begins!'], win: ['Victory is mine! MINE!'], lose: ['No! Defeated! I shall return!'], take: ['Your {p} falls! Glorious!'], lost: ['My {p}! Nooo!'], oops: ['A fatal error? We shall see!'], wow: ['Incredible! A move for the history books!'], check: ['CHECK! Tremble!'] }],
-  quiet: ['Quiet', "Doesn't talk. Just plays.", {}],
+  funny: ['Funny', 'Jokes around the whole game.', { greet: ['Ready? I stretched my pawns and everything.', 'I had coffee. My pieces are very awake.', "Let's play! Loser has to explain how the horse moves."], win: ['I won! Someone call my mom.', "Victory dance! You can't see it, but it's happening.", 'Good game! My pieces would like a raise.'], lose: ['I lost? I demand a recount.', "Well played! I'll be in my corner, sulking.", 'You win! I let you. Definitely. Probably.'], take: ['Your {p}? Finders keepers!', "Ooh, a {p}! I'm starting a collection.", 'That {p} looked lonely. I gave it a home.'], lost: ['My {p}! It had a family!', 'Hey! I was using that {p}!', 'Goodbye, {p}. You were too beautiful for this board.'], oops: ["Oh! Is that a gift? You shouldn't have!", 'Did your cat just walk on the board?', 'Interesting move. Very... interesting.'], wow: ['Whoa! Did you practice that in a mirror?', "Okay, that was cool. Don't tell anyone I said that."], check: ['Check! Knock knock.', 'Check! Your king should call a lawyer.'] }],
+  rude: ['Rude', 'Funny-rude: laughs and brags when you slip up. All in fun.', { greet: ['Oh good, my favorite punching bag.', 'Back for another lesson? Take notes.', 'Try to last more than 20 moves this time.'], win: ['Ha! Too easy. Want me to play blindfolded next time?', "And that's why I'm the main character.", 'GG. Mostly G for me.'], lose: ["Ugh. Fine. Enjoy it, it won't happen again.", 'Lucky. Pure luck. Rematch. Now.', 'I was testing you. You passed. Barely.'], take: ['Yoink! Thanks for the {p}.', 'Your {p} is mine now. Say bye-bye.', "Forgot about your {p}? I didn't."], lost: ["Whatever, I didn't even like that {p}.", 'Okay, okay. One lucky {p}.', "Enjoy the {p}. It's the last thing you'll get."], oops: ['HAHA! Did you mean to do that?', "LOL. I'll take that, thanks!", 'Wow. Bold move. Bad, but bold.', "Hahaha! Okay, now I'm awake."], wow: ['Hmph. Even a broken clock is right twice a day.', "Okay, fine, that was good. Don't get used to it."], check: ['Check! Run, little king.', 'Check! Scared yet?'] }],
+  motivating: ['Motivating', 'Cheers you on, win or lose.', { greet: ["Let's go! Every game makes you stronger.", "Focus up. You've got this!", 'Big game. Play your best moves!'], win: ['Good game! Check the review and come back stronger.', "I got this one, but you're getting closer. Keep going!"], lose: ['You earned that win. Proud of you!', "That's how it's done! Keep that energy."], take: ['Got your {p}! Shake it off and keep fighting.', 'Lost a {p}? Champions bounce back.'], lost: ['Great catch, taking my {p}!', 'Nice! You spotted my {p}.'], oops: ['Mistakes happen. Breathe and find the next good move.', "Don't worry about it. Next move, full focus."], wow: ["Yes! That's a great move!", 'Brilliant! Keep thinking like that!'], check: ['Check! Stay calm and find the answer.'] }],
+  cocky: ['Cocky', 'Sure it will win. Every time.', { greet: ["Don't worry, I'll go easy on you. Maybe.", 'Ah, a challenger. How cute.', "You know I'm going to win, right?"], win: ["As expected. I'm just that good.", "Another win for the champion. That's me."], lose: ['Huh. I must have been distracted.', "Enjoy it. It won't happen twice."], take: ['Your {p}? Way too easy.', "Thanks for the {p}. Knew you'd hand it over."], lost: ["I let you have that {p}. It's called strategy.", 'My {p}? All part of my plan.'], oops: ['Ha! Saw that coming a mile away.', "Called it. I knew you'd do that."], wow: ['Not bad. For you.', "Okay, that was decent. I'd have found it faster."], check: ['Check. Obviously.', "Check. I'm just too good."] }],
+  kind: ['Kind', 'Gentle and encouraging.', { greet: ['Hi! I hope you have a fun game.', "Good luck! Let's both play our best."], win: ['Good game! You played some really nice moves.', "Thanks for the game! You're getting better."], lose: ['Well played! You deserved that win.', 'Great game! You beat me fair and square.'], take: ['Sorry about your {p}!', "I took your {p}. Keep going, you're doing fine!"], lost: ['Nice job taking my {p}!', 'Good eye! My {p} is gone.'], oops: ["Oh no! Don't worry, it happens to everyone.", 'Hmm, you might want to look at that one in the review.'], wow: ['What a lovely move!', 'That was really clever!'], check: ['Check! Careful with your king.'] }],
 };
-const rpers = () => RPERS[rival().pers] || RPERS.friendly;
+// Earlier names (0.63) map onto these.
+const PALIAS = { friendly: 'kind', cheeky: 'cocky', calm: 'kind', dramatic: 'funny', quiet: 'own' };
+const pkey = k => PALIAS[k] || k;
+const rpers = () => RPERS[pkey(rival().pers)] || RPERS.funny;
 const rname = () => cleanName(rival().name || '').replace(/^Friend$/, 'Rival').slice(0, 16) || 'Rival';
 function rivalCustomize() {
   const r = rival(), placed = r.place.length >= 3;
   const sh = openSheet(`<h2>Customize your rival</h2>
     <label class="field"><span>Name</span><input id="rvName" maxlength="16" value="${esc(r.name || 'Rival')}" placeholder="Rival"></label>
-    <div class="h">Personality</div>${seg('rvPers', Object.entries(RPERS).map(([k, v]) => [k, v[0]]), r.pers || 'friendly')}<p class="sub" id="rvPersT"></p>
+    <div class="h">Personality</div>${seg('rvPers', Object.entries(RPERS).map(([k, v]) => [k, v[0]]), persOf({ bot: RIV }))}<p class="sub" id="rvPersT"></p>
     <div class="h">Play style</div>${seg('rvStyle', Object.entries(STYLES).map(([k, v]) => [k, v[0]]), r.style || 'normal')}<p class="sub" id="rvStyleT"></p>
     ${placed ? '' : '<p class="sub tiny">Play style starts after placement, so placement games stay fair.</p>'}
     <div class="stack"><button class="btn primary big" id="rvSave">Save</button></div>`);
-  let pers = r.pers || 'friendly', style = r.style || 'normal';
+  let pers = persOf({ bot: RIV }), style = r.style || 'normal';
   const show = () => { const p = RPERS[pers], line = p[2].greet?.[0]; sh.querySelector('#rvPersT').innerHTML = `${esc(p[1])}${line ? ` <i>“${esc(line)}”</i>` : ''}`; sh.querySelector('#rvStyleT').textContent = STYLES[style][1]; };
   bindSeg('rvPers', v => { pers = v; show(); }); bindSeg('rvStyle', v => { style = v; show(); }); show();
   sh.querySelector('#rvSave').onclick = () => { const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
@@ -572,7 +575,7 @@ function gameSettings() {
   openSheet(`<h2>Game settings</h2>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
         <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
-        <div class="h">${esc(BOTS[S.bot].name)}'s personality</div>${seg('bpers', [['own', 'Its own'], ...Object.entries(RPERS).map(([k, v]) => [k, v[0]])], S.bpers?.[BOTS[S.bot].name] || 'own')}<p class="sub gtnote" id="bpnote"></p>
+        <div class="h">${esc(BOTS[S.bot].name)}'s personality</div>${seg('bpers', [['own', 'Its own'], ...Object.entries(RPERS).map(([k, v]) => [k, v[0]])], pkey(S.bpers?.[BOTS[S.bot].name] || 'own'))}<p class="sub gtnote" id="bpnote"></p><button class="linkbtn" id="bpAll">Use this personality for every bot</button>
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
@@ -585,8 +588,9 @@ function gameSettings() {
   bindSeg("color", v => { S.color = v; save(); sum(); });
   function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
   bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); sum(); });
-  const bp = () => { const b = BOTS[S.bot], p = RPERS[S.bpers?.[b.name]]; $('#bpnote').innerHTML = p ? `${esc(p[1])}${p[2].greet ? ` <i>“${esc(p[2].greet[0])}”</i>` : ''}` : `How ${esc(b.name)} normally talks. <i>“${esc(b.greet)}”</i>`; };
+  const bp = () => { const b = BOTS[S.bot], p = RPERS[pkey(S.bpers?.[b.name])]; $('#bpnote').innerHTML = p ? `${esc(p[1])}${p[2].greet ? ` <i>“${esc(p[2].greet[0])}”</i>` : ''}` : `How ${esc(b.name)} normally talks. <i>“${esc(b.greet)}”</i>`; };
   bp(); bindSeg('bpers', v => { S.bpers = { ...(S.bpers || {}), [BOTS[S.bot].name]: v }; save(); bp(); });
+  $('#bpAll').onclick = () => { const v = pkey(S.bpers?.[BOTS[S.bot].name] || 'own'); S.bpers = Object.fromEntries(BOTS.map(b => [b.name, v])); save(); toast(v === 'own' ? 'Every bot talks its own way again' : `Every bot is now ${RPERS[v][0]}`); };
   const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
   bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); sum(); });
   const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); sum(); });
@@ -4764,11 +4768,14 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.64', title: 'New bot personalities', go: () => showBots(), where: 'Play › Game settings, and Rival › Customize',
+    what: 'Five ways for bots to talk: Funny, Rude (laughs when you slip up, all in fun), Motivating, Cocky and Kind.',
+    how: 'Pick a bot, open Game settings and choose its personality, or use it for every bot. Your rival has the same choices under Customize.' },
   { v: '0.63', title: 'Rival', go: () => showRival(), where: 'Play › Rival',
     what: 'A bot that plays at your level and keeps up as you improve.',
     how: "Play three placement games first. They're honest games: no hints, no take-backs and no restarts, and the coach only marks your moves (like Blunder or Brilliant) until the review. After that, your rival levels up when you win and eases off when you lose. Tap Customize to give it a name, a personality and a play style." },
   { v: '0.63', title: 'Bot personalities', go: () => showBots(), where: 'Play › Game settings',
-    what: 'Pick how each bot talks: Friendly, Cheeky, Calm, Dramatic, Quiet, or its own way.',
+    what: 'Pick how each bot talks: Funny, Rude (all in fun), Motivating, Cocky, Kind, or its own way.',
     how: 'Pick a bot, open Game settings and choose its personality. Each bot remembers its own.' },
   { v: '0.63', title: "What's new", go: () => showTheme('more'), where: 'Theme › More',
     what: 'Notes like this one, shown once after an update.',
