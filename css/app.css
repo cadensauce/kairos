@@ -1461,3 +1461,10 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .echart .ctip small { color: var(--muted); }
 .echart.on .cx, .echart.on .cdot, .echart.on .ctip { opacity: 1; }
 .chart.small { height: 90px; margin-top: 4px; }
+/* Phase 3: coach name, why-this-move answer, feedback ask */
+.coach .cwho { display: block; font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.coach .you { display: block; margin-bottom: 6px; color: var(--muted); }
+.coach .cact { flex-wrap: wrap; }
+.fbask { display: flex; gap: var(--s3); align-items: flex-start; }
+.fbask .grow > b, .fbask .grow > small { display: block; }
+.fbask .grow > small { color: var(--muted); margin-top: 2px; }

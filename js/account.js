@@ -20,12 +20,18 @@ const ms = t => t?.toMillis?.() ?? 0;
 
 // What follows you to other devices. Things that only make sense on one device (the game in progress, dismissed
 // banners, drafts) stay put.
-export const SYNC_KEYS = ['prefs', 'puz', 'srs', 'drills', 'openingsDone', 'endDone', 'coordBest', 'wordsSeen', 'wordQuiz', 'watched', 'linked', 'importUser', 'lookRecent', 'lookSite', 'profShow', 'eloCal', 'days', 'bestStreak', 'badgesGot', 'feats', 'ladder', 'myOps', 'guessBest', 'cbStats', 'sprint', 'rival', 'dailyDone'];
+export const SYNC_KEYS = ['prefs', 'puz', 'srs', 'drills', 'openingsDone', 'endDone', 'coordBest', 'wordsSeen', 'wordQuiz', 'watched', 'linked', 'importUser', 'lookRecent', 'lookSite', 'profShow', 'eloCal', 'days', 'bestStreak', 'badgesGot', 'feats', 'ladder', 'myOps', 'guessBest', 'cbStats', 'sprint', 'rival', 'dailyDone', 'blocked'];
 
 // ---------- Usernames ----------
 const BAD_IN = atob('ZnVjayxzaGl0LGN1bnQsbmlnZyxmYWcsYml0Y2gsd2hvcmUsc2x1dCxuYXppLGhpdGxlcixraWtlLGNoaW5rLHJldGFyZCxwb3JuLGRpY2sscHVzc3kscGVuaXMsdmFnaW5hLHRyYW5ueSxkeWtlLG1vbGVzdCxra2ssaml6eix3YW5rLHR3YXQsYm9vYixob3JueSxudWRlLG5ha2VkLHJhcGlzdCxwZWRvcGhpbGU=').split(',');
 const BAD_IS = atob('YXNzLGN1bSxzZXgsdGl0LHRpdHMsYW5hbCxob2UsaG9lcyxyYXBlLHJhcGVyLHBlZG8sc3BpYyxjb2NrLGtpbGwsZGll').split(',');
 const RESERVED = ['admin', 'kairos', 'moderator', 'support', 'official', 'staff', 'system', 'anonymous', 'friend', 'player', 'guest'];
+// Any name a person types (rival, display name, online opponent): true if it has a word that isn't allowed.
+export function rudeName(n) {
+  const lo = String(n || '').toLowerCase(), leet = lo.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/[^a-z]/g, '');
+  const words = lo.split(/[^a-z]+/).filter(Boolean);
+  return BAD_IN.some(b => leet.includes(b)) || BAD_IS.some(b => words.includes(b));
+}
 export function nameProblem(n) {
   n = String(n || '');
   if (n.length < 3) return 'Usernames need at least 3 characters.';

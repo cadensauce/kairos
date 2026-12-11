@@ -12,7 +12,7 @@ import { PUZZLES } from './puzzles.js?v=89';
 import { ENDGAMES } from './endgames.js?v=89';
 import { CLASSICS } from './classics.js?v=89';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=89';
-import { account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=89';
+import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=89';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -47,7 +47,16 @@ const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi
 // A bot's personality: the rival's from its Customize sheet, any other bot's from Game settings ('own' = its own lines).
 const persOf = g => g?.bot === RIV ? (RPERS[pkey(rival().pers)] ? pkey(rival().pers) : 'funny') : pkey(S.bpers?.[botAt(g)?.name] || 'own');
 const botLine = (kind, shared = []) => { const pp = persOf(G); const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
-const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
+const cleanName = n => { const s = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20); return !s ? 'Friend' : rudeName(s) ? 'Player' : s; };   // name filter
+// The coach is a knight. Its name can be changed in Theme › More.
+const coachName = () => cleanName(S.coachName || 'Kai').replace(/^(Friend|Player)$/, 'Kai').slice(0, 14);
+// Coach voice (off by default): the device's own built-in voice reads coach notes. Nothing is downloaded or sent.
+function speak(html) {
+  if (!S.voice || !window.speechSynthesis) return;
+  const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('button, .cact').forEach(x => x.remove());
+  const t = d.textContent.replace(/\s+/g, ' ').replace(/\?\?|!!/g, '').trim(); if (!t) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.slice(0, 400)); u.rate = 1.02; speechSynthesis.speak(u);
+}
 // Things that need internet say so right away when offline, instead of spinning.
 const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
 function needNet(what) { if (navigator.onLine) return false; toast(`${what} needs internet. ${OFFLINE_OK}`); return true; }
@@ -110,7 +119,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { whatsNew: true, bpers: {}, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { whatsNew: true, voice: false, coachName: '', bpers: {}, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -365,6 +374,7 @@ function showHome() {
       <div class="hlinks">
         ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
         ${(n => `<button class="card hsum" id="toDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily</b><small>Puzzle, opening and game · ${n === 3 ? 'all done today' : `${n} of 3 done`}${streakInfo().n > 1 ? ` · ${streakInfo().n}-day streak` : ''}</small></span>${n < 3 ? '<span class="chip">New</span>' : ''}${I('next')}</button>`)(dailyCount())}
+        ${!store.get('fbAsk', false) && allDays().length >= 3 ? `<div class="card fbask"><span class="cav">${KN()}</span><span class="grow"><b>Enjoying Kairos?</b><small>Tell us one thing to make it better. It takes a minute.</small><span class="dlbtns"><button class="btn sm primary" id="fbaGo">Tell us</button><button class="btn sm" id="fbaNo">Not now</button></span></span></div>` : ''}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
@@ -393,6 +403,8 @@ function showHome() {
   $('#cont')?.addEventListener('click', resumeGame);
   $('#abt').onclick = about;
   $('#toProg')?.addEventListener('click', showProgress); $('#toDaily')?.addEventListener('click', showDaily);
+  $('#fbaGo')?.addEventListener('click', () => { store.set('fbAsk', Date.now()); showFeedback('idea'); });
+  $('#fbaNo')?.addEventListener('click', () => { store.set('fbAsk', Date.now()); $('.fbask')?.remove(); });
   $('#toStreak')?.addEventListener('click', () => { ptab = 'overview'; showProgress(); requestAnimationFrame(() => $('#streakH')?.scrollIntoView({ block: 'start' })); });
   $('#getApp')?.addEventListener('click', appSheet);
   $('#noApp')?.addEventListener('click', () => { store.set('appDismissed', 1); $('.getapp:not(.winapp)')?.remove(); });
@@ -400,10 +412,10 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toPaste">${I("copy")} Paste a game (PGN)</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
-  $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis(); $('#toLookup').onclick = () => showLookup();
+  $("#toImport").onclick = importSheet; $("#toPaste").onclick = pasteSheet; $("#toAnalysis").onclick = () => showAnalysis(); $('#toLookup').onclick = () => showLookup();
   $$('[data-unlink]').forEach(b => b.onclick = () => { linkAccount(b.dataset.unlink, '', false); toast('Stopped. Import again any time to turn it back on.'); showGames(); });
   autoImport();
 }
@@ -481,7 +493,7 @@ function rivalCustomize() {
   let pers = persOf({ bot: RIV }), style = r.style || 'normal';
   const show = () => { const p = RPERS[pers], line = p[2].greet?.[0]; sh.querySelector('#rvPersT').innerHTML = `${esc(p[1])}${line ? ` <i>“${esc(line)}”</i>` : ''}`; sh.querySelector('#rvStyleT').textContent = STYLES[style][1]; };
   bindSeg('rvPers', v => { pers = v; show(); }); bindSeg('rvStyle', v => { style = v; show(); }); show();
-  sh.querySelector('#rvSave').onclick = () => { const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
+  sh.querySelector('#rvSave').onclick = () => { if (rudeName(sh.querySelector('#rvName').value)) { toast("That name isn't allowed. Try another."); return; } const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
 }
 // Your rival remembers your games: results, and the kinds of blunders you make. Each personality brings them up its own way.
 // {what} = the blunder in words, {when} = 'last game' / '3 games ago', {w} {l} = your wins and losses vs it, {w5} {n5} = of the last 5.
@@ -1768,7 +1780,14 @@ async function coachCheck(mv, fenBefore) {
     if (BAD.includes(cls)) {
       const big = cls === 'blunder' || (['miss', 'missedWin'].includes(cls) && loss >= 20);
       if (big) sound.play('warn');
-      showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}${bm ? lineP(bestLine) : ''}`, actions: show });
+      const note = pre => showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: `${pre}${esc(bad.text)}${bad.rule ? `<span class="better sub"><b>Next time:</b> ${esc(bad.rule)}</span>` : ''}${better}`, actions: show });
+      // "Why this move?": now and then the coach asks what you were going for before it explains. Thinking first helps it stick.
+      if (S.askWhy !== false && (G.asked || 0) < 2 && Math.random() < .35) {
+        G.asked = (G.asked || 0) + 1;
+        const ans = [['attack', 'To attack'], ['defend', 'To defend something'], ['improve', 'To improve a piece'], ['trade', 'To trade'], ['unsure', 'Not sure']];
+        const reply = { attack: 'Attacking is good, but check what it leaves open first.', defend: 'Defending is good, but there was a better way here.', improve: 'Good idea, but this square or timing had a problem.', trade: 'Trades are fine when they help you. This one had a catch.', unsure: "That's honest. Here's what happened." };
+        showCoach({ tone: big ? 'warn' : 'info', title: `${tag}${esc(mv.san)}`, text: 'Before I explain: what were you going for with this move?', actions: ans.map(([k, l]) => ({ label: l, fn: () => note(`<span class="you">You said: ${esc(l.toLowerCase())}. ${reply[k]}</span> `) })) });
+      } else note('');
     } else {
       const why = whyGood(fenBefore, mv, uci === evB.best ? evB : { cp: evA.cp, mate: evA.mate, pv: evP.pv }, ply, 3);
       const intro = cls === 'great' ? 'The only good move here: the others lose a lot. ' : cls === 'forced' ? 'Your only legal move. ' : uci === evB.best ? "The engine's first choice. " : cls === 'best' ? 'As good as the engine\'s first choice. ' : '';
@@ -1779,7 +1798,8 @@ async function coachCheck(mv, fenBefore) {
 }
 function showCoach({ tone, title, text, actions = [], auto, box = 'coachBox' }) {
   const el = $('#' + box); if (!el) return;
-  el.innerHTML = `<div class="coach ${tone}"><span class="cav">${KN()}</span><div class="grow"><b>${title}</b><p>${text}</p>${actions.length ? `<div class="cact">${actions.map((a, i) => `<button class="btn sm ${a.primary ? 'primary' : ''}" data-a="${i}">${a.label}</button>`).join('')}</div>` : ''}</div></div>`;
+  if (box === 'coachBox' || box === 'tipBox') speak(`${title}. ${text}`);
+  el.innerHTML = `<div class="coach ${tone}"><span class="cav" title="${esc(coachName())}">${KN()}</span><div class="grow"><small class="cwho">${esc(coachName())}</small><b>${title}</b><p>${text}</p>${actions.length ? `<div class="cact">${actions.map((a, i) => `<button class="btn sm ${a.primary ? 'primary' : ''}" data-a="${i}">${a.label}</button>`).join('')}</div>` : ''}</div></div>`;
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => actions[+b.dataset.a].fn());
   el.querySelectorAll('[data-sit]').forEach(b => b.onclick = () => { const s = SITUATIONS.find(x => x.id === b.dataset.sit); if (s) sitSheet(s); });
   clearTimeout(el._t); if (auto) el._t = setTimeout(() => { if (el.isConnected) el.innerHTML = ''; }, auto);
@@ -3825,7 +3845,7 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
-    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
+    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw('voice', 'Read coach notes out loud', "Uses your device's own voice. Nothing is sent anywhere.", !!S.voice)}${sw('askw', 'Coach asks "why this move?"', 'Sometimes asks what you were going for before explaining a mistake', S.askWhy !== false)}<label class="field" style="margin-top:12px"><span>Your coach's name</span><input id="cnm" maxlength="14" placeholder="Kai" value="${esc(S.coachName || '')}"></label>${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="reTour">Take the tour</button><button class="btn" id="news">What's new</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
     ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
@@ -3876,6 +3896,9 @@ function showTheme(tab = S.ttab || 'look') {
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
   $('#news')?.addEventListener('click', () => newsSheet(NEWS, 'All updates'));
+  $('#voice')?.addEventListener('change', e => { upd('voice', e.target.checked); if (e.target.checked) { if (window.speechSynthesis) speak(`Hi, I'm ${coachName()}. I'll read my notes out loud.`); else toast("This device doesn't have a built-in voice."); } else window.speechSynthesis?.cancel(); });
+  $('#askw')?.addEventListener('change', e => upd('askWhy', e.target.checked));
+  $('#cnm')?.addEventListener('change', e => { const v = e.target.value.trim(); if (rudeName(v)) { toast("That name isn't allowed. Try another."); e.target.value = S.coachName || ''; return; } upd('coachName', v ? cleanName(v).slice(0, 14) : ''); e.target.value = S.coachName; toast(`Your coach is now ${coachName()}`); });
   $('#wn')?.addEventListener('change', e => { upd('whatsNew', e.target.checked); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); });
   $('#toAcct2')?.addEventListener('click', () => showAccount());
   $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
@@ -4060,7 +4083,7 @@ function startTour(i = 0) {
 function endTour() { const d = $('#tour'); if (d) { removeEventListener('resize', d._re); d.remove(); } store.set('tour', 1); }
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tour')) endTour(); });
 // ---------- Import your games from Lichess and Chess.com (their free public game lists). Imported games get the full review. ----------
-const SRC = { lichess: 'Lichess', chesscom: 'Chess.com' };
+const SRC = { lichess: 'Lichess', chesscom: 'Chess.com', pgn: 'Pasted game' };
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const LI_REASON = { mate: 'Checkmate', resign: 'Resigned', outoftime: 'Out of time', stalemate: 'Stalemate', draw: 'Draw', timeout: 'Left the game', insufficientMaterialClaim: 'Not enough pieces' };
 const CC_LOSS = { checkmated: 'Checkmate', resigned: 'Resigned', timeout: 'Out of time', abandoned: 'Left the game', lose: 'Lost' };
@@ -4342,7 +4365,7 @@ setHooks({
   },
   onSignedOut() { toast('You were signed out. Sign in again under Theme › More › Account.'); if (view === 'account') showAccount(); },
   onFriends(fresh) { if (fresh.length) toast(fresh.length > 1 ? `${fresh.length} new friend requests` : 'New friend request. See Friends.'); if (view === 'friends') showFriends(); },
-  onChallenge(list) { for (const c of list) challengeBar(c); },
+  onChallenge(list) { for (const c of list) if (!isBlocked(c.from)) challengeBar(c); },
 });
 if (account() && S.name !== account().name) { S.name = account().name; save(); }
 function challengeBar(c) {
@@ -4396,6 +4419,7 @@ function showAccount(mode = 'make') {
         ${make ? '<label class="field"><span>Password again</span><input id="apw2" type="password" maxlength="100" autocomplete="new-password"></label>' : ''}
         <label class="chk"><input type="checkbox" id="ashow"> Show password</label>
         <p class="sub amsg" id="amsg" aria-live="polite"></p>
+        ${make ? '<label class="chk"><input type="checkbox" id="a13"> I\'m 13 or older</label>' : ''}
         <button class="btn primary big" type="submit" id="ago">${make ? 'Make my account' : 'Sign in'}</button>
         ${make ? "<p class=\"tiny\">No email needed. Write your password down somewhere safe: without an email, a forgotten password can't be reset.</p>" : ''}
       </form>
@@ -4414,7 +4438,7 @@ function showAccount(mode = 'make') {
     e.preventDefault();
     const n = $('#aname').value.trim(), pw = $('#apw').value, msg = $('#amsg');
     if (needNet(make ? 'Making an account' : 'Signing in')) return;
-    if (make) { const p = nameProblem(n) || pwProblem(pw) || (pw !== $('#apw2').value ? "The two passwords don't match." : ''); if (p) { msg.textContent = p; return; } }
+    if (make) { const p = nameProblem(n) || pwProblem(pw) || (pw !== $('#apw2').value ? "The two passwords don't match." : '') || (!$('#a13').checked ? 'Accounts are for ages 13 and up. You can still use everything else in Kairos without one.' : ''); if (p) { msg.textContent = p; return; } }
     $('#ago').disabled = true; msg.textContent = make ? 'Making your account…' : 'Signing in…';
     try {
       const a = await (make ? signUp(n, pw) : signIn(n, pw));
@@ -4501,7 +4525,9 @@ async function showProfile(uid) {
     <div class="list">${(p.recent || []).length ? p.recent.map((g, i) => { const w = { win: 'W', loss: 'L', draw: '½' }[g.o] || '·';
       const inner = `<span class="res ${esc(g.o)}">${w}</span><span class="grow"><b>${g.o === 'win' ? 'Won' : g.o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.opp)}</b><small>${g.m === 'bot' ? 'Bot' : 'Online'} · ${esc(g.r)} · ${g.n} moves · ${ago(g.d)}</small></span>`;
       return g.l && gameIdOk(g.l) ? `<button class="row" data-pl="${i}">${inner}${I('next')}</button>` : `<div class="row">${inner}</div>`; }).join('') : `<p class="sub">${mine && !store.get('profShow', true) ? 'You hid your recent games.' : 'No games to show.'}</p>`}</div>
-    ${mine ? '' : `<p class="tiny"><button class="linkbtn" id="prep">Report this username</button></p>`}`;
+    ${mine ? '' : `<p class="tiny"><button class="linkbtn" id="prep">Report this username</button>${a ? ` · <button class="linkbtn" id="pblk">${isBlocked(uid) ? 'Unblock' : 'Block'} ${esc(p.name)}</button>` : ''}</p>`}`;
+  $('#pblk')?.addEventListener('click', () => isBlocked(uid) ? (setBlocked(uid, false), toast(`Unblocked ${p.name}`), showProfile(uid))
+    : confirmSheet(`Block ${esc(p.name)}?`, "They're removed from your friends, and you won't see their friend requests or challenges. They aren't told.", 'Block', async () => { setBlocked(uid, true); await removeFriend(uid).catch(() => {}); toast(`Blocked ${p.name}`); showProfile(uid); }, 'Cancel'));
   $$('[data-pl]').forEach(b => b.onclick = () => openGoLink(linkPath(p.recent[+b.dataset.pl].l, 'replay')));
   $('#toAcct')?.addEventListener('click', () => showAccount());
   $('#prep')?.addEventListener('click', () => reportName(p));
@@ -4509,6 +4535,8 @@ async function showProfile(uid) {
   $('#prm')?.addEventListener('click', () => confirmSheet(`Remove ${esc(p.name)}?`, 'They will no longer be in your friends list.', 'Remove', async () => { await removeFriend(uid).catch(() => {}); toast('Removed'); showProfile(uid); }, 'Cancel'));
   $('#padd')?.addEventListener('click', async e => { if (needNet('Adding friends')) return; e.target.disabled = true; try { await addFriend(uid); toast(fs === 'received' ? `You and ${p.name} are now friends` : 'Friend request sent'); } catch { toast("Couldn't send. Try again."); } if (view === 'profile') setTimeout(() => showProfile(uid), 400); });
 }
+const isBlocked = uid => store.get('blocked', []).includes(uid);
+const setBlocked = (uid, on) => { const b = store.get('blocked', []).filter(x => x !== uid); if (on) b.push(uid); store.set('blocked', b.slice(-500)); };
 const playerRow = (p, extra = '') => `<div class="row prow"><button class="grow popen" data-p="${esc(p.uid)}"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><span class="grow"><b>${esc(p.name)}${crown(p)}</b><small>${onlineText(p)}</small></span></button>${extra}</div>`;
 async function showFriends() {
   const a = account();
@@ -4523,7 +4551,7 @@ async function showFriends() {
     if (needNet('Finding players')) return;
     if (!/^[A-Za-z0-9_]{1,20}$/.test(q)) { out.innerHTML = '<p class="sub">Usernames are letters, numbers and _.</p>'; return; }
     out.innerHTML = '<p class="sub">Searching…</p>';
-    let r = []; try { r = await findPlayer(q); } catch { out.innerHTML = "<p class=\"sub\">Couldn't search. Check your connection.</p>"; return; }
+    let r = []; try { r = (await findPlayer(q)).filter(p => !isBlocked(p.uid)); } catch { out.innerHTML = "<p class=\"sub\">Couldn't search. Check your connection.</p>"; return; }
     if (view !== 'friends') return;
     out.innerHTML = r.length ? `<div class="h">Players</div><div class="list">${r.map(p => playerRow(p)).join('')}</div>` : `<p class="sub">No Kairos player called ${esc(q)}.</p>`;
     bindRows(out);
@@ -4532,6 +4560,7 @@ async function showFriends() {
   if (needNet('Friends')) { $('#flist').innerHTML = ''; return; }
   let L; try { L = await friendList(); } catch { if (view === 'friends') $('#flist').innerHTML = "<p class=\"sub\">Couldn't load your friends. Check your connection.</p>"; return; }
   if (view !== 'friends') return;
+  L.incoming = L.incoming.filter(r => !isBlocked(r.p.uid));
   $('#flist').innerHTML = `
     ${L.incoming.length ? `<div class="h">Friend requests</div><div class="list">${L.incoming.map(r => playerRow(r.p, `<button class="btn sm primary" data-acc="${esc(r.p.uid)}">Accept</button><button class="btn sm" data-dec="${esc(r.p.uid)}">Decline</button>`)).join('')}</div>` : ''}
     <div class="h">Your friends</div>
@@ -4752,10 +4781,29 @@ function readGameText(t) {
   try { const c = new Chess(); c.loadPgn(t); const fen = t.match(/\[FEN "([^"]+)"\]/)?.[1] || null; const sans = c.history(); return sans.length || fen ? { fen, sans } : null; } catch { return null; }
 }
 function pasteSheet() {
-  const sh = openSheet(`<h2>Paste a game or position</h2><p class="sub">Paste a PGN (a whole game) or a FEN (one position). You can copy these from any chess site.</p>
+  const sh = openSheet(`<h2>Paste a game or position</h2><p class="sub">Paste a PGN (a whole game) or a FEN (one position) from any chess site, book or tournament. A whole game can be saved and reviewed move by move.</p>
     <textarea id="ptx" class="ta" rows="7" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea><p class="sub" id="pmsg" aria-live="polite"></p>
-    <div class="stack"><button class="btn primary big" id="pok">Analyze</button><button class="btn big" id="px">Cancel</button></div>`);
+    <p class="sub"><button class="linkbtn" id="pfile">Open a .pgn file</button><input type="file" id="pfin" accept=".pgn,.txt,application/x-chess-pgn,text/plain" hidden></p>
+    <div id="pside" hidden><span class="opl">Which side were you?</span>${seg('pside', [['w', 'White'], ['b', 'Black']], 'w')}</div>
+    <div class="stack"><button class="btn primary big" id="prv" hidden>Save and review</button><button class="btn big" id="pok">Analyze</button><button class="btn big" id="px">Cancel</button></div>`);
   sh.querySelector('#px').onclick = closeSheet;
+  // A whole game can be saved to Your games and reviewed like any other game (a book, a tournament, another site).
+  let side = 'w';
+  bindSeg('pside', v => { side = v; });
+  const ta = sh.querySelector('#ptx'), upd8 = () => { const g = readGameText(ta.value), full = !!g && g.sans.length >= 4; sh.querySelector('#prv').hidden = sh.querySelector('#pside').hidden = !full; };
+  ta.addEventListener('input', upd8);
+  sh.querySelector('#pfile').onclick = () => sh.querySelector('#pfin').click();
+  sh.querySelector('#pfin').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 2e6) { sh.querySelector('#pmsg').textContent = 'That file is too big.'; return; }
+    const t = await f.text(), first = t.split(/\n\s*\n(?=\[Event )/)[0]; ta.value = first; upd8(); if (first.length < t.length) sh.querySelector('#pmsg').textContent = 'That file has several games. The first one is loaded.'; };
+  sh.querySelector('#prv').onclick = () => {
+    const t = ta.value, g = readGameText(t); if (!g || g.sans.length < 4) return;
+    const tag = k => (t.split("\n").find(l => l.startsWith("[" + k + " \"")) || "").split("\"")[1] || '', res = tag('Result'), when = Date.parse(tag('Date').replace(/\./g, '-').replace(/-\?\?/g, '')) || Date.now();
+    let h = 7; for (const ch of g.sans.join(' ')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const rec = { ext: 'pgn:' + h, src: 'pgn', rated: false, user: side, myName: tag(side === 'w' ? 'White' : 'Black') || 'You', oppName: tag(side === 'w' ? 'Black' : 'White') || 'Opponent',
+      sans: g.sans, start: g.fen && g.fen !== START_FEN ? g.fen : null, result: ['1-0', '0-1', '1/2-1/2'].includes(res) ? res : '*', reason: res === '1/2-1/2' ? 'Draw' : ['1-0', '0-1'].includes(res) ? 'Game over' : 'Unfinished', date: when, mt: [], tc: null };
+    const n = addImported([rec]), id = store.get('games', []).find(x => x.ext === rec.ext)?.id;
+    closeSheet(); toast(n ? 'Saved to Your games.' : 'You already saved this game.'); if (id != null) openReview(id);
+  };
   sh.querySelector('#pok').onclick = () => { const g = readGameText(sh.querySelector('#ptx').value); if (!g) { sh.querySelector('#pmsg').textContent = "That doesn't look like a PGN or a FEN. Check it and try again."; return; } closeSheet(); showAnalysis(g.fen, g.sans); };
   sh.querySelector('#ptx').focus();
 }
@@ -4992,6 +5040,18 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.68', title: 'Smooth rating graphs', go: () => showProgress(), where: 'Progress, and your Rival',
+    what: 'Rating graphs are now smooth curves. Point at any spot to see what your rating was then.',
+    how: 'Hover with the mouse, or touch and drag on a phone.' },
+  { v: '0.68', title: 'Meet your coach, Kai', go: () => showTheme('more'), where: 'Theme › More',
+    what: 'The knight coach now has a name, can read its notes out loud, and sometimes asks "why this move?" before explaining a mistake.',
+    how: "Turn on 'Read coach notes out loud' or rename your coach in Theme › More." },
+  { v: '0.68', title: 'Import a game from a file', go: () => pasteSheet(), where: 'Games › Paste a game',
+    what: 'Paste a PGN or open a .pgn file from anywhere (a book, a tournament, another site), then save it and get the full review.',
+    how: 'Paste the game, pick which side you were, and tap Save and review.' },
+  { v: '0.68', title: 'Block players', where: "A player's profile",
+    what: "Block someone and you won't see their friend requests or challenges. Names with rude words are filtered everywhere. Accounts are for ages 13 and up.",
+    how: "Open their profile and tap Block. Unblock the same way." },
   { v: '0.67', title: 'Daily', go: () => showDaily(), where: 'Home › Daily',
     what: 'Everything daily in one place: the daily puzzle, an opening of the day, and a daily game that starts from that opening.',
     how: 'Open Daily on Home. Do all three to finish the day, and keep your streak going.' },
