@@ -1410,3 +1410,9 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .rvhead .rvelo { display: block; font-size: 28px; line-height: 1.2; }
 .rvhist { display: grid; gap: var(--s2); }
 .rvhist > div { display: flex; gap: var(--s3); align-items: center; }
+/* What's new */
+.newslist { display: grid; gap: var(--s3); margin: var(--s3) 0; max-height: 55vh; overflow-y: auto; }
+.news { border: 1px solid var(--line); border-radius: 12px; padding: var(--s3); }
+.news p { margin: 6px 0 0; }
+.news .btn { margin-top: var(--s2); }
+.nwhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }

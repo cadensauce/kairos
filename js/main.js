@@ -108,7 +108,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { whatsNew: true, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -3609,8 +3609,8 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
-    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
+    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="news">What's new</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
     ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
@@ -3658,6 +3658,8 @@ function showTheme(tab = S.ttab || 'look') {
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => { upd(k, e.target.checked); cap(SW_N[k](e.target.checked)); }));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
+  $('#news')?.addEventListener('click', () => newsSheet(NEWS, 'All updates'));
+  $('#wn')?.addEventListener('change', e => { upd('whatsNew', e.target.checked); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); });
   $('#toAcct2')?.addEventListener('click', () => showAccount());
   $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
   $('#admShots')?.addEventListener('change', e => { if (!isAdmin()) return; store.set('admin', { shots: e.target.checked }); hidePcs(false); toast(e.target.checked ? 'Screenshots allowed on this device' : 'Screenshot protection back on'); });
@@ -4730,4 +4732,37 @@ function showUpdateBar() {
   d.querySelector('#updX').onclick = () => { d.remove(); setTimeout(showUpdateBar, 10 * 60000); };
 }
 setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
+// ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
+// On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
+const NEWS = [
+  { v: '0.63', title: 'Rival', go: () => showRival(), where: 'Play › Rival',
+    what: 'A bot that plays at your level and keeps up as you improve.',
+    how: "Play three placement games first. They're honest games: no hints, no take-backs and no restarts, and the coach only marks your moves (like Blunder or Brilliant) until the review. After that, your rival levels up when you win and eases off when you lose." },
+  { v: '0.63', title: "What's new", go: () => showTheme('more'), where: 'Theme › More',
+    what: 'Notes like this one, shown once after an update.',
+    how: "Tap a note's button to go straight to the new feature. Turn them off, or read past updates, in Theme › More." },
+  { v: '0.62', title: 'Smoother and steadier', where: 'Everywhere',
+    what: 'Fixes for freezing, boards running off the screen, and blank screens.',
+    how: "Nothing to do. New games are checked in the background now, the board always fits (Theme › More › Board size), and if part of Kairos doesn't download you get a Try again button." },
+];
+const newsItem = n => `<div class="news"><div class="nwhead"><b>${esc(n.title)}</b><span class="chip">${esc(n.v)}</span></div><p>${esc(n.what)}</p><p class="sub"><b>How:</b> ${esc(n.how)}</p><p class="sub"><b>Where:</b> ${esc(n.where)}</p>${n.go ? `<button class="btn sm" data-ngo="${NEWS.indexOf(n)}">Show me</button>` : ''}</div>`;
+function newsSheet(list, title) {
+  const sh = openSheet(`<h2>${title}</h2><div class="newslist">${list.map(newsItem).join('')}</div>
+    <div class="stack">${list.length < NEWS.length ? '<button class="btn" id="nwAll">All updates</button>' : ''}<button class="btn primary big" id="nwOk">Got it</button></div>
+    <p class="sub tiny">You can turn these notes off in Theme › More.</p>`);
+  sh.querySelectorAll('[data-ngo]').forEach(b => b.onclick = () => { closeSheet(); NEWS[+b.dataset.ngo].go(); });
+  sh.querySelector('#nwOk').onclick = closeSheet;
+  sh.querySelector('#nwAll')?.addEventListener('click', () => { closeSheet(); setTimeout(() => newsSheet(NEWS, 'All updates'), 50); });
+}
+// Once per new version. Brand-new players skip it (everything is new to them); players from before this note see the current version's.
+(function whatsNew(tries = 0) {
+  const seen = store.get('seenVer', null);
+  if (seen === MY_VER) return;
+  const old = seen == null && (store.get('games', []).length || store.get('days', null));
+  if (seen == null && !old) return store.set('seenVer', MY_VER);
+  const list = NEWS.filter(n => seen == null ? n.v === MY_VER : isNewer(n.v, seen) && !isNewer(n.v, MY_VER));
+  if (!list.length || S.whatsNew === false) return store.set('seenVer', MY_VER);
+  if (view === 'game' || $('.scrim')) return tries < 60 && setTimeout(() => whatsNew(tries + 1), 5000);
+  store.set('seenVer', MY_VER); newsSheet(list, list.length === 1 ? "What's new" : `What's new in ${MY_VER}`);
+})();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
