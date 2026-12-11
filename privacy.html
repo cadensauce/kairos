@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy · Kairos</title>
+  <style>
+    body { font: 16px/1.6 system-ui, sans-serif; max-width: 680px; margin: 0 auto; padding: 24px 18px 60px; background: #111113; color: #ececee; }
+    a { color: #9ec5ff; } h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-top: 1.6em; }
+    .draft { border: 1px solid #5a4a1e; background: #2a2412; padding: 10px 12px; border-radius: 8px; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <p><a href="./">← Back to Kairos</a></p>
+  <h1>Privacy</h1>
+  <p class="draft"><b>Draft.</b> This describes how the app works today, based on its code. It has not been reviewed by a lawyer. Have one review it before the app is published in an app store.</p>
+
+  <h2>What Kairos stores on your device</h2>
+  <p>Your settings, saved games, lessons progress and statistics are stored in your browser's local storage (or the app's equivalent) on your device. Games against bots never leave your device.</p>
+
+  <h2>Accounts (optional)</h2>
+  <p>You can create an account with a username and password to keep friends and a profile. Kairos stores your username, your profile, your friends list, and game records linked to your account in Google Firebase. The sign-in address is built from your username on an internal domain, so you don't need to give an email address to play.</p>
+  <p>Without signing in, Kairos gives your device a random anonymous identifier so online games still work.</p>
+
+  <h2>Online play</h2>
+  <p>Online games run through Kairos's server on Google Firebase. The moves, the names players chose, and the game room are stored there so game links keep working. Players and spectators don't see each other's IP addresses through Kairos. Chat messages in online game rooms are stored with the room. Game rooms older than a day are deleted.</p>
+
+  <h2>Bug reports and ideas</h2>
+  <p>If you send a report from inside Kairos, the text you type, any error details, the app version and your device type are stored in Firebase. An hourly job then posts it as a public issue on <a href="https://github.com/cadensauce/kairos/issues">the Kairos GitHub issues page</a>. Do not put personal information in a report, because it becomes public.</p>
+
+  <h2>What Kairos does not do</h2>
+  <p>We found no advertising code and no analytics or tracking code in the app.</p>
+
+  <h2>Deleting your data</h2>
+  <p>You can delete your account from inside the app. This removes your username, profile, friends and the data stored with your account in Firebase. Deleting an account can't be undone. Saved games on your device are removed when you delete them in the app or clear the app's data.</p>
+
+  <h2>Children</h2>
+  <p>Kairos is not directed at children under 13. [Operator to confirm this and the age policy before publishing.]</p>
+
+  <h2>Contact</h2>
+  <p>Questions or requests: open an issue at <a href="https://github.com/cadensauce/kairos/issues">github.com/cadensauce/kairos/issues</a>. [Operator to add a direct contact address.]</p>
+
+  <p><small>Last updated: December 2026 (draft).</small></p>
+</body>
+</html>

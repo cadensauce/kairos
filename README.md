@@ -1,11 +1,11 @@
 # Kairos · Chess practice
 
-Free chess practice app: play 16 bots (about 250 up to full-strength Stockfish), play friends online or on one device,
+Free chess practice app: play 18 bots (about 250 up to full-strength Stockfish), play friends online or on one device,
 learn openings, drill skills, and review every game with a coach. Live at https://cadensauce.github.io/kairos/
 
 - Static site, no build step: `index.html`, `css/app.css`, `js/*.js` (ES modules), `engine/` (Stockfish 17.1 lite), `pieces/` (9 sets).
 - Two layouts: phones get bottom tabs and an edge-to-edge board; computers (1000 px+) get a side rail, a big board and side panels.
-- Saved on the device only (localStorage, `kairos:` keys). No server, no accounts.
+- Saved on the device (localStorage, `kairos:` keys). Optional accounts and online play use Google Firebase (`js/net.js`, `js/account.js`, `firestore.rules`). No ads, no analytics.
 - `js/board.js` board + animations, `js/engine.js` engine worker, `js/coach.js` grading and explanations, `js/learn.js` openings,
   situations and drills, `js/bots.js`, `js/sound.js` (Web Audio), `js/net.js` (online play), `js/main.js` screens.
 

@@ -3630,9 +3630,9 @@ addEventListener('unhandledrejection', e => onAppError(e.reason?.message || e.re
 function about() {
 
   openSheet(`<h2>About Kairos</h2>
-    <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads, no accounts. Your games stay on this device.</p>
+    <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads. Games against bots stay on this device. Accounts are optional.</p>
     <p>Bot ratings and game ratings are rough guides, not official ratings. Kairos is not affiliated with chess.com, Lichess, FIDE or the Stockfish team.</p>
-    <p><b>Online games</b> run through Kairos's own server (Google Firebase), so players and people watching never see each other's IP address. Each device gets a random id, with no account. The moves and the names players chose are kept so game links (…/live and …/replay) keep working.</p>
+    <p><b>Online games</b> run through Kairos's own server (Google Firebase), so players and people watching never see each other's IP address. Without signing in, each device gets a random id. The moves and the names players chose are kept so game links (…/live and …/replay) keep working.</p>
     <p><b>Bug reports and ideas</b> you choose to send (what you type, any error details, the Kairos version and your device type, no name) are stored briefly in Google Firebase, then moved to the public Kairos to-do list on GitHub.</p>
     <p><b>Open-source parts</b><br>
     Chess engine: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 17.1 (backup: Stockfish 10), GPL-3.0 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>), browser build by <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>.<br>
@@ -3640,6 +3640,7 @@ function about() {
     Piece sets: Classic by Colin M.L. Burnett (GPLv2+); Merida by Armando Hernandez Marroquin (GPLv2+); Bold by Maxime Chupin (GPLv3+); Rounded by Alexis Luengas (Apache 2.0); Glass, Fantasy and Celtic by Maurizio Monge (MIT); Toy by RhosGFX (CC0); Shapes by flugsio (CC BY-SA 4.0). Collected via the open-source Lichess project.<br>
     Puzzles: the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess puzzle database</a>, public domain (CC0).<br>
     Font: Inter, SIL Open Font License. Sounds, bots, lessons and art made for Kairos.</p>
+    <p class="tiny"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
     <div class="stack"><button class="btn big" id="cl">Close</button></div>`).querySelector('#cl').onclick = closeSheet;
 }
 
