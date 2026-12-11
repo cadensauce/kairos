@@ -3,8 +3,8 @@
 | Part | Author | Licence |
 | --- | --- | --- |
 | `engine/` Stockfish 17.1 lite (WebAssembly) | The Stockfish developers; browser build by nmrugg/stockfish.js | GPL-3.0 (`engine/Copying.txt`). Source: https://github.com/official-stockfish/Stockfish and https://github.com/nmrugg/stockfish.js |
-| Stockfish 10 (backup, loaded from jsDelivr) | The Stockfish developers | GPL-3.0 |
-| chess.js 1.4.0 (loaded from jsDelivr) | Jeff Hlywa | BSD-2-Clause |
+| Stockfish 10 (backup, `engine/stockfish-10.asm.js`) | The Stockfish developers; browser build by nmrugg/stockfish.js | GPL-3.0 (`engine/Copying.txt`) |
+| chess.js 1.4.0 (`js/vendor/chess.js`) | Jeff Hlywa | BSD-2-Clause (`js/vendor/chess.js.LICENSE`) |
 | PeerJS 1.5.4 (loaded from jsDelivr) | PeerJS contributors | MIT |
 | `pieces/cburnett` (Classic) | Colin M.L. Burnett | GPLv2+ |
 | `pieces/merida` | Armando Hernandez Marroquin | GPLv2+ |

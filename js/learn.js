@@ -1,5 +1,5 @@
 // Learning content: openings, situation guides, and practice drill generators.
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { Chess } from './vendor/chess.js?v=83';
 import { VAL, material } from './coach.js?v=83';
 import { NEW_OPENINGS, MORE } from './openings-more.js?v=83';
 

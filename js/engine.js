@@ -1,7 +1,7 @@
 // Chess engine on the device, in a Web Worker.
 // Main: Stockfish 17.1 lite (GPL-3.0, WebAssembly, served from /engine). Backup: Stockfish 10 pure-JS build.
 const SF17 = 'engine/stockfish-17.1-lite-single-03e3232.js';
-const SF10 = 'https://cdn.jsdelivr.net/npm/stockfish@10.0.2/src/stockfish.asm.js';
+const SF10 = new URL('../engine/stockfish-10.asm.js', import.meta.url).href;   // backup for browsers without WebAssembly
 export const FULL = { MultiPV: 1, UCI_LimitStrength: 'false', 'Skill Level': 20 };
 
 class Engine {

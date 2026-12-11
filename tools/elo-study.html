@@ -8,7 +8,7 @@
 <style>body{font:14px system-ui;background:#111;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style></head>
 <body><h3>Kairos rating study</h3><pre id="log"></pre>
 <script type="module">
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { Chess } from '../js/vendor/chess.js?v=83';
 import { evaluate } from './js/engine.js?v=83';
 import { analyzeGame, sideAcc } from './js/coach.js?v=83';
 const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);

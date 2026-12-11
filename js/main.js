@@ -1,4 +1,4 @@
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { Chess } from './vendor/chess.js?v=83';
 import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=83';
 import { engine, botEngine, evaluate } from './engine.js?v=83';
 import { sound, SOUND_THEMES } from './sound.js?v=83';

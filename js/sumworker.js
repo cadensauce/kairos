@@ -1,6 +1,6 @@
 // Works out a checked game's move-by-move details off the main page, so Kairos never freezes while it does.
 // (Each game takes up to a second on a fast computer and several on a slow laptop.)
-import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js';
+import { Chess } from './vendor/chess.js?v=83';
 import { analyzeGame, sideAcc } from './coach.js?v=83';
 
 onmessage = ({ data: { id, sans, start, ev, opp, book } }) => {
