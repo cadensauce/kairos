@@ -1381,6 +1381,7 @@ button.oprow2:hover { background: var(--panel-2); }
 .gsum small { display: block; color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
 .gsheet .gsdone { margin-top: var(--s4); }
 .ptabs { margin-bottom: var(--s3); }
+.toast.act .lnk { margin-left: 6px; font-weight: 600; text-decoration: underline; }
 .badges.short .bdg:nth-child(n+7) { display: none; }
 .bdgmore { margin-top: var(--s2); }
 .mnote { margin-top: var(--s2); padding: var(--s3); border-radius: 12px; background: var(--panel-2); }

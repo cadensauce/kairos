@@ -51,7 +51,12 @@ const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.'
 function needNet(what) { if (navigator.onLine) return false; toast(`${what} needs internet. ${OFFLINE_OK}`); return true; }
 addEventListener('offline', () => toast(`You're offline. ${OFFLINE_OK}`));
 addEventListener('online', () => toast("You're back online."));
-function toast(msg) { $('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 3500); }
+// act: optional [button label, what it does], e.g. a "new games" message that opens Games.
+function toast(msg, act) {
+  $('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  if (act) { t.classList.add('act'); const b = document.createElement('button'); b.className = 'lnk'; b.textContent = act[0]; b.onclick = () => { t.remove(); act[1](); }; t.append(' ', b); }
+  document.body.append(t); setTimeout(() => t.remove(), act ? 7000 : 3500);
+}
 function openSheet(inner, cls = '') {
   closeSheet();
   const d = document.createElement('div'); d.className = 'scrim';
@@ -730,7 +735,7 @@ function saveWatched(m) {
   if (!m.id || !(m.sans || []).length) return;
   const list = store.get('watched', []), i = list.findIndex(x => x.id === m.id);
   const rec = { id: m.id, white: m.white, black: m.black, wr: m.wr || null, br: m.br || null, sans: m.sans, mt: m.mt || [], start: m.start || null, result: m.result, reason: m.reason, tc: m.tc || null, date: Date.now() };
-  if (i >= 0) list[i] = rec; else { list.unshift(rec); if (!W?.savedToast) toast('Game saved to Games › Watched, so you can replay it.'); }
+  if (i >= 0) list[i] = rec; else { list.unshift(rec); if (!W?.savedToast) toast('Game saved to Your games › Watched, so you can replay it.'); }
   if (W) W.savedToast = true;
   store.set('watched', list.slice(0, 50));
 }
@@ -3793,7 +3798,7 @@ async function autoImport(force = false) {
       let list; try { list = site === 'lichess' ? await fetchLichess(name, 10) : await fetchChesscom(name, new Date().getDate() <= 2 ? 2 : 1); } catch { continue; }
       const n = addImported(list);
       if (site === 'chesscom' && (n || Date.now() - (eloCal()?.at || 0) > 6 * 3600e3)) await chesscomRating(name).catch(() => {});
-      if (n) { toast(`${n} new game${n > 1 ? 's' : ''} from ${SRC[site]}. Find ${n > 1 ? 'them' : 'it'} in Games.`); if (view === 'games') showGames(); else if (view === 'home') showHome(); }
+      if (n) { toast(`${n} new game${n > 1 ? 's' : ''} from ${SRC[site]}.`, ['Open your games', showGames]); if (view === 'games') showGames(); else if (view === 'home') showHome(); }
     }
   } finally { autoBusy = false; }
 }
@@ -3944,7 +3949,7 @@ function showLookup(site, name) {
       <div class="h">Recent games</div>
       <div class="list">${games.length ? games.map((g, i) => { const o = g.result === '1/2-1/2' ? 'draw' : (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
         return `<button class="row" data-lg="${i}"><span class="res ${o}">${{ win: 'W', loss: 'L', draw: '½' }[o]}</span><span class="grow"><b>${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.oppName)}</b><small>${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${ago(g.date)}</small></span>${I('next')}</button>`; }).join('') : '<p class="sub">No recent games found.</p>'}</div>
-      ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Games › Watched.</p>' : ''}`;
+      ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Your games › Watched.</p>' : ''}`;
     const pk = s + ':' + p.name.toLowerCase();
     $('#lpeGo')?.addEventListener('click', () => projOther(pk, p, games, s));
     if (PEC[pk]) drawPE(PEC[pk], p, s);
@@ -4552,9 +4557,9 @@ function openShared(code) {
 }
 function saveShared(g) {
   const list = store.get('watched', []);
-  if (list.some(x => x.white === g.white && x.black === g.black && x.sans.join(' ') === g.sans.join(' '))) return toast('Already saved in Games › Watched.');
+  if (list.some(x => x.white === g.white && x.black === g.black && x.sans.join(' ') === g.sans.join(' '))) return toast('Already saved in Your games › Watched.');
   list.unshift({ ...g, id: Date.now(), shared: undefined }); store.set('watched', list.slice(0, 50));
-  toast('Saved to Games › Watched.');
+  toast('Saved to Your games › Watched.', ['Open', showGames]);
 }
 
 // ---------- Back button (phone back, browser back): return to the page you came from, or Home ----------
