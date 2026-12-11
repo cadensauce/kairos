@@ -1,6 +1,6 @@
 // Kairos chess board: smooth piece moves with landing/capture/check animations, drag or tap to move,
 // right-click arrows and circles, swappable piece sets.
-import { SYM as BADGE } from './coach.js?v=83';   // same move-label icons as the game review
+import { SYM as BADGE } from './coach.js?v=84';   // same move-label icons as the game review
 const FILES = 'abcdefgh';
 export const PIECE_SETS = {
   mpchess: 'Bold', kiwen: 'Kiwen', chessnut: 'Rounded', cburnett: 'Classic', merida: 'Merida', spatial: 'Glass',
