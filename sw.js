@@ -7,7 +7,7 @@
 const CACHE = 'kairos-v93';
 const STATIC = 'kairos-static-1';
 const HOSTS = [location.host, 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
-const APP = ['./', 'js/vendor/chess.js?v=93', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=93', 'data/openings.json', 'js/feedback.js?v=93', 'js/account.js?v=93', 'js/board.js?v=93','js/bots.js?v=93','js/coach.js?v=93','js/endgames.js?v=93','js/classics.js?v=93','js/sumworker.js?v=93','js/engine.js?v=93','js/learn.js?v=93','js/main.js?v=93','js/net.js?v=93','js/openings-more.js?v=93','js/puzzles.js?v=93','js/sound.js?v=93','js/words.js?v=93'];
+const APP = ['./', 'js/vendor/chess.js?v=93', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css?v=93', 'data/openings.json', 'js/feedback.js?v=93', 'js/account.js?v=93', 'js/board.js?v=93','js/bots.js?v=93','js/talk.js?v=93','js/coach.js?v=93','js/endgames.js?v=93','js/classics.js?v=93','js/sumworker.js?v=93','js/engine.js?v=93','js/learn.js?v=93','js/main.js?v=93','js/net.js?v=93','js/openings-more.js?v=93','js/puzzles.js?v=93','js/sound.js?v=93','js/words.js?v=93'];
 const KEEP = [
   'engine/stockfish-17.1-lite-single-03e3232.js', 'engine/stockfish-17.1-lite-single-03e3232.wasm',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap',
