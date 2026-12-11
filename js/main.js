@@ -1024,7 +1024,7 @@ function showReplay(id, watched = false, given = null) {
       <aside class="side">
         <div class="sidehead"><b>${esc(names.w)} vs ${esc(names.b)}</b><span class="sub">${new Date(g.date).toLocaleDateString()} · ${g.result === '1/2-1/2' ? 'Draw' : g.result === '1-0' ? esc(names.w) + ' won' : esc(names.b) + ' won'}</span></div>
         <div class="opf"><span class="opl">Speed</span>${seg('rpsp', SPEEDS, String(RP.speed))}</div>
-        <div id="rpbar"></div><div id="rpinfo"></div>
+        <div id="rpbar"></div><div id="sayBox" aria-live="polite"></div><div id="rpinfo"></div>
         <div class="movelist" id="moves"></div>
         <p class="tiny">${RP.timed ? 'Moves play with the real time each player took.' : "Move times weren't saved for this game, so each move takes about a second."} Move any piece to try your own ideas: the replay pauses until you tap <b>Back to the game</b>.</p>
       </aside>
@@ -1089,6 +1089,7 @@ function rpDraw(animate) {
   const r = RP, c = r.ex ? r.ex.c : new Chess(r.fens[r.ply]);
   const h = r.ex ? c.history({ verbose: true }) : [], lm = r.ex ? h[h.length - 1] : r.moves[r.ply - 1];
   board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
+  rpSay();
   board.setBadge(!r.ex && r.ply > 0 && r.badges[r.ply - 1] ? { sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] } : null);
   const top = board.flip ? 'w' : 'b', strip = col => `<span class="av friend">${esc(r.names[col][0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${r.clocked && !r.ex ? `<div class="clock" data-rpc="${col}"></div>` : ''}`;
   $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w'); rpClocks(0);
@@ -1368,15 +1369,28 @@ function stripHtml(color) {
   return `${av}<div class="grow"><div class="pname">${esc(name)} <span class="sub">${sub}</span>${dots}</div><div class="caps">${G.goal ? "" : capsHtml(fen, color)}</div></div>${bubble}${retry}${clock}`;
 }
 // What the bot just said: a glassy card under the board on phones, at the top of the side panel on computers.
+function sayCard(b, pp, text, r) {
+  const tag = r && r.r !== 'common' ? `<span class="rtag ${r.r}">${RARITY[r.r]}${r.isNew ? ' · New' : ''}</span>` : '';
+  const pt = RPERS[pp] ? `<i class="ptag">${esc(RPERS[pp][0])}</i>` : '';
+  return `${avatar(b)}<div class="grow"><b>${esc(b.name)}${pt}</b>${tag}<p>${esc(text)}</p></div>`;
+}
+// Replay: the last thing the bot said at or before this move.
+function rpSay() {
+  const el = $('#sayBox'), r = RP; if (!el || !r) return;
+  const tk = r.g.talk || [], at = r.ex ? -1 : r.ply;
+  let x = null; for (const l of tk) if (l.p <= at) x = l;
+  if (!x) { el.innerHTML = ''; el.className = ''; delete el.dataset.k; return; }
+  el.className = 'saycard' + (x.p === at ? ' fresh' : ' old');
+  const k = x.p + x.t; if (el.dataset.k === k) return; el.dataset.k = k;
+  el.innerHTML = sayCard(botAt(r.g), r.g.pers, x.t, x.r ? { r: x.r } : null);
+}
 function drawSay() {
   const el = $('#sayBox'); if (!el || !G) return;
   if (G.mode !== 'bot' || !G.bubble) { el.innerHTML = ''; el.className = ''; return; }
   const b = botAt(G), key = G.bubble + G.bubOld;
   if (el.dataset.k === key) return; el.dataset.k = key;
   el.className = 'saycard' + (G.bubOld ? ' old' : ' fresh');
-  const r = G.bubRar, tag = r && r.r !== 'common' ? `<span class="rtag ${r.r}">${RARITY[r.r]}${r.isNew ? ' · New' : ''}</span>` : '';
-  const pp = persOf(G), pt = RPERS[pp] ? `<i class="ptag">${esc(RPERS[pp][0])}</i>` : '';
-  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}${pt}</b>${tag}<p>${esc(G.bubble)}</p></div>`;
+  el.innerHTML = sayCard(b, persOf(G), G.bubble, G.bubRar);
 }
 function drawStrips() {
   if (view !== 'game' || !board) return;
@@ -1600,6 +1614,7 @@ function finish(result, reason, quiet) {
   if (G.clock && G.sans.length) { const t = C.turn(); G.clock[t] = reason === 'Time' ? 0 : Math.max(0, clockLeft(t)); }
   Object.assign(G, { result, reason, date: Date.now() }); thinking = null; G.hold = false; G.premoves = []; board?.setPremove(null);
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
+  if (G.talk?.length) { rec.talk = G.talk; rec.pers = persOf(G); }
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
   if (G.daily) { rec.daily = 1; dailyMark('game', outcome(G)); }
@@ -1679,6 +1694,11 @@ function say(text) {
   if (!G || !text) return;
   G.bubRar = heard && text.startsWith(heard.t.split('{p}')[0]) ? heard : null; heard = null;
   G.bubble = text; G.bubOld = false; G.lastTalk = G.sans.length; clearTimeout(G.bubT);
+  if (G.mode === 'bot') {
+    (G.talk ||= []).push({ p: G.sans.length, t: text, ...(G.bubRar && G.bubRar.r !== 'common' ? { r: G.bubRar.r } : {}) });
+    // Lines said after the game was saved (the last word, an unlock) go into the saved game too.
+    if (G.result) { const gs = store.get('games', []), i = gs.findIndex(x => x.id === G.id); if (i >= 0) { gs[i].talk = G.talk; store.set('games', gs); } }
+  }
   // After a while the line fades back but stays, so the space under the board never jumps around.
   G.bubT = setTimeout(() => { if (G && G.bubble === text) { G.bubOld = true; drawSay(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
   drawStrips();
@@ -5170,8 +5190,8 @@ const NEWS = [
     how: "Nothing to do. New games are checked in the background now, the board always fits (Theme › More › Board size), and if part of Kairos doesn't download you get a Try again button." },
 ];
 const newsItem = n => `<div class="news"><div class="nwhead"><b>${esc(n.title)}</b><span class="chip">${esc(n.v)}</span></div><p>${esc(n.what)}</p><p class="sub"><b>How:</b> ${esc(n.how)}</p><p class="sub"><b>Where:</b> ${esc(n.where)}</p>${n.go ? `<button class="btn sm" data-ngo="${NEWS.indexOf(n)}">Show me</button>` : ''}</div>`;
-function newsSheet(list, title) {
-  const sh = openSheet(`<h2>${title}</h2><div class="newslist">${list.map(newsItem).join('')}</div>
+function newsSheet(list, title, sub = '') {
+  const sh = openSheet(`<h2>${title}</h2>${sub ? `<p class="sub nwsub">${sub}</p>` : ''}<div class="newslist">${list.map(newsItem).join('')}</div>
     <div class="stack">${list.length < NEWS.length ? '<button class="btn" id="nwAll">All updates</button>' : ''}<button class="btn primary big" id="nwOk">Got it</button></div>
     ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`);
   sh.querySelector('#nwShow').onchange = e => { S.whatsNew = e.target.checked; save(); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); };
@@ -5188,6 +5208,6 @@ function newsSheet(list, title) {
   const list = NEWS.filter(n => seen == null ? n.v === MY_VER : isNewer(n.v, seen) && !isNewer(n.v, MY_VER));
   if (!list.length || S.whatsNew === false) return store.set('seenVer', MY_VER);
   if (view === 'game' || $('.scrim')) return tries < 60 && setTimeout(() => whatsNew(tries + 1), 5000);
-  store.set('seenVer', MY_VER); newsSheet(list, list.every(n => n.v === MY_VER) && list.length > 1 ? `What's new in ${MY_VER}` : "What's new since your last visit");
+  store.set('seenVer', MY_VER); newsSheet(list, "What's new", 'Things that have been added since you last played!');
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
