@@ -369,11 +369,12 @@ function outcome(g) {
   return (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
 }
 const oppNameOf = g => g.mode === "import" ? String(g.oppName || "Opponent").replace(/[<>]/g, "").slice(0, 30) : g.mode === 'bot' ? botAt(g)?.name || 'Bot' : g.mode === 'online' ? cleanName(g.oppName) : 'Two players';
+const mvN = n => n + (n === 1 ? ' move' : ' moves');
 function gameRow(g) {
   const o = outcome(g), acc = g.acc && (g.mode === 'local' ? null : g.acc[g.user]);
   const word = { win: 'W', loss: 'L', draw: '½', white: 'W', black: 'B' }[o];
   const title = g.mode === 'local' ? `${o === 'draw' ? 'Draw' : o === 'white' ? 'White won' : 'Black won'} · two players` : `${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(oppNameOf(g))}`;
-  return `<button class="row" data-game="${g.id}"><span class="res ${o}">${word}</span><span class="grow"><b>${title}</b><small>${g.src ? SRC[g.src] + " · " : ""}${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>${acc != null ? `<span class="acc-pill">${Math.round(acc)}%</span>` : `<span class="sub">Review</span>`}${I('next')}</button>`;
+  return `<button class="row" data-game="${g.id}"><span class="res ${o}">${word}</span><span class="grow"><b>${title}</b><small>${g.src ? SRC[g.src] + " · " : ""}${esc(g.reason)} · ${(n => n + (n === 1 ? ' move' : ' moves'))(Math.ceil(g.sans.length / 2))} · ${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>${acc != null ? `<span class="acc-pill">${Math.round(acc)}%</span>` : `<span class="sub">Review</span>`}${I('next')}</button>`;
 }
 function bindGames() { $$('[data-game]').forEach(el => el.onclick = () => openReview(+el.dataset.game)); }
 function showHome() {
@@ -401,9 +402,9 @@ function showHome() {
       </section>
       <div class="hlinks">
         ${games.length || streakInfo().n ? (s => `<button class="card hsum hstrk" id="toStreak"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'Start a streak'}</b><small>${s.today ? 'Done for today' : 'Play or solve a puzzle today'} · ${Object.keys(store.get('badgesGot', {})).length} of ${BADGES.length} badges</small></span>${I('next')}</button>`)(streakInfo()) : ''}
-        ${(n => `<button class="card hsum" id="toDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily</b><small>Puzzle, opening and game · ${n === 3 ? 'all done today' : `${n} of 3 done`}${streakInfo().n > 1 ? ` · ${streakInfo().n}-day streak` : ''}</small></span>${n < 3 ? '<span class="chip">New</span>' : ''}${I('next')}</button>`)(dailyCount())}
+        ${(n => `<button class="card hsum" id="toDaily"><span class="ti">${I('bulb')}</span><span class="grow"><b>Daily</b><small>Puzzle, opening and game · ${n === 3 ? 'all done today' : `${n} of 3 done`}${streakInfo().n > 1 ? ` · ${streakInfo().n}-day streak` : ''}</small></span>${n < 3 ? '<span class="chip">New</span>' : ''}${I('next')}</button>`)(dailyCount())}
         ${!store.get('fbAsk', false) && allDays().length >= 3 ? `<div class="card fbask"><span class="cav">${KN()}</span><span class="grow"><b>Enjoying Kairos?</b><small>Tell us one thing to make it better. It takes a minute.</small><span class="dlbtns"><button class="btn sm primary" id="fbaGo">Tell us</button><button class="btn sm" id="fbaNo">Not now</button></span></span></div>` : ''}
-        ${games.length ? `<button class="card hsum" id="toProg"><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span><span class="sub">Progress</span>${I('next')}</button>` : ''}
+        ${games.length ? `<button class="card hsum" id="toProg"><span class="ti">${I('trend')}</span><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span>${I('next')}</button>` : ''}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
           <button data-nav2="learn"><span class="ti">${I('book')}</span><span class="grow"><b>Learn</b><small>Openings, drills and endgames</small></span>${I('next')}</button>
@@ -440,7 +441,7 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toPaste">${I("copy")} Paste a game (PGN)</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toPaste">${I("copy")} Paste a game (PGN)</button><button class="btn sm" id="toAnalysis">${I("flip")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
   $("#toImport").onclick = importSheet; $("#toPaste").onclick = pasteSheet; $("#toAnalysis").onclick = () => showAnalysis(); $('#toLookup').onclick = () => showLookup();
@@ -2704,7 +2705,7 @@ function lineChart(pts, o = {}) {
   const day = d => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
   const data = esc(JSON.stringify(pts.map((p, i) => [Math.round(p.v), +xy[i][1].toFixed(2), p.label || day(p.date)])));
   return `<div class="chart echart${o.cls ? ' ' + o.cls : ''}" data-pts="${data}" tabindex="0" aria-label="${esc(o.aria || `Rating graph from ${Math.round(vs[0])} to ${Math.round(vs[n])}. Hover or drag to read it.`)}">
-    <span class="ya top">${Math.round(b / 25) * 25}</span><span class="ya bot">${Math.round(a / 25) * 25}</span>
+    <span class="ya yt">${Math.round(b / 25) * 25}</span><span class="ya yb">${Math.round(a / 25) * 25}</span>
     <div class="cbox"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${line}L100,100L0,100Z" class="shade"/><path d="${line}" class="ln" vector-effect="non-scaling-stroke"/></svg>
     <i class="cx"></i><i class="cdot"></i><span class="ctip"></span></div></div>`;
 }
@@ -2942,8 +2943,8 @@ function showLearn() {
       ${tile('toTrain', 'retry', 'My openings', myOps().length ? `${myOps().length} picked · ${myOps().filter(opDue).length ? `${myOps().filter(opDue).length} ready to practice` : 'all practiced'}` : 'Pick the openings you play, then train them all in one go.')}
       ${tile('toWords', 'book', 'Chess words', `${WORDS.length} words strong players use, like fork, pin and zugzwang.`)}
       ${tile('toCoords', 'eye', 'Coordinates', (b => b.w || b.b ? `Best ${b.w ?? '–'} as White · ${b.b ?? '–'} as Black` : 'Learn the square names, so you can follow games and lessons.')(store.get('coordBest', {})))}
-      ${tile('toGuess', 'eye', 'Guess the move', 'Play through famous old games as the winner and guess each move.')}
-      ${tile('toAna', 'target', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
+      ${tile('toGuess', 'bulb', 'Guess the move', 'Play through famous old games as the winner and guess each move.')}
+      ${tile('toAna', 'flip', 'Analysis board', 'Set up any position or paste a game, then see what the engine thinks and why.')}
     </div>`,
     practice: `${feat('ftPz', 'Daily puzzle', dl.done ? (dl.ok ? 'Solved. New one tomorrow' : 'Tried. New one tomorrow') : `${dPz ? (dPz.turn() === 'w' ? 'White' : 'Black') : 'You'} to move`, dl.done ? 'Open it again to see the answer and why it works.' : 'One a day, the same for everyone at your level. Find the best move.', `<span class="prog"><em>Puzzle rating ${Math.round(pz.r)}${pz.n < 10 ? '?' : ''}</em></span>`, dPz?.fen(), dPz?.turn() === 'b')}
     <div class="tiles roomy">
@@ -4418,7 +4419,7 @@ function showLookup(site, name) {
       <div id="lpe"></div>
       <div class="h">Recent games</div>
       <div class="list">${games.length ? games.map((g, i) => { const o = g.result === '1/2-1/2' ? 'draw' : (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
-        return `<button class="row" data-lg="${i}"><span class="res ${o}">${{ win: 'W', loss: 'L', draw: '½' }[o]}</span><span class="grow"><b>${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.oppName)}</b><small>${esc(g.reason)} · ${Math.ceil(g.sans.length / 2)} moves · ${ago(g.date)}</small></span>${I('next')}</button>`; }).join('') : '<p class="sub">No recent games found.</p>'}</div>
+        return `<button class="row" data-lg="${i}"><span class="res ${o}">${{ win: 'W', loss: 'L', draw: '½' }[o]}</span><span class="grow"><b>${o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.oppName)}</b><small>${esc(g.reason)} · ${mvN(Math.ceil(g.sans.length / 2))} · ${ago(g.date)}</small></span>${I('next')}</button>`; }).join('') : '<p class="sub">No recent games found.</p>'}</div>
       ${games.length ? '<p class="tiny">Tap a game to replay it with the real move times. Save keeps it under Your games › Watched.</p>' : ''}`;
     const pk = s + ':' + p.name.toLowerCase();
     $('#lpeGo')?.addEventListener('click', () => projOther(pk, p, games, s));
@@ -4625,7 +4626,7 @@ async function showProfile(uid) {
     ${(b => `<div class="h">Badges <span class="sub">${b.length} of ${BADGES.length}</span></div>${b.length ? `<div class="pbdgs">${b.map(([, t, d]) => `<span class="pbdg" title="${esc(d)}">${I('medal')}${esc(t)}</span>`).join('')}</div>` : `<p class="sub">${mine ? 'No badges yet. Win games and solve puzzles to earn them.' : 'No badges yet.'}</p>`}`)(BADGES.filter(x => (Array.isArray(st.bdg) ? st.bdg : []).includes(x[0])))}
     <div class="h">Recent games</div>
     <div class="list">${(p.recent || []).length ? p.recent.map((g, i) => { const w = { win: 'W', loss: 'L', draw: '½' }[g.o] || '·';
-      const inner = `<span class="res ${esc(g.o)}">${w}</span><span class="grow"><b>${g.o === 'win' ? 'Won' : g.o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.opp)}</b><small>${g.m === 'bot' ? 'Bot' : 'Online'} · ${esc(g.r)} · ${g.n} moves · ${ago(g.d)}</small></span>`;
+      const inner = `<span class="res ${esc(g.o)}">${w}</span><span class="grow"><b>${g.o === 'win' ? 'Won' : g.o === 'loss' ? 'Lost' : 'Drew'} vs ${esc(g.opp)}</b><small>${g.m === 'bot' ? 'Bot' : 'Online'} · ${esc(g.r)} · ${mvN(g.n)} · ${ago(g.d)}</small></span>`;
       return g.l && gameIdOk(g.l) ? `<button class="row" data-pl="${i}">${inner}${I('next')}</button>` : `<div class="row">${inner}</div>`; }).join('') : `<p class="sub">${mine && !store.get('profShow', true) ? 'You hid your recent games.' : 'No games to show.'}</p>`}</div>
     ${mine ? '' : `<p class="tiny"><button class="linkbtn" id="prep">Report this username</button>${a ? ` · <button class="linkbtn" id="pblk">${isBlocked(uid) ? 'Unblock' : 'Block'} ${esc(p.name)}</button>` : ''}</p>`}`;
   $('#pblk')?.addEventListener('click', () => isBlocked(uid) ? (setBlocked(uid, false), toast(`Unblocked ${p.name}`), showProfile(uid))
