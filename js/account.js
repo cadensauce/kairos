@@ -20,7 +20,7 @@ const ms = t => t?.toMillis?.() ?? 0;
 
 // What follows you to other devices. Things that only make sense on one device (the game in progress, dismissed
 // banners, drafts) stay put.
-export const SYNC_KEYS = ['prefs', 'puz', 'srs', 'drills', 'openingsDone', 'endDone', 'coordBest', 'wordsSeen', 'wordQuiz', 'watched', 'linked', 'importUser', 'lookRecent', 'lookSite', 'profShow', 'eloCal', 'days', 'bestStreak', 'badgesGot', 'feats', 'ladder', 'myOps', 'guessBest', 'cbStats', 'sprint'];
+export const SYNC_KEYS = ['prefs', 'puz', 'srs', 'blunders','drills', 'openingsDone', 'endDone', 'coordBest', 'wordsSeen', 'wordQuiz', 'watched', 'linked', 'importUser', 'lookRecent', 'lookSite', 'profShow', 'eloCal', 'days', 'bestStreak', 'badgesGot', 'feats', 'ladder', 'myOps', 'guessBest', 'cbStats', 'sprint'];
 
 // ---------- Usernames ----------
 const BAD_IN = atob('ZnVjayxzaGl0LGN1bnQsbmlnZyxmYWcsYml0Y2gsd2hvcmUsc2x1dCxuYXppLGhpdGxlcixraWtlLGNoaW5rLHJldGFyZCxwb3JuLGRpY2sscHVzc3kscGVuaXMsdmFnaW5hLHRyYW5ueSxkeWtlLG1vbGVzdCxra2ssaml6eix3YW5rLHR3YXQsYm9vYixob3JueSxudWRlLG5ha2VkLHJhcGlzdCxwZWRvcGhpbGU=').split(',');

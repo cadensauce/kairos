@@ -1618,7 +1618,22 @@ function openReview(id, given = null) {
   // Book labels need the full opening list; once it has loaded, label the opening moves.
   else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
+// Blunders from your reviewed games become puzzles in the review queue. The puzzle starts after the
+// opponent's move that led into the mistake, and the answer is the engine's best move. At most 8 per game.
+function registerBlunders() {
+  if (!R?.det || !R.g?.id) return;
+  const g = R.g, my = mine(g), all = store.get('blunders', {}), s = store.get('srs', {}); let added = 0;
+  R.det.forEach((d, i) => {
+    if (added >= 8 || i < 1 || !my.has(d.mover) || !d.bestUci || !['blunder', 'mistake', 'miss', 'missedWin'].includes(d.cls)) return;
+    const id = `${g.id}-${i}`; if (all[id]) return;
+    all[id] = { id, src: g.id, fen: R.fens[i - 1], moves: [uciOf(R.moves[i - 1]), d.bestUci], rating: 1200, themes: ['blunder'] };
+    s['bl:' + id] = { iv: 0, due: dayStart() };   // due now, so it shows in today's review
+    added++;
+  });
+  if (added) { store.set('blunders', all); store.set('srs', s); }
+}
 function showReview() {
+  registerBlunders();
   screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyze">${I("target")}<span class="bl"> Analyze</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play rvw">
       <div class="stage">
@@ -2593,6 +2608,7 @@ function runReview() {
   if (!k) { toast('All caught up. Nothing to review today.'); return showLearn(); }
   const [t, id] = [k.slice(0, 2), k.slice(3)];
   if (t === 'op' && OPENINGS.some(o => o.id === id)) return showLesson(id, true, true);
+  const bp = t === 'bl' ? store.get('blunders', {})[id] : null; if (bp) return solvePuzzle(bp, false, true);
   const a = PUZZLES.find(x => x[0] === id);
   if (t === 'pz' && a) return solvePuzzle(pzObj(a), false, true);
   const s = store.get('srs', {}); delete s[k]; store.set('srs', s); runReview();
@@ -2891,7 +2907,7 @@ function pzDone(clean) {
     if (!p.daily.done) { const s = p.dst; p.dst = { d: dayKey(), n: s?.d === dayKey() ? s.n : s?.d === dayKey(Date.now() - DAY) ? s.n + 1 : 1 }; }
     p.daily.done = true; p.daily.ok = clean;
   }
-  if (S0.review || !clean) srsMark('pz:' + S0.pz.id, clean);
+  if (S0.review || !clean) srsMark((S0.pz.src ? 'bl:' : 'pz:') + S0.pz.id, clean);
   store.set('puz', p);
   if (clean) sound.play('good');
   // The whole answer, the ideas behind it, and why the first move works.
