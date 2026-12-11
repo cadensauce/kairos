@@ -1416,3 +1416,4 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .news p { margin: 6px 0 0; }
 .news .btn { margin-top: var(--s2); }
 .nwhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.rvcust { width: 100%; margin-top: var(--s3); }

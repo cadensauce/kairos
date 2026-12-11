@@ -42,9 +42,11 @@ const P = {
 };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const KN = () => pieceSvg('n', 'w', 'kn');
-const avatar = (b, cls = '') => BOT_ICON[b.name] ? `<span class="av bi ${cls}" style="--h:${b.hue}"><svg viewBox="0 0 24 24" aria-hidden="true">${BOT_ICON[b.name]}</svg></span>` : `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
+const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi ${cls}" style="--h:${b.hue}"><svg viewBox="0 0 24 24" aria-hidden="true">${BOT_ICON[b.icon || b.name]}</svg></span>` : `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
 // What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
-const botLine = (kind, shared = []) => { const v = VOICE[botAt(G)?.name]?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
+// A bot's personality: the rival's from its Customize sheet, any other bot's from Game settings ('own' = its own lines).
+const persOf = g => g?.bot === RIV ? rival().pers || 'friendly' : S.bpers?.[botAt(g)?.name] || 'own';
+const botLine = (kind, shared = []) => { const pp = persOf(G); if (pp === 'quiet') return ''; const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
 // Things that need internet say so right away when offline, instead of spinning.
 const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
@@ -108,7 +110,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { whatsNew: true, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { whatsNew: true, bpers: {}, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -446,13 +448,36 @@ const RIV = 100, RLIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStreng
 const rival = () => ({ place: [], elo: null, start: null, w: 0, l: 0, d: 0, hist: [], ...store.get('rival', {}) });
 function rivalBot(elo, place) {
   elo = clamp(Math.round(+elo || 1200), 250, 3100);
-  const b = { name: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : "Same level, fair fight. Ready?" };
+  const b = { name: rname(), icon: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : pick(rpers()[2].greet || ['']) };
   if (elo >= 1350) return { ...b, opts: RLIM(elo), go: `movetime ${Math.round(500 + Math.min(1, (elo - 1350) / 1750) * 1500)}` };
   // Below that it plays like the human-like bots (Io to Helios), with its settings blended between the two nearest.
   const P = [[250, 260, .45], [400, 170, .65], [600, 110, .8], [800, 70, .88], [1000, 42], [1200, 24], [1350, 14]];
   let i = 1; while (i < P.length - 1 && elo > P[i][0]) i++;
   const [e0, t0, s0] = P[i - 1], [e1, t1, s1] = P[i], f = clamp((elo - e0) / (e1 - e0), 0, 1);
   return { ...b, t: Math.round(t0 * (t1 / t0) ** f), ...(s0 && s1 ? { see: s0 + (s1 - s0) * f } : s0 ? { see: s0 } : {}) };
+}
+// Your rival's personality: what it says during games. {p} is a piece name. Quiet says nothing.
+const RPERS = {
+  friendly: ['Friendly', 'Kind and encouraging.', { greet: ['Hey! Ready for a good game?', "Back again? Let's play!"], win: ["Good game! You'll get me next time."], lose: ['You got me! Nice game.'], take: ['Thanks for the {p}!'], lost: ['Oh, my {p}! Nice one.'], oops: ['Hmm, are you sure about that?'], wow: ['Wow, great move!'], check: ['Check!'] }],
+  cheeky: ['Cheeky', 'Playful trash talk. All in fun.', { greet: ["Oh, it's you again. Ready to lose?", "I've been waiting. Try to keep up."], win: ['Too easy. Rematch, if you dare.'], lose: ['Lucky. Totally lucky. Rematch?'], take: ['Your {p}? Mine now.'], lost: ["Okay, okay, I didn't need that {p} anyway."], oops: ['Thanks for the gift!'], wow: ["Huh. Didn't see that coming."], check: ['Check! Sweating yet?'] }],
+  calm: ['Calm', 'Quiet, wise and patient.', { greet: ["Let's play a thoughtful game.", 'Take your time. I will.'], win: ['A good game. The review shows where it turned.'], lose: ['Well played. You earned it.'], take: ["I'll take the {p}, thank you."], lost: ['A fair price for my {p}.'], oops: ['Hmm. Think that one over.'], wow: ['A strong move.'], check: ['Check.'] }],
+  dramatic: ['Dramatic', 'Every game is an epic battle.', { greet: ['At last, we meet again!', 'The rematch of the century begins!'], win: ['Victory is mine! MINE!'], lose: ['No! Defeated! I shall return!'], take: ['Your {p} falls! Glorious!'], lost: ['My {p}! Nooo!'], oops: ['A fatal error? We shall see!'], wow: ['Incredible! A move for the history books!'], check: ['CHECK! Tremble!'] }],
+  quiet: ['Quiet', "Doesn't talk. Just plays.", {}],
+};
+const rpers = () => RPERS[rival().pers] || RPERS.friendly;
+const rname = () => cleanName(rival().name || '').replace(/^Friend$/, 'Rival').slice(0, 16) || 'Rival';
+function rivalCustomize() {
+  const r = rival(), placed = r.place.length >= 3;
+  const sh = openSheet(`<h2>Customize your rival</h2>
+    <label class="field"><span>Name</span><input id="rvName" maxlength="16" value="${esc(r.name || 'Rival')}" placeholder="Rival"></label>
+    <div class="h">Personality</div>${seg('rvPers', Object.entries(RPERS).map(([k, v]) => [k, v[0]]), r.pers || 'friendly')}<p class="sub" id="rvPersT"></p>
+    <div class="h">Play style</div>${seg('rvStyle', Object.entries(STYLES).map(([k, v]) => [k, v[0]]), r.style || 'normal')}<p class="sub" id="rvStyleT"></p>
+    ${placed ? '' : '<p class="sub tiny">Play style starts after placement, so placement games stay fair.</p>'}
+    <div class="stack"><button class="btn primary big" id="rvSave">Save</button></div>`);
+  let pers = r.pers || 'friendly', style = r.style || 'normal';
+  const show = () => { const p = RPERS[pers], line = p[2].greet?.[0]; sh.querySelector('#rvPersT').innerHTML = `${esc(p[1])}${line ? ` <i>“${esc(line)}”</i>` : ''}`; sh.querySelector('#rvStyleT').textContent = STYLES[style][1]; };
+  bindSeg('rvPers', v => { pers = v; show(); }); bindSeg('rvStyle', v => { style = v; show(); }); show();
+  sh.querySelector('#rvSave').onclick = () => { const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
 }
 const botAt = g => g?.bot === RIV ? rivalBot(g.relo, g.place) : BOTS[g?.bot];
 // The next rival game: placement 1 is at ~1200, then each one is set by how you played so far.
@@ -493,7 +518,7 @@ function rivalForfeit(pc) {
 function playRival() {
   const cur = store.get('current', null);
   if (cur?.mode === 'bot' && cur.bot === RIV) return resumeGame();
-  const nx = rivalNext(), go = () => startGame({ mode: 'bot', bot: RIV, relo: nx.elo, place: nx.place, user: nx.user, ...(nx.place ? { help: false, rated: true } : { time: botTime() }) });
+  const nx = rivalNext(), go = () => startGame({ mode: 'bot', bot: RIV, relo: nx.elo, place: nx.place, user: nx.user, ...(nx.place ? { help: false, rated: true } : { time: botTime(), style: rival().style || 'normal' }) });
   if (cur && cur.sans.length > 1 && !cur.place) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
   go();
 }
@@ -507,9 +532,10 @@ function showRival() {
       ${r.hist.length ? `<div class="card rvhist">${r.hist.slice(0, 8).map(h => `<div><b>${res(h.s)}</b><span class="grow sub">${new Date(h.date).toLocaleDateString()}</span><span class="sub">~${h.before} to ~${h.after}</span></div>`).join('')}</div>` : `<p class="sub">Win and it levels up. Lose and it eases off. Close games mean you're well matched.</p>`}`
     : `<div class="card rvplace"><b>Placement: ${n} of 3 played</b><p class="sub">Three games find your level. Each opponent is set by how you played the game before.</p>${steps}
       <ul class="rvrules"><li>No hints and no take-backs.</li><li>The coach marks each move (like Blunder or Brilliant) but explains nothing until the review.</li><li>No restarts: leaving a placement game counts as a loss.</li></ul></div>`;
-  screen('rival', `${topbar('Rival')}<p class="sub pgsub">A bot that plays at your level and keeps up as you improve.</p>${body}
+  screen('rival', `${topbar(esc(rname()))}<p class="sub pgsub">A bot that plays at your level and keeps up as you improve.</p>${body}
+    <button class="btn rvcust" id="rvCust">Customize name, personality and style</button>
     <div class="sticky"><button class="btn primary big" id="rvgo">${going ? 'Continue your game' : placed ? 'Play your rival' : `Start placement game ${n + 1}`}</button></div>`);
-  $('#rvgo').onclick = playRival;
+  $('#rvgo').onclick = playRival; $('#rvCust').onclick = rivalCustomize;
 }
 // ---------- Bot picker ----------
 function showBots() {
@@ -546,6 +572,7 @@ function gameSettings() {
   openSheet(`<h2>Game settings</h2>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
         <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
+        <div class="h">${esc(BOTS[S.bot].name)}'s personality</div>${seg('bpers', [['own', 'Its own'], ...Object.entries(RPERS).map(([k, v]) => [k, v[0]])], S.bpers?.[BOTS[S.bot].name] || 'own')}<p class="sub gtnote" id="bpnote"></p>
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
         <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
@@ -558,6 +585,8 @@ function gameSettings() {
   bindSeg("color", v => { S.color = v; save(); sum(); });
   function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
   bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); sum(); });
+  const bp = () => { const b = BOTS[S.bot], p = RPERS[S.bpers?.[b.name]]; $('#bpnote').innerHTML = p ? `${esc(p[1])}${p[2].greet ? ` <i>“${esc(p[2].greet[0])}”</i>` : ''}` : `How ${esc(b.name)} normally talks. <i>“${esc(b.greet)}”</i>`; };
+  bp(); bindSeg('bpers', v => { S.bpers = { ...(S.bpers || {}), [BOTS[S.bot].name]: v }; save(); bp(); });
   const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
   bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); sum(); });
   const num = (id, k, lo, hi) => $('#' + id).addEventListener('change', e => { const v = Math.min(hi, Math.max(lo, +e.target.value || lo)); S[k] = v; e.target.value = v; save(); bt(); sum(); });
@@ -1081,7 +1110,7 @@ function startGame(cfg) {
   if (G.mode !== 'online') saveCurrent();
   sound.play('start'); showGame(); board?.deal();
   if (G.mode === 'online') pushWatch();
-  if (G.mode === 'bot') { say(botAt(G).greet); maybeBot(); prepCoach(); }
+  if (G.mode === 'bot') { const pp = persOf(G); say(G.bot === RIV || !RPERS[pp] ? botAt(G).greet : pick(RPERS[pp][2].greet || [''])); maybeBot(); prepCoach(); }
 }
 function resumeGame() {
   const cur = store.get('current', null); if (!cur) return showHome();
@@ -1451,7 +1480,7 @@ function rematch() {
   startGame({ mode: 'local', user: 'w', time: G.time, fen: G.start });
 }
 function say(text) {
-  if (!G) return;
+  if (!G || !text) return;
   G.bubble = text; clearTimeout(G.bubT);
   G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, 6000);
   drawStrips();
@@ -4737,7 +4766,10 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 const NEWS = [
   { v: '0.63', title: 'Rival', go: () => showRival(), where: 'Play › Rival',
     what: 'A bot that plays at your level and keeps up as you improve.',
-    how: "Play three placement games first. They're honest games: no hints, no take-backs and no restarts, and the coach only marks your moves (like Blunder or Brilliant) until the review. After that, your rival levels up when you win and eases off when you lose." },
+    how: "Play three placement games first. They're honest games: no hints, no take-backs and no restarts, and the coach only marks your moves (like Blunder or Brilliant) until the review. After that, your rival levels up when you win and eases off when you lose. Tap Customize to give it a name, a personality and a play style." },
+  { v: '0.63', title: 'Bot personalities', go: () => showBots(), where: 'Play › Game settings',
+    what: 'Pick how each bot talks: Friendly, Cheeky, Calm, Dramatic, Quiet, or its own way.',
+    how: 'Pick a bot, open Game settings and choose its personality. Each bot remembers its own.' },
   { v: '0.63', title: "What's new", go: () => showTheme('more'), where: 'Theme › More',
     what: 'Notes like this one, shown once after an update.',
     how: "Tap a note's button to go straight to the new feature. Turn them off, or read past updates, in Theme › More." },
