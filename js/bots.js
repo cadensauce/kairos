@@ -59,6 +59,7 @@ export const VOICE = {
 };
 // Line drawings for each bot's picture (24x24, drawn as strokes).
 export const BOT_ICON = {
+  Rival: '<path d="M4 4l10 10"/><path d="M20 4L10 14"/><path d="M6 13l5 5"/><path d="M18 13l-5 5"/><path d="M4 20l3-3"/><path d="M20 20l-3-3"/>',
   Io: '<path d="M12 21v-8"/><path d="M12 13C12 9 9 7 5 7c0 4 3 6 7 6z"/><path d="M12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
   Echo: '<circle cx="5" cy="12" r="1.5"/><path d="M9 8.5a5 5 0 0 1 0 7"/><path d="M13 5.5a9 9 0 0 1 0 13"/><path d="M17 3a13 13 0 0 1 0 18"/>',
   Iris: '<path d="M3 18a9 9 0 0 1 18 0"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M11 18a1 1 0 0 1 2 0"/>',

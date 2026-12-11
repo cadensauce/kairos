@@ -1397,3 +1397,16 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 @media (max-width: 420px) { [data-seg="bstyle"] { grid-template-columns: 1fr 1fr; } }
 .owner { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--gold); }
 .owner svg { width: 18px; height: 18px; }
+/* Rival */
+.playlinks #toRival { grid-column: 1 / -1; }
+.rvplace > b { display: block; }
+.rvsteps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin: var(--s3) 0; }
+.rvsteps > div { border: 1px solid var(--line); border-radius: 10px; padding: var(--s2) var(--s3); min-width: 0; }
+.rvsteps > div.now { border-color: var(--text); }
+.rvsteps b, .rvsteps small { display: block; }
+.rvsteps small { color: var(--muted); font-size: var(--fs-xs); }
+.rvrules { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-sm); display: grid; gap: 4px; }
+.rvhead { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.rvhead .rvelo { display: block; font-size: 28px; line-height: 1.2; }
+.rvhist { display: grid; gap: var(--s2); }
+.rvhist > div { display: flex; gap: var(--s3); align-items: center; }

@@ -3,7 +3,7 @@ import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=
 import { engine, botEngine, evaluate } from './engine.js?v=84';
 import { sound, SOUND_THEMES } from './sound.js?v=84';
 import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=84';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=84';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=84';
 import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=84';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=84';
@@ -44,7 +44,7 @@ const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="$
 const KN = () => pieceSvg('n', 'w', 'kn');
 const avatar = (b, cls = '') => BOT_ICON[b.name] ? `<span class="av bi ${cls}" style="--h:${b.hue}"><svg viewBox="0 0 24 24" aria-hidden="true">${BOT_ICON[b.name]}</svg></span>` : `<span class="av ${cls}" style="--h:${b.hue}">${b.name[0]}</span>`;
 // What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
-const botLine = (kind, shared = []) => { const v = VOICE[BOTS[G?.bot]?.name]?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
+const botLine = (kind, shared = []) => { const v = VOICE[botAt(G)?.name]?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20) || 'Friend';
 // Things that need internet say so right away when offline, instead of spinning.
 const OFFLINE_OK = 'Bots, puzzles, lessons and game reviews still work offline.';
@@ -329,7 +329,7 @@ function outcome(g) {
   if (g.mode === 'local') return g.result === '1-0' ? 'white' : 'black';
   return (g.result === '1-0') === (g.user === 'w') ? 'win' : 'loss';
 }
-const oppNameOf = g => g.mode === "import" ? String(g.oppName || "Opponent").replace(/[<>]/g, "").slice(0, 30) : g.mode === 'bot' ? BOTS[g.bot]?.name || 'Bot' : g.mode === 'online' ? cleanName(g.oppName) : 'Two players';
+const oppNameOf = g => g.mode === "import" ? String(g.oppName || "Opponent").replace(/[<>]/g, "").slice(0, 30) : g.mode === 'bot' ? botAt(g)?.name || 'Bot' : g.mode === 'online' ? cleanName(g.oppName) : 'Two players';
 function gameRow(g) {
   const o = outcome(g), acc = g.acc && (g.mode === 'local' ? null : g.acc[g.user]);
   const word = { win: 'W', loss: 'L', draw: '½', white: 'W', black: 'B' }[o];
@@ -438,11 +438,84 @@ function showLadder() {
   $('#ladGo').onclick = playLadder;
 }
 
+// ---------- Rival: a bot that plays at your level. Three placement games find that level without any help (no hints,
+// no take-backs, no restarts; the coach only marks each move and explains it in the review). After that the rival gets
+// stronger when you win and easier when you lose, so games stay close. Rival games are bot games with bot = RIV and the
+// rival's rating saved in the game (relo), so old games keep the strength they were played at.
+const RIV = 100, RLIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStrength: 'true', UCI_Elo: elo });
+const rival = () => ({ place: [], elo: null, start: null, w: 0, l: 0, d: 0, hist: [], ...store.get('rival', {}) });
+function rivalBot(elo, place) {
+  elo = clamp(Math.round(+elo || 1200), 250, 3100);
+  const b = { name: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : "Same level, fair fight. Ready?" };
+  if (elo >= 1350) return { ...b, opts: RLIM(elo), go: `movetime ${Math.round(500 + Math.min(1, (elo - 1350) / 1750) * 1500)}` };
+  // Below that it plays like the human-like bots (Io to Helios), with its settings blended between the two nearest.
+  const P = [[250, 260, .45], [400, 170, .65], [600, 110, .8], [800, 70, .88], [1000, 42], [1200, 24], [1350, 14]];
+  let i = 1; while (i < P.length - 1 && elo > P[i][0]) i++;
+  const [e0, t0, s0] = P[i - 1], [e1, t1, s1] = P[i], f = clamp((elo - e0) / (e1 - e0), 0, 1);
+  return { ...b, t: Math.round(t0 * (t1 / t0) ** f), ...(s0 && s1 ? { see: s0 + (s1 - s0) * f } : s0 ? { see: s0 } : {}) };
+}
+const botAt = g => g?.bot === RIV ? rivalBot(g.relo, g.place) : BOTS[g?.bot];
+// The next rival game: placement 1 is at ~1200, then each one is set by how you played so far.
+function rivalNext(r = rival()) {
+  const n = r.place.length, rnd = Math.random() < .5 ? 'w' : 'b';
+  if (n >= 3) return { elo: r.elo, place: 0, user: rnd };
+  return { elo: n ? clamp(Math.round(r.place.reduce((a, p) => a + p.est, 0) / n / 50) * 50, 250, 3100) : 1200, place: n + 1, user: ['w', 'b', rnd][n] };
+}
+// After a rival game: placement games each give an estimate (mostly the result against that strength, partly your
+// accuracy); after three, the rival starts at their weighted average. Later games move it up or down.
+function rivalAfter(rec, accs) {
+  const r = rival(), o = outcome(rec), s = o === 'win' ? 1 : o === 'draw' ? .5 : 0;
+  const acc = accs?.length >= 8 ? accs.reduce((a, c) => a + c, 0) / accs.length : null;
+  let msg;
+  if (rec.place) {
+    if (r.place.length >= rec.place) return null;
+    const opp = rec.relo, aR = acc == null ? null : accRating(acc), resR = opp + (s - .5) * 700;
+    const est = Math.round(clamp(aR == null ? resR : .65 * resR + .35 * aR, opp - 500, opp + 500));
+    r.place.push({ opp, s, acc: acc == null ? null : Math.round(acc), est, date: rec.date });
+    if (r.place.length < 3) msg = `<b>Placement ${r.place.length} of 3 done.</b> The next game is set by how you played.`;
+    else { const [a, b, c] = r.place.map(p => p.est); r.elo = r.start = clamp(Math.round((a * .25 + b * .35 + c * .4) / 50) * 50, 250, 3100); msg = `<b>Placement done!</b> Your rival starts at ~${r.elo}. It gets stronger when you win and easier when you lose.`; }
+  } else {
+    if (r.elo == null) return null;
+    const k = r.w + r.l + r.d < 10 ? 60 : 40, before = r.elo;
+    r[s === 1 ? 'w' : s ? 'd' : 'l']++;
+    r.elo = clamp(Math.round((r.elo + (s - .5) * 2 * k) / 10) * 10, 250, 3100);
+    r.hist = [{ s, before, after: r.elo, date: rec.date }, ...r.hist].slice(0, 30);
+    msg = s === 1 ? `<b>Your rival levels up:</b> ~${before} to ~${r.elo}.` : s ? `<b>Even match.</b> Your rival stays at ~${r.elo}.` : `<b>Your rival eases off:</b> ~${before} to ~${r.elo}.`;
+  }
+  store.set('rival', r); return msg;
+}
+// Leaving an unfinished placement game counts as a loss, so it can't be restarted for a better result.
+function rivalForfeit(pc) {
+  const rec = { id: pc.id, mode: 'bot', bot: RIV, relo: pc.relo, place: pc.place, user: pc.user, sans: pc.sans, start: null, result: pc.user === 'w' ? '0-1' : '1-0', reason: 'Resigned', date: Date.now(), hints: 0, undos: 0, mt: [] };
+  const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150)); store.set('current', null);
+  rivalAfter(rec, pc.accs); toast('Placement game counted as a loss.');
+}
+function playRival() {
+  const cur = store.get('current', null);
+  if (cur?.mode === 'bot' && cur.bot === RIV) return resumeGame();
+  const nx = rivalNext(), go = () => startGame({ mode: 'bot', bot: RIV, relo: nx.elo, place: nx.place, user: nx.user, ...(nx.place ? { help: false, rated: true } : { time: botTime() }) });
+  if (cur && cur.sans.length > 1 && !cur.place) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
+  go();
+}
+const rivalTag = (r = rival()) => r.place.length >= 3 ? '~' + r.elo : `Placement ${r.place.length}/3`;
+function showRival() {
+  const r = rival(), cur = store.get('current', null), going = cur?.mode === 'bot' && cur.bot === RIV, n = r.place.length, placed = n >= 3;
+  const res = s => s === 1 ? 'Win' : s ? 'Draw' : 'Loss';
+  const steps = `<div class="rvsteps">${[0, 1, 2].map(i => { const p = r.place[i]; return `<div class="${p ? 'done' : i === n ? 'now' : ''}"><span class="opl">Game ${i + 1}</span><b>${p ? res(p.s) : i === n ? (going ? 'Playing' : 'Next') : '–'}</b>${p?.acc != null ? `<small>${p.acc}% accuracy</small>` : ''}</div>`; }).join('')}</div>`;
+  const body = placed
+    ? `<div class="card rvhead">${avatar(rivalBot(r.elo), 'xl')}<div class="grow"><span class="opl">Your rival</span><b class="rvelo">~${r.elo}</b><small class="sub">Started at ~${r.start} · ${r.w} won, ${r.l} lost, ${r.d} drawn</small></div></div>
+      ${r.hist.length ? `<div class="card rvhist">${r.hist.slice(0, 8).map(h => `<div><b>${res(h.s)}</b><span class="grow sub">${new Date(h.date).toLocaleDateString()}</span><span class="sub">~${h.before} to ~${h.after}</span></div>`).join('')}</div>` : `<p class="sub">Win and it levels up. Lose and it eases off. Close games mean you're well matched.</p>`}`
+    : `<div class="card rvplace"><b>Placement: ${n} of 3 played</b><p class="sub">Three games find your level. Each opponent is set by how you played the game before.</p>${steps}
+      <ul class="rvrules"><li>No hints and no take-backs.</li><li>The coach marks each move (like Blunder or Brilliant) but explains nothing until the review.</li><li>No restarts: leaving a placement game counts as a loss.</li></ul></div>`;
+  screen('rival', `${topbar('Rival')}<p class="sub pgsub">A bot that plays at your level and keeps up as you improve.</p>${body}
+    <div class="sticky"><button class="btn primary big" id="rvgo">${going ? 'Continue your game' : placed ? 'Play your rival' : `Start placement game ${n + 1}`}</button></div>`);
+  $('#rvgo').onclick = playRival;
+}
 // ---------- Bot picker ----------
 function showBots() {
   engine.start().catch(() => {}); botEngine.start().catch(() => {});
   screen('bots', `${pageHead('Play', 'Pick a bot to play.')}
-    <div class="playlinks"><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button></div>
+    <div class="playlinks"><button class="btn" id="toRival">${I('target')}<span>Rival</span><small>${rivalTag()}</small></button><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button></div>
     <div class="botwrap">
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
@@ -451,7 +524,7 @@ function showBots() {
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small></button>` : '').join('')}</div></div>`).join('')}</div>
     </div>`, { wide: true });
-  $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder;
+  $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div><div class="bubble pop">${esc(b.greet)}</div></div>`;
@@ -462,7 +535,7 @@ function showBots() {
   $('#gset').onclick = gameSettings;
   $('#play').onclick = () => {
     const cur = store.get('current', null), go = () => startGame({ mode: 'bot', bot: S.bot, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() });
-    if (cur && cur.sans.length > 1) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
+    if (cur && cur.sans.length > 1 && !cur.place) return confirmSheet('Start a new game?', `Your unfinished game${cur.oppName ? ' vs ' + esc(cur.oppName) : ''} will be lost.`, 'Start new game', go, 'Cancel');
     go();
   };
 }
@@ -994,18 +1067,21 @@ function drawWatch(animate) {
 
 // ---------- Game ----------
 function startGame(cfg) {
+  const pc = cfg.mode !== 'online' && !cfg.leave ? store.get('current', null) : null;
+  if (pc?.place && pc.sans.length >= 2) return confirmSheet('Leave your placement game?', "Placement games can't be restarted, so leaving counts as a loss.", 'Leave (counts as a loss)', () => { rivalForfeit(pc); startGame({ ...cfg, leave: 1 }); }, 'Keep playing');
   C = new Chess(cfg.fen || undefined);
   G = {
     id: Date.now(), mode: cfg.mode, bot: cfg.bot ?? null, user: cfg.user, oppName: cfg.oppName || '', sans: [], fens: [C.fen()], start: cfg.fen || null,
     time: cfg.time || null, clock: cfg.time ? { w: cfg.time.base, b: cfg.time.base } : null, turnStart: Date.now(),
-    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, c960: !!cfg.c960, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
+    help: cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real"), coach: (cfg.help ?? (cfg.mode === "bot" && S.gtype !== "real")) && cfg.mode === "bot" && S.coach, autoFlip: S.autoFlip, hints: 0, tipped: {}, goal: cfg.goal || null, cb: cfg.cb || null, ladder: !!cfg.ladder, relo: cfg.relo ?? null, place: cfg.place || 0, accs: [], c960: !!cfg.c960, style: cfg.mode === 'bot' && !cfg.cb && !cfg.goal ? cfg.style ?? (S.bstyle !== 'normal' ? S.bstyle : null) ?? null : null, code: cfg.code || null, mt: [], lastT: Date.now(),
     rated: cfg.rated ?? (cfg.mode === "bot" && !cfg.goal ? S.rated !== false : undefined),
   };
+  if (G.place) { G.style = null; G.c960 = false; }
   S.flip = false; thinking = null;
   if (G.mode !== 'online') saveCurrent();
   sound.play('start'); showGame(); board?.deal();
   if (G.mode === 'online') pushWatch();
-  if (G.mode === 'bot') { say(BOTS[G.bot].greet); maybeBot(); prepCoach(); }
+  if (G.mode === 'bot') { say(botAt(G).greet); maybeBot(); prepCoach(); }
 }
 function resumeGame() {
   const cur = store.get('current', null); if (!cur) return showHome();
@@ -1015,7 +1091,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1054,12 +1130,12 @@ function watchShareSheet() {
 }
 function showGame() {
 
-  const title = G.mode === 'bot' ? `vs ${BOTS[G.bot].name}${G.c960 ? ' · Chess960' : G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
+  const title = G.mode === 'bot' ? `${G.place ? `Placement ${G.place} of 3` : `vs ${botAt(G).name}`}${G.c960 ? ' · Chess960' : G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
   screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
-        <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? BOTS[G.bot].blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
+        <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? botAt(G).blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
         ${G.goal ? goalCard() : G.cb ? cbCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, as many moves ahead as you like (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
@@ -1092,7 +1168,7 @@ function syncBoard(animate = true) {
 function stripHtml(color) {
   const me = G.mode !== 'local' && color === G.user;
   let name, av, sub = '';
-  if (G.mode === 'bot' && !me) { const b = BOTS[G.bot]; name = b.name; av = avatar(b); sub = eloText(b); }
+  if (G.mode === 'bot' && !me) { const b = botAt(G); name = b.name; av = avatar(b); sub = eloText(b); }
   else if (G.mode === 'local') { name = color === 'w' ? 'White' : 'Black'; av = `<span class="av plain">${pieceSvg('k', color, '')}</span>`; }
   else if (me) { name = S.name || 'You'; av = `<span class="av me">${esc(name[0].toUpperCase())}</span>`; }
   else { name = G.oppName || 'Friend'; av = `<span class="av friend">${esc(name[0].toUpperCase())}</span>`; sub = G.netDown ? `<span class="warn">${G.result || !G.leftAt ? 'Disconnected' : `Left the game · you win in ${Math.max(0, Math.ceil((G.leftAt + LEAVE_MS - Date.now()) / 1000))}s unless they come back`}</span>` : ''; }
@@ -1134,7 +1210,7 @@ function drawMoves() {
   let h = '';
   const off = startBlack ? 1 : 0;
   for (let k = -off; k < G.sans.length; k += 2) h += `<div class="mp"><span class="no">${n0 + (k + off) / 2}.</span>${k < 0 ? '<span class="sub">…</span>' : btn(k)}${btn(k + 1)}</div>`;
-  const who = G.mode === 'bot' ? BOTS[G.bot].name : G.oppName || 'your friend';
+  const who = G.mode === 'bot' ? botAt(G).name : G.oppName || 'your friend';
   el.innerHTML = G.sans.length ? h : `<p class="hintline">${G.mode === 'local' ? (C.turn() === 'w' ? 'White' : 'Black') + ' moves first.' : C.turn() === G.user ? 'Your move!' : `${esc(who)} moves first.`}</p>`;
   el.querySelectorAll('[data-ply]').forEach(b => b.onclick = () => viewPly(+b.dataset.ply));
   const a = el.querySelector('.on');
@@ -1187,7 +1263,7 @@ function drawControls() {
 const gamePly = () => { const f = G?.start?.split(" "); return (G?.sans.length || 0) + (f ? ((+f[5] || 1) - 1) * 2 + (f[1] === "b" ? 1 : 0) : 0); };
 async function offerDrawBot() {
   if (!G || G.result || G.mode !== 'bot' || C.turn() !== G.user || thinking === G.id) return;
-  const ply = gamePly(), id = G.id, fen = C.fen(), bot = G.user === 'w' ? 'b' : 'w', name = BOTS[G.bot]?.name || 'The bot';
+  const ply = gamePly(), id = G.id, fen = C.fen(), bot = G.user === 'w' ? 'b' : 'w', name = botAt(G)?.name || 'The bot';
   if (G.drawAsk != null && ply - G.drawAsk < 20) return toast(`${name} said no a moment ago. Try again in a few moves.`);
   G.drawAsk = ply; G.hold = true; drawControls(); toast(`Draw offered to ${name}`);
   const e = await evaluate(fen, 'depth 12 movetime 500').catch(() => null);
@@ -1296,7 +1372,7 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'bot') {
     if (byUser) {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
-      if (G.coach) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
+      if (G.coach || G.place) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
     } else {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('take', LINES.takeBig).replace('{p}', NAME[mv.captured]));
       else if (C.inCheck() && Math.random() < .5) say(botLine('check', LINES.check));
@@ -1318,6 +1394,7 @@ function finish(result, reason, quiet) {
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
+  if (G.bot === RIV) { rec.relo = G.relo; if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1345,18 +1422,18 @@ function resultSheet() {
     : o === 'loss' ? (G.reason === 'Checkmate' ? 'This one ended in checkmate. The review shows where it turned, and what to watch for next time.' : 'Every loss teaches something. The review points out the few moves that mattered most.')
     : 'A draw. The review shows where either side could have pushed for more.';
   const gr = G.grades || {}, shown = ['great', 'best', 'excellent'].filter(k => gr[k]);
-  const lad = G.ladder ? (G.climbed ? (ladder().done ? `<p class="ladmsg"><b>Ladder complete!</b> You beat every bot.</p>` : `<p class="ladmsg"><b>Rung up!</b> Next on the ladder: ${BOTS[ladderNext()].name} (${eloText(BOTS[ladderNext()])}).</p>`) : `<p class="ladmsg">Win to climb the ladder. Try ${BOTS[G.bot].name} again.</p>`) : '';
+  const lad = G.ladder ? (G.climbed ? (ladder().done ? `<p class="ladmsg"><b>Ladder complete!</b> You beat every bot.</p>` : `<p class="ladmsg"><b>Rung up!</b> Next on the ladder: ${BOTS[ladderNext()].name} (${eloText(BOTS[ladderNext()])}).</p>`) : `<p class="ladmsg">Win to climb the ladder. Try ${botAt(G).name} again.</p>`) : '';
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div><div><span class="opl">Win streak</span><b>${streak}</b></div></div>` : ''}
-    ${lad}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
+    ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
-    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
+    <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.bot === RIV ? 'Rival' : G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.bot === RIV && G.mode === 'bot' ? (G.place && G.place < 3 ? 'Next game' : 'Play again') : G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
   sh.querySelector('#rv').onclick = () => openReview(G.id);
-  sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); rematch(); };
-  sh.querySelector('#nw').onclick = () => { if (G.ladder) return showLadder(); if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
+  sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); if (G.bot === RIV) return playRival(); rematch(); };
+  sh.querySelector('#nw').onclick = () => { if (G.ladder) return showLadder(); if (G.bot === RIV) { closeSheet(); return showRival(); } if (G.cb) { closeSheet(); return startCb(G.cb.kind); } if (G.mode === 'online') closeLink(); G.mode === 'bot' ? showBots() : showFriend(); };
   sh.querySelector('#rx').onclick = closeSheet;
 }
 function rematch() {
@@ -1368,6 +1445,7 @@ function rematch() {
     else { G.rematch = null; drawControls(); toast('This game is closed. Create a new invite link.'); }
     return;
   }
+  if (G.mode === 'bot' && G.bot === RIV) return playRival();
   if (G.mode === 'bot' && G.cb) return startGame({ mode: 'bot', bot: G.bot, user: G.user, fen: G.start, help: true, rated: false, cb: G.cb });
   if (G.mode === 'bot') return startGame({ mode: 'bot', bot: G.bot, user: S.color === 'r' ? (G.user === 'w' ? 'b' : 'w') : G.user, fen: G.start, ...(G.c960 ? { c960: true, rated: false } : {}) });
   startGame({ mode: 'local', user: 'w', time: G.time, fen: G.start });
@@ -1447,7 +1525,7 @@ async function maybeBot() {
   if (G.clock && G.sans.length) G.turnStart = t0; // the coach's own thinking doesn't count against the bot
   thinking = id; drawStrips(); drawControls();
   let m;
-  try { m = await botMove(BOTS[G.bot]); }
+  try { m = await botMove(botAt(G)); }
   catch {
     if (thinking === id) thinking = null;
     if (G && G.id === id) { G.engineError = true; drawStrips(); drawControls(); toast("The chess engine didn't load. Check your connection, then tap Try again."); }
@@ -1472,7 +1550,7 @@ function takeBack(n) {
 // The coach's look at the position before your move: two best moves, deep enough to trust. Runs while you think.
 const COACH_GO = 'depth 14 movetime 900';
 function prepCoach() {
-  if (G?.mode === 'bot' && (G.coach || G.help) && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), COACH_GO, null, 2).catch(() => null) };
+  if (G?.mode === 'bot' && (G.coach || G.help || G.place) && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), COACH_GO, null, 2).catch(() => null) };
 }
 const preEval = fen => G.pre && G.pre.fen === fen ? G.pre.p : evaluate(fen, COACH_GO, null, 2);
 // What the other side would do if it were their move again (their threat), when it gains them something real.
@@ -1491,7 +1569,7 @@ const pawnsTxt = cp => (cp / 100).toFixed(1);
 // Situational tips during a bot game (coach on): mate threats, pieces under attack, material, endgame.
 function situationTip() {
   if (!G?.coach || G.result || C.turn() !== G.user || $('#coachBox .coach.warn')) return;
-  const me = G.user, them = me === 'w' ? 'b' : 'w', bot = BOTS[G.bot].name, once = (k, f) => { if (G.tipped[k]) return false; G.tipped[k] = 1; f(); return true; };
+  const me = G.user, them = me === 'w' ? 'b' : 'w', bot = botAt(G).name, once = (k, f) => { if (G.tipped[k]) return false; G.tipped[k] = 1; f(); return true; };
   if (!C.inCheck()) { const t = mateThreat(C.fen(), them); if (t) { showCoach({ box: "tipBox", tone: 'warn', title: 'Danger: mate threat', text: `${bot} threatens checkmate with ${t.san}. Find a move that stops it.`, auto: 9000 }); return; } }
   const hg = hanging(C, me)[0];
   if (hg) { const k = 'h' + hg.square + G.sans.length; if (once(k, () => showCoach({ box: "tipBox", tone: 'info', title: 'Your piece is under attack', text: `Your ${NAME[hg.type]} on ${hg.square} can be taken. Move it, defend it, or trade it. <button class="linkbtn" data-sit="attacked">What to do</button>`, auto: 8000 }))) return; }
@@ -1515,12 +1593,18 @@ async function coachCheck(mv, fenBefore) {
   if (evB && evP) {
     const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
     if (evA.mate != null && evA.mate === 0) evA.mate = null;
-    const ply = ply0, opp = BOTS[G.bot].name, legal = new Chess(fenBefore).moves().length;
+    const ply = ply0, opp = botAt(G).name, legal = new Chess(fenBefore).moves().length;
     const loss = lossFor(evB, evA, mv.color);
     const bad = uci === evB.best ? { text: '', kind: null } : whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply, opp });
     const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
     const gap = evB.second ? Math.max(0, winPct(evB.cp * (mv.color === 'w' ? 1 : -1)) - winPct(evB.second.cp * (mv.color === 'w' ? 1 : -1))) : 0;
     const cls = classify(loss, uci, evB.best, legal, gap, bad.kind, { recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
+    if (G.place) {   // placement game: only the mark. No reasons and no way back; the review explains it after the game.
+      (G.accs ||= []).push(accOf(loss, cls)); (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
+      (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; if (!G.result) saveCurrent();
+      if (!stale && !G.result) showCoach({ tone: cls === 'blunder' ? 'warn' : BAD.includes(cls) ? 'info' : 'good', title: `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> ${esc(mv.san)}`, text: 'Placement game: the review explains every move after the game.', auto: 5000 });
+      drawStrips(); drawControls(); maybeBot(); return;
+    }
     const bm = moveOf(fenBefore, evB.best), isBest = uci === evB.best || cls === 'best' || cls === 'great';
     const li = a => `<ul class="why">${a.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     const bestLine = playLine(fenBefore, evB.pv || [], 5).sans;
@@ -1561,7 +1645,7 @@ async function hint() {
   if (!G || G.id !== id || C.fen() !== fen || !ev?.best) return;
   const m = moveOf(fen, ev.best); if (!m) return;
   G.hints++; G.hintFen = fen; G.hintArrow = { from: m.from, to: m.to, color: "hint" }; board?.setArrows([G.hintArrow]);
-  const me = G.user, s = me === 'w' ? 1 : -1, bot = BOTS[G.bot].name;
+  const me = G.user, s = me === 'w' ? 1 : -1, bot = botAt(G).name;
   const why = whyGood(fen, m, ev, G.sans.length, 3), line = playLine(fen, ev.pv || [], 5).sans;
   let extra = '';
   if (th) extra += `<p><b>What ${esc(bot)} wants to do if you ignore it:</b> ${esc(th.m.san)}${th.mate ? `, which leads to checkmate in ${th.mate}` : th.why ? ` (${esc(th.why.replace(/^It /, 'it ').replace(/\.$/, ''))})` : ''}. The hint move takes that into account.</p>`;
@@ -1579,7 +1663,7 @@ const evalWords = cp => cp >= 300 ? 'winning for you' : cp >= 120 ? 'clearly bet
 function explainBot(mv) {
   const el = $('#whyBox'); if (!el || !G || G.mode !== 'bot') return;
   if (!S.explain || G.help === false) { el.innerHTML = ""; return; }
-  const fen = G.fens[G.fens.length - 2], reasons = whyGood(fen, mv, null, G.sans.length - 1, 3), b = BOTS[G.bot];
+  const fen = G.fens[G.fens.length - 2], reasons = whyGood(fen, mv, null, G.sans.length - 1, 3), b = botAt(G);
   el.innerHTML = `<div class="whyb"><div class="whyh">${avatar(b, 'sm')}<span>Why ${b.name} played <b>${esc(mv.san)}</b></span></div><ul>${reasons.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
 
@@ -1596,7 +1680,7 @@ async function showOpening() {
   const el = $('#openBox'); if (!el || !G || G.mode !== 'bot' || G.start) { if (el) el.innerHTML = ''; return; }
   const sans = G.sans; if (!sans.length) { el.innerHTML = ''; return; }
   if (!ECO_DB) { await loadEco(); if (!G || G.sans !== sans || !$('#openBox')) return; }
-  const nm = ecoName(sans), cur = matchOpening(sans, nm?.name || '', G.user), bot = BOTS[G.bot].name;
+  const nm = ecoName(sans), cur = matchOpening(sans, nm?.name || '', G.user), bot = botAt(G).name;
   if (!nm && !cur) { el.innerHTML = ''; return; }
   const name = nm?.name || cur.o.name;
   let tip = '';
@@ -1701,7 +1785,7 @@ function drawSummary() {
     ${timeCard(g, a, b, na, nb)}
     <div class="card"><div class="tips-h"><span class="cav">${KN()}</span>Coach's notes</div>${tips.map(t => `<div class="tip"><b>${t.title}</b><p>${esc(t.text)}</p></div>`).join('')}</div>
     ${moments.length ? `<div class="card"><div class="tips-h">Key moments</div><p class="sub" style="margin-bottom:6px">Try these positions again and find a better move.</p>${moments.map(({ d, i }) => `<div class="mo"><button class="mo-j" data-ply="${i + 1}"><span class="tag t-${d.cls}">${SYM[d.cls]} ${LABEL[d.cls]}</span><b>${plyNo(R.fens[0], i)} ${esc(R.moves[i].san)}</b></button><button class="btn sm" data-retry="${i}">${I('retry')} Retry</button></div>`).join('')}</div>` : ''}
-    ${next ? `<button class="tile hot" id="nextBot">${avatar(next)}<span class="grow"><b>Next challenge: ${next.name}</b><small>You beat ${BOTS[g.bot].name}. Ready for ${next.elo ? eloText(next) : 'full strength'}?</small></span>${I('next')}</button>` : ''}`;
+    ${next ? `<button class="tile hot" id="nextBot">${avatar(next)}<span class="grow"><b>Next challenge: ${next.name}</b><small>You beat ${botAt(g).name}. Ready for ${next.elo ? eloText(next) : 'full strength'}?</small></span>${I('next')}</button>` : ''}`;
   el.querySelectorAll('.mo-j').forEach(x => x.onclick = () => { R.explore = null; R.retry = null; R.ply = +x.dataset.ply; drawPly(); });
   el.querySelectorAll('[data-retry]').forEach(x => x.onclick = () => startRetry(+x.dataset.retry));
   $('#nextBot')?.addEventListener('click', () => { S.bot = g.bot + 1; save(); showBots(); });
@@ -1815,7 +1899,7 @@ function drawPly(animate = true) {
 function drawReviewStrips(fen) {
   const g = R.g, top = board.flip ? 'w' : 'b', acc = R.det ? sideAcc(R.det) : null;
   const strip = c => {
-    const name = nameOf(g, c), av = g.mode === 'bot' && c !== g.user ? avatar(BOTS[g.bot]) : g.mode === 'local' ? `<span class="av plain">${pieceSvg('k', c, '')}</span>` : c === g.user ? `<span class="av me">${esc(name[0].toUpperCase())}</span>` : `<span class="av friend">${esc(name[0].toUpperCase())}</span>`;
+    const name = nameOf(g, c), av = g.mode === 'bot' && c !== g.user ? avatar(botAt(g)) : g.mode === 'local' ? `<span class="av plain">${pieceSvg('k', c, '')}</span>` : c === g.user ? `<span class="av me">${esc(name[0].toUpperCase())}</span>` : `<span class="av friend">${esc(name[0].toUpperCase())}</span>`;
     return `${av}<div class="grow"><div class="pname">${esc(name)}</div><div class="caps">${capsHtml(fen, c)}</div></div>${acc && acc[c] != null ? `<span class="chip">${Math.round(acc[c])}% accuracy</span>` : ''}`;
   };
   $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w');
@@ -2105,13 +2189,13 @@ const mixRating = (accR0, opp, s) => { if (accR0 == null) return null; const acc
 function gameRating(g, color, acc, n) {
   if (acc == null) return null;
   const fromAcc = accRating(shortAcc(acc, n)); if (fromAcc == null) return null;
-  if (!(g.mode === 'bot' && BOTS[g.bot] && color !== g.user)) {
-    const opp = g.mode === 'bot' && BOTS[g.bot] ? botRating(BOTS[g.bot]) : g.mode === 'import' ? (color === g.user ? g.oppRating : g.myRating) : g.watch ? (color === 'w' ? g.br : g.wr) : null;
+  if (!(g.mode === 'bot' && botAt(g) && color !== g.user)) {
+    const opp = g.mode === 'bot' && botAt(g) ? botRating(botAt(g)) : g.mode === 'import' ? (color === g.user ? g.oppRating : g.myRating) : g.watch ? (color === 'w' ? g.br : g.wr) : null;
     const s = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
     return mixRating(fromAcc, opp, s);
   }
   // A bot's own game rating stays close to its known strength.
-  if (g.mode === 'bot' && BOTS[g.bot] && color !== g.user) { const br = botRating(BOTS[g.bot]), wa = .1; return Math.round(clamp(br * (1 - wa) + fromAcc * wa, 100, 3000) / 50) * 50; }
+  if (g.mode === 'bot' && botAt(g) && color !== g.user) { const br = botRating(botAt(g)), wa = .1; return Math.round(clamp(br * (1 - wa) + fromAcc * wa, 100, 3000) / 50) * 50; }
   const s0 = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
   // When the player's real rating is known (imported or looked-up games), that's the best guess: one game moves it
   // only a little (a win adds a bit, a loss takes a bit), and accuracy nudges it.
@@ -2119,7 +2203,7 @@ function gameRating(g, color, acc, n) {
   if (own) { const p = own + (s0 == null ? 0 : 50 * (2 * s0 - 1)), sdA0 = ACC_SD * Math.sqrt(40 / Math.max(n || 0, 10)), w0 = 1 / (sdA0 * sdA0), wp0 = 1 / (150 * 150);
     return Math.round(clamp((fromAcc * w0 + p * wp0) / (w0 + wp0), 100, 3000) / 50) * 50; }
   let opp = null;
-  if (g.mode === 'bot' && BOTS[g.bot]) opp = botRating(BOTS[g.bot]);
+  if (g.mode === 'bot' && botAt(g)) opp = botRating(botAt(g));
   else if (g.mode === 'import') opp = color === g.user ? g.oppRating : g.myRating;
   const s = g.result === '1-0' ? (color === 'w' ? 1 : 0) : g.result === '0-1' ? (color === 'b' ? 1 : 0) : g.result === '1/2-1/2' ? .5 : null;
   const prior = opp ? opp + (s == null ? 0 : 150 * (2 * s - 1)) : 1200, sdP = opp ? 250 : 600;
@@ -2134,13 +2218,13 @@ function glicko(r, rd, oR, oRD, s, w = 1) {
 const eloCal = () => store.get('eloCal', null);   // { site, name, tc, r, rd, date, games, acc }
 function projectElo(list, withInfo) {
   const a = eloCal()?.r ? eloCal() : null;
-  const games = list.filter(g => g.mode === 'bot' && BOTS[g.bot] && g.result && g.rated !== false).slice().reverse();   // oldest first
+  const games = list.filter(g => g.mode === 'bot' && botAt(g) && g.result && g.rated !== false).slice().reverse();   // oldest first
   let r = a ? a.r : ELO_START, rd = a ? clamp(a.rd || 80, 45, RD_NEW) : RD_NEW, t = a ? a.date : null, n = 0;
   for (const g of games) {
     const s = { win: 1, loss: 0, draw: .5 }[outcome(g)]; if (s == null) continue;
     if (t && g.date > t) rd = Math.min(RD_NEW, Math.sqrt(rd * rd + RD_DAY * RD_DAY * (g.date - t) / 864e5));
     t = Math.max(t || 0, g.date || 0);
-    [r, rd] = glicko(r, rd, botRating(BOTS[g.bot]), BOT_RD, s, g.hints || g.undos ? .5 : 1); n++;
+    [r, rd] = glicko(r, rd, botRating(botAt(g)), BOT_RD, s, g.hints || g.undos ? .5 : 1); n++;
   }
   // How well you played: checked Kairos games (bots and online) each give a rating from accuracy (learned from real
   // Chess.com players, see ratingFromAcc). Averaged, then mixed with the results above by how reliable each one is.
@@ -2367,10 +2451,10 @@ const BADGES = [
   ['mate10', 'Mate maker', 'Win 10 games by checkmate', c => c.mates >= 10],
   ['clean', 'No help needed', 'Beat a bot with no hints or take-backs', c => c.wins.some(g => !g.hints && !g.undos)],
   ['clock', 'Beat the clock', 'Win a game with a clock', c => c.all.some(g => outcome(g) === 'win' && g.tc && g.mode !== 'local')],
-  ['b1200', 'Rising star', 'Beat a bot rated 1200 or more', c => c.wins.some(g => (BOTS[g.bot]?.elo || 0) >= 1200)],
-  ['b2000', 'Giant slayer', 'Beat a bot rated 2000 or more', c => c.wins.some(g => (BOTS[g.bot]?.elo || 0) >= 2000)],
+  ['b1200', 'Rising star', 'Beat a bot rated 1200 or more', c => c.wins.some(g => (botAt(g)?.elo || 0) >= 1200)],
+  ['b2000', 'Giant slayer', 'Beat a bot rated 2000 or more', c => c.wins.some(g => (botAt(g)?.elo || 0) >= 2000)],
   ['ball', 'Olympian', 'Beat every bot from Io to Apollo', c => BOTS.every((b, i) => b.lvl >= 4 || c.wins.some(g => g.bot === i))],
-  ['boss', 'Boss slayer', 'Beat one of the boss bots', c => c.wins.some(g => (BOTS[g.bot]?.lvl || 0) >= 5)],
+  ['boss', 'Boss slayer', 'Beat one of the boss bots', c => c.wins.some(g => (botAt(g)?.lvl || 0) >= 5)],
   ['friend', 'Friendly match', 'Finish a game against a friend', c => c.all.some(g => g.mode === 'online')],
   ['brill', 'Brilliant!', 'Find a brilliant move', c => !!c.feats.brilliant],
   ['g10', 'Getting started', 'Play 10 games', c => c.own >= 10],
