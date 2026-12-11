@@ -934,7 +934,7 @@ body.nopcs .boardbox::after { content: "Pieces hidden while Kairos isn't in fron
 /* Learn page tabs: one part at a time, with room to breathe */
 .ltabs { margin: var(--s3) 0 var(--s5); }
 .ltabs .seg { flex-wrap: nowrap; }
-.ltabs .seg .btn { min-width: 0; font-size: var(--fs-sm); }
+.ltabs .seg .btn { min-width: 0; font-size: var(--fs-sm); flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
 .tiles.roomy, .sitgrid.roomy { gap: var(--s3); }
 .tiles.roomy .tile { padding: var(--s4) var(--s5); }
 .tiles.roomy .tile small { line-height: 1.45; }
@@ -1382,6 +1382,10 @@ button.oprow2:hover { background: var(--panel-2); }
 .gsheet .gsdone { margin-top: var(--s4); }
 .ptabs { margin-bottom: var(--s3); }
 .toast.act .lnk { margin-left: 6px; font-weight: 600; text-decoration: underline; }
+/* While a sheet is open (like the end-of-game card), messages show at the top so they never cover its buttons */
+body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top)); }
+.fbpub { display: flex; gap: 8px; align-items: flex-start; margin: var(--s2) 0 var(--s3); font-size: var(--fs-sm); color: var(--muted); }
+.fbpub svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 .badges.short .bdg:nth-child(n+7) { display: none; }
 .bdgmore { margin-top: var(--s2); }
 .mnote { margin-top: var(--s2); padding: var(--s3); border-radius: 12px; background: var(--panel-2); }

@@ -3592,6 +3592,7 @@ function showFeedback(kind = 'idea', err = '') {
       <div class="fbmain">
         ${seg('fbk', [['bug', 'Report a bug'], ['idea', 'Suggest an idea']], kind)}
         <label class="field"><span id="fbl"></span><textarea id="fbt" maxlength="1000" rows="8"></textarea></label>
+        <p class="fbpub">${I('eye')} Reports are public: anyone can read them on the Kairos to-do list on GitHub. Don't include your name, email or other personal details.</p>
         <div class="fbrow"><button class="btn primary big" id="fbs">Send</button><p class="sub" id="fbm" aria-live="polite"></p></div>
       </div>
       <aside class="card fbside">
