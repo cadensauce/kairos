@@ -5,7 +5,8 @@ learn openings, drill skills, and review every game with a coach. Live at https:
 
 - Static site, no build step: `index.html`, `css/app.css`, `js/*.js` (ES modules), `engine/` (Stockfish 17.1 lite), `pieces/` (9 sets).
 - Two layouts: phones get bottom tabs and an edge-to-edge board; computers (1000 px+) get a side rail, a big board and side panels.
-- Saved on the device only (localStorage, `kairos:` keys). No server, no accounts.
+- Saved on the device (localStorage, `kairos:` keys). Optional accounts (username + password, Firebase project `kairos-ad520`)
+  keep games, progress and settings in Firestore so they follow you between devices (`js/account.js`). Online play also uses Firebase.
 - `js/board.js` board + animations, `js/engine.js` engine worker, `js/coach.js` grading and explanations, `js/learn.js` openings,
   situations and drills, `js/bots.js`, `js/sound.js` (Web Audio), `js/net.js` (online play), `js/main.js` screens.
 

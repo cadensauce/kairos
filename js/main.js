@@ -3647,10 +3647,11 @@ addEventListener('unhandledrejection', e => onAppError(e.reason?.message || e.re
 function about() {
 
   openSheet(`<h2>About Kairos</h2>
-    <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads, no accounts. Your games stay on this device.</p>
+    <p>Kairos is a free chess practice app. Play bots of every strength, play friends, learn openings, drill skills, and review every game with a coach. No ads. Accounts are optional: without one, your games stay on this device.</p>
     <p>Bot ratings and game ratings are rough guides, not official ratings. Kairos is not affiliated with chess.com, Lichess, FIDE or the Stockfish team.</p>
-    <p><b>Online games</b> run through Kairos's own server (Google Firebase), so players and people watching never see each other's IP address. Each device gets a random id, with no account. The moves and the names players chose are kept so game links (…/live and …/replay) keep working.</p>
-    <p><b>Bug reports and ideas</b> you choose to send (what you type, any error details, the Kairos version and your device type, no name) are stored briefly in Google Firebase, then moved to the public Kairos to-do list on GitHub.</p>
+    <p><b>Online games</b> run through Kairos's own server (Google Firebase), so players and people watching never see each other's IP address. Without an account, each device gets a random id. The moves and the names players chose are kept so game links (…/live and …/replay) keep working.</p>
+    <p><b>Bug reports and ideas</b> you choose to send (what you type, any error details, the Kairos version and your device type, no name) are stored briefly in Google Firebase, then moved to the public Kairos to-do list on GitHub, where anyone can read them. Don't put personal details in them.</p>
+    <p><b>Accounts</b> (optional) are a username and password, stored with Google Firebase. Your games, progress and settings are kept with your account so they follow you to other devices. Other Kairos players can see your profile: your username, when you joined and were last online, your totals and (unless you hide them) your last 10 games. Deleting your account (Theme › More › Account) deletes everything it keeps online.</p>
     <p><b>Open-source parts</b><br>
     Chess engine: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 17.1 (backup: Stockfish 10), GPL-3.0 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>), browser build by <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>.<br>
     Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a>, BSD-2-Clause.<br>
