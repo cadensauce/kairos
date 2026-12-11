@@ -388,7 +388,7 @@ function showHome() {
 }
 function showGames() {
   const games = store.get('games', []);
-  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
+  screen('games', `${pageHead('Your games', games.length ? 'Tap a game to see the full review.' : '')}<div class="gacts"><button class="btn sm" id="toImport">${I("share")} Import from Lichess or Chess.com</button><button class="btn sm" id="toAnalysis">${I("target")} Analysis board</button><button class="btn sm" id="toLookup">${I("users")} Look up a player</button></div>${linkedHtml()}<div class="list">${games.length ? games.map(gameRow).join('') : '<p class="sub" style="padding:24px 0">No games yet. Play a bot or a friend, and finished games show up here so you can review them.</p>'}</div>${watchedList()}`);
   bindGames();
   $$('[data-wg]').forEach(b => b.onclick = () => showReplay(+b.dataset.wg, true));
   $("#toImport").onclick = importSheet; $("#toAnalysis").onclick = () => showAnalysis(); $('#toLookup').onclick = () => showLookup();
