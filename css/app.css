@@ -1525,3 +1525,9 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 #tabs .nv span { white-space: nowrap; font-size: 11px; }
 @media (max-width: 360px) { #tabs .nv span { font-size: 10px; letter-spacing: -.01em; } }
 .lncard { width: 100%; margin-top: var(--s3); text-align: left; }
+/* Wide screens, Home: the main card stretches to the height of the cards beside it, and the board grows into the space. */
+@media (min-width: 1000px) {
+  .home2 { align-items: stretch; }
+  .home2 .hero2 { grid-template-columns: 1fr minmax(260px, 440px); }
+  .home2 .hero2 .hb { max-width: 440px; }
+}
