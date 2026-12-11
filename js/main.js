@@ -12,7 +12,7 @@ import { PUZZLES } from './puzzles.js?v=93';
 import { ENDGAMES } from './endgames.js?v=93';
 import { CLASSICS } from './classics.js?v=93';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=93';
-import { CHAT, nextLine } from './talk.js?v=93';
+import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound } from './talk.js?v=93';
 import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=93';
 
 // ---------- Helpers ----------
@@ -49,11 +49,14 @@ const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi
 const persOf = g => g?.bot === RIV ? (RPERS[pkey(rival().pers)] ? pkey(rival().pers) : 'funny') : pkey(S.bpers?.[botAt(g)?.name] || 'own');
 // A line for this moment. A bot with a personality always stays in character (never a generic line); a bot with its
 // own voice mixes its lines with friendly ones. nextLine never repeats a line until the whole list has been used.
+let heard = null; // the last line picked, with its rarity, for the speech card
 const botLine = (kind, shared = []) => {
   const pp = persOf(G), b = botAt(G), P = RPERS[pp];
-  const list = P ? [...(P[2][kind] || []), ...(CHAT[pp]?.[kind] || [])] : [...(VOICE[b?.name]?.[kind] || []), ...(CHAT.own[kind] || []), ...shared];
-  return nextLine((P ? pp : 'own:' + b?.name) + ':' + kind, list.length ? list : shared);
+  heard = talk(P ? pp : 'own', kind, P ? (P[2][kind] || []) : [...(VOICE[b?.name]?.[kind] || []), ...shared]);
+  return heard.t;
 };
+const sayLine = x => { if (!x) return; heard = x; say(x.t); };
+const huntKey = () => RPERS[persOf(G)] ? persOf(G) : 'own';
 // Talk during the game like a person across the table: small talk early, comments on your moves, who's ahead,
 // the endgame. Spaced out so it doesn't talk over itself.
 function chatter() {
@@ -668,10 +671,31 @@ function showRival() {
   $('#rvgo').onclick = playRival; $('#rvCust').onclick = rivalCustomize;
 }
 // ---------- Bot picker ----------
+// Line collection: every line a bot has said to you, by personality and rarity. Locked ones show how to find them.
+const HUNT_P = ['own', ...Object.keys(RPERS)];
+const pname = p => p === 'own' ? 'Normal' : RPERS[p][0];
+function linesTag() { let n = 0, t = 0; for (const p of HUNT_P) { const a = allLines(p); t += a.length; n += a.filter(x => hasFound(p, x.t)).length; } return `${n}/${t}`; }
+function showLines(p = S.linesP || 'own') {
+  if (!HUNT_P.includes(p)) p = 'own';
+  const all = allLines(p), d = dexOf(p), got = x => hasFound(p, x.t), sig = SIG[p];
+  const by = r => all.filter(x => x.r === r), cnt = r => `${by(r).filter(got).length}/${by(r).length}`;
+  const row = x => got(x) ? `<li class="ln ${x.r}"><p>${esc(x.t.replace(/\{p\}/g, 'piece'))}</p></li>` : `<li class="ln ${x.r} lock"><p>${x.how ? esc(x.how) : '???'}</p></li>`;
+  const commons = by('common'), cg = commons.filter(got);
+  const list = r => { const a = by(r), g = a.filter(got), n = a.length - g.length; return g.map(row).join('') + (n ? `<li class="ln ${r} lock"><p>${n} more ${r} line${n === 1 ? '' : 's'} to find. ${esc(a[0].how)}.</p></li>` : ''); };
+  screen('lines', `${topbar('Line collection')}<p class="sub pgsub">Every line a bot has said to you. Rare and epic lines turn up by chance. Legendary ones you have to earn.</p>
+    <div class="lseg">${HUNT_P.map(k => `<button data-lp="${k}" aria-pressed="${k === p}">${esc(pname(k))}</button>`).join('')}</div>
+    <div class="card lhead"><div class="grow"><b>${esc(pname(p))}</b><small>${esc(sig.nick)} · ${d.games} game${d.games === 1 ? '' : 's'} · ${d.wins} win${d.wins === 1 ? '' : 's'}</small></div>
+      <div class="lcount">${['legendary', 'epic', 'rare', 'common'].map(r => `<span class="rtag ${r}">${RARITY[r]} ${cnt(r)}</span>`).join('')}</div></div>
+    <h3 class="lh">Legendary</h3><ul class="lnlist">${by('legendary').map(row).join('')}</ul>
+    <h3 class="lh">Epic</h3><ul class="lnlist">${list('epic')}</ul>
+    <h3 class="lh">Rare</h3><ul class="lnlist">${list('rare')}</ul>
+    <h3 class="lh">Common <small>${cg.length}/${commons.length}</small></h3><ul class="lnlist">${cg.map(row).join('') || '<li class="ln lock"><p>Play this personality to start finding lines.</p></li>'}</ul>`, { nav: 'bots' });
+  document.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => { S.linesP = b.dataset.lp; save(); showLines(b.dataset.lp); });
+}
 function showBots() {
   engine.start().catch(() => {}); botEngine.start().catch(() => {});
   screen('bots', `${pageHead('Play', 'Pick a bot to play.')}
-    <div class="playlinks"><button class="btn" id="toRival">${I('target')}<span>Rival</span><small>${rivalTag()}</small></button><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button></div>
+    <div class="playlinks"><button class="btn" id="toRival">${I('target')}<span>Rival</span><small>${rivalTag()}</small></button><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button><button class="btn" id="toLines">${I('book')}<span>Line collection</span><small>${linesTag()}</small></button></div>
     <div class="botwrap">
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
@@ -680,7 +704,7 @@ function showBots() {
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small>${b.lvl === 5 ? '<small class="vhard">Very hard</small>' : ''}</button>` : '').join('')}</div></div>`).join('')}</div>
     </div>`, { wide: true });
-  $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
+  $('#toFriend').onclick = showFriend; $('#toLines').onclick = () => showLines(); $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div>${b.lvl === 5 ? `<p class="vhnote"><b>Very hard.</b> Almost nobody beats ${b.name}, even strong players. New here? Start with a bot near your level, or try your Rival.</p>` : ''}<div class="bubble pop">${esc(b.greet)}</div></div>`;
@@ -1245,7 +1269,7 @@ function startGame(cfg) {
   if (G.mode !== 'online') saveCurrent();
   sound.play('start'); showGame(); board?.deal();
   if (G.mode === 'online') pushWatch();
-  if (G.mode === 'bot') { const pp = persOf(G); say(G.bot === RIV || !RPERS[pp] ? botAt(G).greet : nextLine(pp + ':greet', [...(RPERS[pp][2].greet || []), ...(CHAT[pp]?.open || [])])); maybeBot(); prepCoach(); }
+  if (G.mode === 'bot') { const pp = persOf(G); if (G.bot !== RIV && RPERS[pp] && !metBefore(pp)) sayLine(signature(pp, 'first')); else if (G.bot === RIV || !RPERS[pp]) say(botAt(G).greet); else say(botLine('open', RPERS[pp][2].greet)); maybeBot(); prepCoach(); }
 }
 function resumeGame() {
   const cur = store.get('current', null); if (!cur) return showHome();
@@ -1350,7 +1374,8 @@ function drawSay() {
   const b = botAt(G), key = G.bubble + G.bubOld;
   if (el.dataset.k === key) return; el.dataset.k = key;
   el.className = 'saycard' + (G.bubOld ? ' old' : ' fresh');
-  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}</b><p>${esc(G.bubble)}</p></div>`;
+  const r = G.bubRar, tag = r && r.r !== 'common' ? `<span class="rtag ${r.r}">${RARITY[r.r]}${r.isNew ? ' · New' : ''}</span>` : '';
+  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}</b>${tag}<p>${esc(G.bubble)}</p></div>`;
 }
 function drawStrips() {
   if (view !== 'game' || !board) return;
@@ -1546,7 +1571,8 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'bot') {
     if (byUser) {
       clearTimeout(G.thinkT);
-      if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
+      if (mv.captured === 'q' && !G.sigQ) { G.sigQ = 1; sayLine(signature(huntKey(), 'queen')); }
+      else if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
       else if (mv.captured && VAL[mv.captured] === 3) say(botLine('minorL').replace('{p}', NAME[mv.captured]));
       else if (C.inCheck() && Math.random() < .6) say(botLine('checked'));
       else if (mv.flags.includes('k') || mv.flags.includes('q')) say(botLine('castle'));
@@ -1582,7 +1608,13 @@ function finish(result, reason, quiet) {
   if (G.mode !== 'online') store.set('current', null);
   if (G.mode === 'online') { pushWatch(); if (link?.isHost && G.link) link.saveGame(G.link, watchMsg()); }
   sound.play('end'); hideCoach();
-  if (G.mode === 'bot') { const o = outcome(G); say(o === 'win' ? botLine('lose', LINES.botLoses) : o === 'loss' ? botLine('win', LINES.botWins) : pick(LINES.draw)); }
+  if (G.mode === 'bot') {
+    const o = outcome(G), hk = huntKey();
+    if (o === 'loss' && C.isCheckmate()) sayLine(signature(hk, 'finish'));
+    else say(o === 'win' ? botLine('lose', LINES.botLoses) : o === 'loss' ? botLine('win', LINES.botWins) : botLine('draw', LINES.draw));
+    const got = gameDone(hk, { won: o === 'win', boss: botAt(G)?.lvl === 5 && G.bot !== RIV });
+    if (got.length) setTimeout(() => { sayLine(got[0]); toast('Legendary line unlocked! See it in Play › Line collection.'); }, 3500);
+  }
   if (G.mode !== 'local') markDay(1500);
   if (view === 'game') { drawStrips(); drawControls(); }
   if (outcome(G) === 'win' || (G.mode === 'local' && result !== '1/2-1/2')) setTimeout(confetti, 300);
@@ -1644,6 +1676,7 @@ function rematch() {
 }
 function say(text) {
   if (!G || !text) return;
+  G.bubRar = heard && text.startsWith(heard.t.split('{p}')[0]) ? heard : null; heard = null;
   G.bubble = text; G.bubOld = false; G.lastTalk = G.sans.length; clearTimeout(G.bubT);
   // After a while the line fades back but stays, so the space under the board never jumps around.
   G.bubT = setTimeout(() => { if (G && G.bubble === text) { G.bubOld = true; drawSay(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
@@ -5086,6 +5119,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Play › Line collection',
+    what: 'Every personality now has about 300 lines, and each has its own nickname, a first-meeting line, a finisher and a big moment when you take its queen. Rare and epic lines turn up by chance. Legendary ones you earn, like beating a Very hard bot. Everything a bot says to you is saved.',
+    how: 'Play bots with different personalities, then open Play › Line collection to see what you have found and what is still locked.' },
   { v: '0.71', title: 'Bots talk more', go: () => showBots(), where: 'Any bot game',
     what: 'Bots now chat through the whole game: small talk, comments on your moves, trades, checks and who is ahead. Lines never repeat until a bot has used them all, and bots with a personality always stay in character.',
     how: 'Just play. Pick a personality in Play › Game settings. What they say shows in a card next to the board.' },

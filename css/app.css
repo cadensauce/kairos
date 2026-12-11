@@ -1494,3 +1494,25 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 #sayBox.saycard.old { opacity: .55; }
 @keyframes sayin { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
 ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: none; }   /* plain bullet list, no box around it */
+
+/* Line collection (0.72): rarity tags, small flat accents only */
+.rtag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.rtag.rare { color: #5b9bd5; border-color: color-mix(in srgb, #5b9bd5 45%, transparent); }
+.rtag.epic { color: #a77bd8; border-color: color-mix(in srgb, #a77bd8 45%, transparent); }
+.rtag.legendary { color: #d4a73c; border-color: color-mix(in srgb, #d4a73c 50%, transparent); }
+#sayBox.saycard .rtag { margin: 2px 0 4px; }
+.lseg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s3); }
+.lseg button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.lseg button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.lhead { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.lhead small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.lcount { display: flex; flex-wrap: wrap; gap: 6px; }
+.lh { margin: var(--s4) 0 var(--s2); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lh small { font-weight: 400; margin-left: 6px; }
+.lnlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ln { padding: 10px 14px; border-radius: 12px; background: var(--panel); border-left: 3px solid var(--line); }
+.ln p { margin: 0; font-size: var(--fs-sm); }
+.ln.rare { border-left-color: #5b9bd5; }
+.ln.epic { border-left-color: #a77bd8; }
+.ln.legendary { border-left-color: #d4a73c; }
+.ln.lock p { color: var(--muted); font-style: italic; }
