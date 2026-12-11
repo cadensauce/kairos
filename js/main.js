@@ -2037,6 +2037,21 @@ function summarize(g, det) {
 // Summaries take up to a second per game (several on a slow laptop), so a background worker works them out one game
 // at a time and the page never freezes; Home or Progress redraws once they're all done. Summaries from a newer
 // version (synced from another device) are kept, and a game that can't be summarized isn't tried again.
+// Move-by-move details of a whole game, worked out in a background worker so the page never freezes (a long game takes
+// half a second on a fast computer and several seconds on a Chromebook). Falls back to the page if workers aren't there.
+let anW = null, anN = 0; const anP = new Map();
+function analyzeOff(sans, start, ev, opp, book) {
+  if (!anW) try {
+    anW = new Worker(new URL('./sumworker.js?v=83', import.meta.url), { type: 'module' });
+    anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
+    anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
+  } catch { anW = null; }
+  if (!anW) { const rp = replay(sans, start), det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, opp, 0, book); return Promise.resolve({ det, acc: sideAcc(det) }); }
+  const id = 'a' + (++anN);
+  return new Promise((res, rej) => { anP.set(id, { res, rej }); anW.postMessage({ id, sans, start, ev, opp, book }); });
+}
+const DET = new Map();   // game id → details, for the "your mistakes" drill
+const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g))).det); return DET.get(k); };
 const SUM_V = 4, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
@@ -2482,7 +2497,7 @@ async function autoCheck() {
         else { const e = await evaluate(rp.fens[i], 'depth 12 movetime 500', stop, 2); if (!e) throw 'stop'; ev.push(e); }
         AC.i = Math.min(i + 1, AC.m); chkShow();
       }
-      const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, oppNameOf(g), 0, bookPly(g));
+      const det = (await analyzeOff(g.sans, g.start, ev, oppNameOf(g), bookPly(g))).det;
       const all = store.get('games', []), j = all.findIndex(x => x.id === g.id);
       if (j >= 0 && all[j].review?.v !== 3) { all[j].review = { v: 3, ev }; all[j].acc = sideAcc(det); all[j].sum = summarize(all[j], det); store.set('games', all); done++; }
       if (det.some(d => d?.cls === 'brilliant' && mine(g).has(d.mover)) && g.mode !== 'import') feat('brilliant');
@@ -3054,10 +3069,14 @@ async function nextDrill() {
   await sleep(30);
   let p;
   if (D.id === 'mine') {
-    const pool = [];
-    for (const g of store.get('games', [])) {
-      if (g.review?.v !== 3) continue;
-      const rp = replay(g.sans, g.start), det = analyzeGame(rp.fens, rp.moves, rp.legal, g.review.ev, oppNameOf(g), 0, bookPly(g));
+    const pool = [], me = D;
+    // Games in random order, stopping once there are a few positions: quick even with hundreds of games.
+    const gs = store.get('games', []).filter(g => g.review?.v === 3).sort(() => Math.random() - .5);
+    for (const g of gs) {
+      if (pool.length >= 6) break;
+      let det; try { det = await detOf(g); } catch { continue; }
+      if (D !== me || view !== 'drill') return;
+      const rp = replay(g.sans, g.start);
       det.forEach((d, i) => { if (mine(g).has(d.mover) && ['blunder', 'mistake', 'miss', 'missedWin'].includes(d.cls)) pool.push({ fen: rp.fens[i], ev0: g.review.ev[i], san: rp.moves[i].san, best: d.bestSan, why: d.goodWhy }); });
     }
     if (!pool.length) { $('#dans').innerHTML = `<p class="sub">No mistakes to practice yet. Play a game, open its review, and the positions where you went wrong show up here.</p>`; $('#dctl').innerHTML = `<button class="btn primary" id="dplay">${I('play')} Play a bot</button>`; $('#dplay').onclick = showBots; return; }
@@ -3849,7 +3868,7 @@ async function projOther(key, p, games, site) {
         else { const e = await evaluate(rp.fens[i], `depth 10 movetime ${mt}`, stale, 2); if (!e) throw 'stop'; ev.push(e); }
       }
       const book = (() => { try { return bookPly({ sans: g.sans, start: g.start }); } catch { return 0; } })();
-      const det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, 'Opponent', 0, book), mv = det.filter(d => d.mover === g.user);
+      const det = (await analyzeOff(g.sans, g.start, ev, 'Opponent', book)).det, mv = det.filter(d => d.mover === g.user);
       const acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, r = { acc, n: mv.length, gr: otherGameRating(acc, mv.length, g.oppRating, s) };
       if (g.ext) PEG[g.ext] = r; rows.push({ g, s, opp: g.oppRating, ...r });
     }
