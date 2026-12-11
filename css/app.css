@@ -1583,3 +1583,15 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
   .ttabs button { padding: 9px 4px; border: 1px solid var(--line); border-radius: var(--r-in); }
   .ttabs button.on, html[data-look] .ttabs button.on { border-color: var(--text); background: var(--panel-2); }
 }
+@media (max-width: 420px) { .top .title .tsty { display: none; } }
+@media (max-width: 420px) { .oprow2 .opn { width: 44px; } .oprow2 .ops { width: 46px; } .oph { letter-spacing: .02em; } }
+#sayBox:empty, #rpbar:empty { display: none; }
+.pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-right: 8px; } .grow:has(> .pname) { min-width: 0; }
+.pname:not(:has(*)) { display: block; }
+/* Long names never push the page wider: list titles end in "...", and the Home play button drops its rating chip on very narrow phones. */
+.row .grow { min-width: 0; }
+.row .grow > b { overflow-wrap: anywhere; }
+#qPlay { max-width: 100%; min-width: 0; }
+@media (max-width: 360px) { #qPlay .chip { display: none; } }
+.cta2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 400px) { .cta2 { grid-template-columns: 1fr; } }

@@ -390,7 +390,7 @@ function showHome() {
     ? `<button class="btn primary big" id="cont">${I('play')} Continue ${esc(curName)} <span class="chip dark">move ${Math.floor(cur.sans.length / 2) + 1}</span></button>
        <div class="cta2"><button class="btn" id="qPlay">New game</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`
     : `<button class="btn primary big" id="qPlay">${I('play')} Play ${b.name} <span class="chip dark">${eloText(b)}</span></button>
-       <div class="cta2"><button class="btn" data-nav2="bots">Choose a bot</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`;
+       <div class="cta2"><button class="btn" data-nav2="bots">${I('bot')} Choose a bot</button><button class="btn" id="qFriend">${I('users')} Play a friend</button></div>`;
   screen('home', `
     ${showGetApp() && !store.get('appDismissed', 0) ? `<div class="card getapp"><span class="mark">${KN()}</span><span class="grow"><b>Get the Kairos app</b><small>Full screen, works offline.</small></span><button class="btn primary sm" id="getApp">Get it</button><button class="ib" id="noApp" aria-label="Not now">${I('x')}</button></div>` : ''}
     ${showWinApp() && !store.get('winDismissed', 0) ? `<div class="card getapp winapp"><span class="mark">${KN()}</span><span class="grow"><b>Kairos for Windows</b><small>Updates itself. Free.</small></span><a class="btn sm" href="get.html?windows">Download</a><button class="ib" id="noWin" aria-label="Don't show again">${I('x')}</button></div>` : ''}
@@ -1024,7 +1024,7 @@ function showReplay(id, watched = false, given = null) {
         <div class="nav"><button class="btn" data-rp="first" aria-label="Start">${I('first')}</button><button class="btn" data-rp="prev" aria-label="Previous move">${I('back')}</button><button class="btn primary" data-rp="play" id="rpPlay" aria-label="Play or pause"></button><button class="btn" data-rp="next" aria-label="Next move">${I('next')}</button><button class="btn" data-rp="last" aria-label="End">${I('last')}</button></div>
       </div>
       <aside class="side">
-        <div class="sidehead"><b>${esc(names.w)} vs ${esc(names.b)}</b><span class="sub">${new Date(g.date).toLocaleDateString()} · ${g.result === '1/2-1/2' ? 'Draw' : g.result === '1-0' ? esc(names.w) + ' won' : esc(names.b) + ' won'}</span></div>
+        <div class="sidehead"><b>${esc(names.w)} vs ${esc(names.b)}</b><span class="sub">${new Date(g.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${g.result === '1/2-1/2' ? 'Draw' : g.result === '1-0' ? esc(names.w) + ' won' : esc(names.b) + ' won'}</span></div>
         <div class="opf"><span class="opl">Speed</span>${seg('rpsp', SPEEDS, String(RP.speed))}</div>
         <div id="rpbar"></div><div id="sayBox" aria-live="polite"></div><div id="rpinfo"></div>
         <div class="movelist" id="moves"></div>
@@ -1321,7 +1321,7 @@ function watchShareSheet() {
 }
 function showGame() {
 
-  const title = G.mode === 'bot' ? `${G.place ? `Placement ${G.place} of 3` : `vs ${botAt(G).name}`}${G.c960 ? ' · Chess960' : G.style ? ` · ${STYLES[G.style][0]}` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
+  const title = G.mode === 'bot' ? `${G.place ? `Placement ${G.place} of 3` : `vs ${botAt(G).name}`}${G.c960 ? '<span class="tsty"> · Chess960</span>' : G.style ? `<span class="tsty"> · ${STYLES[G.style][0]}</span>` : ''}` : G.mode === 'local' ? 'Two players' : 'vs ' + esc(G.oppName || 'Friend');
   screen('game', `${topbar(title, `${G.mode === 'online' && G.code ? `<button class="ib" id="watchShare" aria-label="Share a link to watch">${I('share')}</button>` : ''}<button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
@@ -2633,7 +2633,7 @@ const AREAS = {
   opening: { title: 'Openings', why: 'You lose the most ground in the first moves of the game.', tip: 'Learn one opening as White and one as Black, then play them until the first moves feel automatic.',
     acts: [['Play an opening position', () => practiceOpening()], ['Learn openings', () => showOpenings()]] },
   middlegame: { title: 'Middlegame decisions', why: 'Your accuracy drops once the pieces are out.', tip: 'Before each move, check every check, capture and threat for both sides.',
-    acts: [['Play a middlegame position', () => practiceFen(SITUATIONS.find(s => s.id === 'quiet').fen, 'Middlegame practice')], ['Before every move', () => showSituation('cct')]] },
+    acts: [['Play a middlegame position', () => practiceFen(SITUATIONS.find(s => s.id === 'quiet').fen, 'Middlegame practice')], ['Lesson: Before every move', () => showSituation('cct')]] },
   endgame: { title: 'Endgames', why: 'Games slip away when only a few pieces are left.', tip: 'Bring your king to the middle and push passed pawns.',
     acts: [['Play an endgame position', () => practiceFen(ENDPOS[Math.floor(Math.random() * ENDPOS.length)], 'Endgame practice')], ['Endgame tips', () => showSituation('endgame')]] },
   hang: { title: 'Leaving pieces unprotected', why: 'Pieces get taken for free.', tip: 'Before every move ask: what can my opponent take after this?',
@@ -2647,7 +2647,7 @@ const AREAS = {
   lowTime: { title: 'Time trouble', why: 'Your moves get much worse when your clock runs low.', tip: 'Play the opening moves you know quickly, and save your thinking time for the hard moments.',
     acts: [['Puzzle Sprint', () => startSprint()], ['Play a bot', () => showBots()]] },
   rush: { title: 'Moving too fast', why: 'Many of your mistakes come from moving almost instantly.', tip: 'Before each move, take three seconds: what does my opponent threaten, and what can they take after my move?',
-    acts: [['Before every move', () => showSituation('cct')], ['Replay your own mistakes', () => startDrill('mine')]] },
+    acts: [['Lesson: Before every move', () => showSituation('cct')], ['Replay your own mistakes', () => startDrill('mine')]] },
   allowedMate: { title: 'King safety', why: 'Your king gets trapped and mated.', tip: 'Castle early and keep a few pawns in front of your king.',
     acts: [['Play a king-safety position', () => practiceFen(SITUATIONS.find(s => s.id === 'king').fen, 'King safety practice')], ['King safety tips', () => showSituation('king')]] },
 };
@@ -3185,7 +3185,7 @@ function spNext() {
 }
 function spPlay(uci) {
   const m = SP.c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-  SP.last = { from: m.from, to: m.to }; board.set(SP.c.fen(), { last: SP.last, check: checkOf(SP.c) }); moveSound(m, SP.c); return m;
+  SP.last = { from: m.from, to: m.to }; if (!board || view !== 'sprint') return m; board.set(SP.c.fen(), { last: SP.last, check: checkOf(SP.c) }); moveSound(m, SP.c); return m;
 }
 async function spMove(from, to, promotion) {
   const S0 = SP; if (!S0 || S0.busy || S0.over) return;
@@ -3267,6 +3267,7 @@ function solvePuzzle(pz, daily = false, review = false) {
 function pzPlay(uci) {
   const m = PZS.c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   PZS.last = { from: m.from, to: m.to };
+  if (!board || view !== 'puzzle') return m;
   board.set(PZS.c.fen(), { last: PZS.last, check: checkOf(PZS.c) }); board.setArrows([]); moveSound(m, PZS.c); return m;
 }
 const pzMsg = h => { const el = $('#pzmsg'); if (el) el.innerHTML = h; };
