@@ -448,7 +448,7 @@ const RIV = 100, RLIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStreng
 const rival = () => ({ place: [], elo: null, start: null, w: 0, l: 0, d: 0, hist: [], ...store.get('rival', {}) });
 function rivalBot(elo, place) {
   elo = clamp(Math.round(+elo || 1200), 250, 3100);
-  const b = { name: rname(), icon: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : pick(rpers()[2].greet || ['']) };
+  const b = { name: rname(), icon: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : rivalHello() };
   if (elo >= 1350) return { ...b, opts: RLIM(elo), go: `movetime ${Math.round(500 + Math.min(1, (elo - 1350) / 1750) * 1500)}` };
   // Below that it plays like the human-like bots (Io to Helios), with its settings blended between the two nearest.
   const P = [[250, 260, .45], [400, 170, .65], [600, 110, .8], [800, 70, .88], [1000, 42], [1200, 24], [1350, 14]];
@@ -460,7 +460,7 @@ function rivalBot(elo, place) {
 const RPERS = {
   funny: ['Funny', 'Jokes around the whole game.', { greet: ['Ready? I stretched my pawns and everything.', 'I had coffee. My pieces are very awake.', "Let's play! Loser has to explain how the horse moves."], win: ['I won! Someone call my mom.', "Victory dance! You can't see it, but it's happening.", 'Good game! My pieces would like a raise.'], lose: ['I lost? I demand a recount.', "Well played! I'll be in my corner, sulking.", 'You win! I let you. Definitely. Probably.'], take: ['Your {p}? Finders keepers!', "Ooh, a {p}! I'm starting a collection.", 'That {p} looked lonely. I gave it a home.'], lost: ['My {p}! It had a family!', 'Hey! I was using that {p}!', 'Goodbye, {p}. You were too beautiful for this board.'], oops: ["Oh! Is that a gift? You shouldn't have!", 'Did your cat just walk on the board?', 'Interesting move. Very... interesting.'], wow: ['Whoa! Did you practice that in a mirror?', "Okay, that was cool. Don't tell anyone I said that."], check: ['Check! Knock knock.', 'Check! Your king should call a lawyer.'] }],
   rude: ['Rude', 'Funny-rude: laughs and brags when you slip up. All in fun.', { greet: ['Oh good, my favorite punching bag.', 'Back for another lesson? Take notes.', 'Try to last more than 20 moves this time.'], win: ['Ha! Too easy. Want me to play blindfolded next time?', "And that's why I'm the main character.", 'GG. Mostly G for me.'], lose: ["Ugh. Fine. Enjoy it, it won't happen again.", 'Lucky. Pure luck. Rematch. Now.', 'I was testing you. You passed. Barely.'], take: ['Yoink! Thanks for the {p}.', 'Your {p} is mine now. Say bye-bye.', "Forgot about your {p}? I didn't."], lost: ["Whatever, I didn't even like that {p}.", 'Okay, okay. One lucky {p}.', "Enjoy the {p}. It's the last thing you'll get."], oops: ['HAHA! Did you mean to do that?', "LOL. I'll take that, thanks!", 'Wow. Bold move. Bad, but bold.', "Hahaha! Okay, now I'm awake."], wow: ['Hmph. Even a broken clock is right twice a day.', "Okay, fine, that was good. Don't get used to it."], check: ['Check! Run, little king.', 'Check! Scared yet?'] }],
-  motivating: ['Motivating', 'Cheers you on, win or lose.', { greet: ["Let's go! Every game makes you stronger.", "Focus up. You've got this!", 'Big game. Play your best moves!'], win: ['Good game! Check the review and come back stronger.', "I got this one, but you're getting closer. Keep going!"], lose: ['You earned that win. Proud of you!', "That's how it's done! Keep that energy."], take: ['Got your {p}! Shake it off and keep fighting.', 'Lost a {p}? Champions bounce back.'], lost: ['Great catch, taking my {p}!', 'Nice! You spotted my {p}.'], oops: ['Mistakes happen. Breathe and find the next good move.', "Don't worry about it. Next move, full focus."], wow: ["Yes! That's a great move!", 'Brilliant! Keep thinking like that!'], check: ['Check! Stay calm and find the answer.'] }],
+  motivating: ['Motivating', 'Deep, calm words that push you to grow.', { greet: ["The board doesn't care how you played yesterday. Only this move matters.", "Champions aren't made in the wins. They're made in moments like this.", 'Play with patience. Strength is quiet before it shows.'], win: ["I won today. But what you learned, I can't take from you.", "A loss is a lesson you haven't finished reading. The review has the rest."], lose: ['You earned that. Remember this feeling, and chase it again.', 'That win was built from every game you lost before it.'], take: ['You lost a {p}. Not the game. Keep fighting.', "A {p} is gone. Your fight isn't."], lost: ["You saw my {p}. That's what focus looks like.", 'Taking my {p} was earned, not given.'], oops: ['Every great player has made that move. What matters is the next one.', "Breathe. One mistake doesn't write the ending."], wow: ["That's the move of someone who's growing.", 'Yes! Trust that part of you.'], check: ['Check. Pressure shows what we are made of.'] }],
   cocky: ['Cocky', 'Sure it will win. Every time.', { greet: ["Don't worry, I'll go easy on you. Maybe.", 'Ah, a challenger. How cute.', "You know I'm going to win, right?"], win: ["As expected. I'm just that good.", "Another win for the champion. That's me."], lose: ['Huh. I must have been distracted.', "Enjoy it. It won't happen twice."], take: ['Your {p}? Way too easy.', "Thanks for the {p}. Knew you'd hand it over."], lost: ["I let you have that {p}. It's called strategy.", 'My {p}? All part of my plan.'], oops: ['Ha! Saw that coming a mile away.', "Called it. I knew you'd do that."], wow: ['Not bad. For you.', "Okay, that was decent. I'd have found it faster."], check: ['Check. Obviously.', "Check. I'm just too good."] }],
   kind: ['Kind', 'Gentle and encouraging.', { greet: ['Hi! I hope you have a fun game.', "Good luck! Let's both play our best."], win: ['Good game! You played some really nice moves.', "Thanks for the game! You're getting better."], lose: ['Well played! You deserved that win.', 'Great game! You beat me fair and square.'], take: ['Sorry about your {p}!', "I took your {p}. Keep going, you're doing fine!"], lost: ['Nice job taking my {p}!', 'Good eye! My {p} is gone.'], oops: ["Oh no! Don't worry, it happens to everyone.", 'Hmm, you might want to look at that one in the review.'], wow: ['What a lovely move!', 'That was really clever!'], check: ['Check! Careful with your king.'] }],
 };
@@ -481,6 +481,67 @@ function rivalCustomize() {
   const show = () => { const p = RPERS[pers], line = p[2].greet?.[0]; sh.querySelector('#rvPersT').innerHTML = `${esc(p[1])}${line ? ` <i>“${esc(line)}”</i>` : ''}`; sh.querySelector('#rvStyleT').textContent = STYLES[style][1]; };
   bindSeg('rvPers', v => { pers = v; show(); }); bindSeg('rvStyle', v => { style = v; show(); }); show();
   sh.querySelector('#rvSave').onclick = () => { const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
+}
+// Your rival remembers your games: results, and the kinds of blunders you make. Each personality brings them up its own way.
+// {what} = the blunder in words, {when} = 'last game' / '3 games ago', {w} {l} = your wins and losses vs it, {w5} {n5} = of the last 5.
+const RMEM = {
+  funny: { won: ["You beat me last time. I've been practicing. Mostly in my dreams.", 'Last game you won. I told everyone it was a draw.'], lost: ["I won last time! I'm still doing the victory dance.", 'Remember last game? Because I do. Fondly.'], drew: ['We drew last time. Today someone wins. Probably me. Maybe.'], score: ["Our score: you {w}, me {l}. I'm counting, obviously."], habit: ["Fun fact: you keep {what}. Let's see if today's different!"],
+    again: ['{What} again? Is this a tradition now? You did it {when} too!', 'Déjà vu! {What}, just like {when}.'],
+    good: ['{What} again! Did you bring notes from {when}?', 'Okay, show-off. {What}, just like {when}.'], best: ['Remember your {what} {when}? I still have nightmares.'] },
+  rude: { won: ["You won last time. Enjoy the memory, it's all you've got.", 'Last game was a fluke. Today I fix that.'], lost: ['Remember last game? I do. HAHA.', 'Back after last time? Brave. Or forgetful.'], drew: ['A draw last time. Today I actually try.'], score: ["You've won {w5} of our last {n5}. Don't get comfy."], habit: ["Still {what}? Let's find out. I'm ready to laugh."],
+    again: ['HAHAHA! {What} AGAIN?! You did the exact same thing {when}!', 'Oh, this is a classic. {What}, just like {when}. Never change.', '{What} again. I remember {when}. Do you?'],
+    good: ["Of course you'd play that. You did the same thing {when}.", 'Ugh, {what} again? Yeah, yeah, I remember {when}.', 'Of course. {What} again. Showing off since {when}.'], best: ["You got lucky with {what} {when}. Won't happen again."] },
+  motivating: { won: ["You won last time. Don't defend that victory. Build on it.", 'Last time you rose. Today, rise higher.'], lost: ['Last game didn\'t go your way. Every master was once beaten by someone they later passed.', "You lost last time. That's not where your story ends. It's where it turns."], drew: ['We drew last time. Balance is where growth begins. Tip the scale.'], score: ["{w} wins, {l} losses. The record doesn't define you. What you learn from it does."], habit: ["{What} has cost you before. Notice it today, and you've already won something."],
+    again: ["{What} again, like {when}. That's not failure. It's a signpost: your next level is hiding right here.", 'You did this {when} too. The mistakes we repeat are lessons still waiting for us. Find this one in the review.'],
+    good: ["{What}, just like {when}. This isn't luck anymore. It's who you're becoming.", 'You found it again. What you practice, you become.'], best: ['{When}, you found {what}. That player is still in you. Bring them out.'] },
+  cocky: { won: ['You won last time? Must have been my day off.', "Last game was a gift. Don't expect another."], lost: ['Remember last time? Same thing today.', 'I won last game. Spoiler: I win this one too.'], drew: ['A draw last time. I was being generous.'], score: ["Our record: {w} for you, {l} for me. Numbers don't lie."], habit: ['I know your weakness: {what}. Just saying.'],
+    again: ["{What}? Again? I remember it from {when}. Clearly you don't.", 'Predictable. {What}, same as {when}.'],
+    good: ['{What}? I saw you do it {when}. I was ready. Mostly.', "Fine. {What} again. I'll admit it, you're learning."], best: ["Your {what} {when}? Beginner's luck."] },
+  kind: { won: ["You won last time! I've been looking forward to our rematch.", "Great game last time. Let's have another good one."], lost: ['Last game was a tough one. I think today could be different!'], drew: ['We drew last time. Such a close match!'], score: ["We've played {n} games now. Thanks for being my rival!"], habit: ['{What} was tricky for you before. Keep an eye out for it today!'],
+    again: ["Oh no, {what} again, like {when}. You're close to beating this habit!", "This happened {when} too. Let's look at it in the review."],
+    good: ["{What} again! You did that {when} too. You're really getting good at this!", 'I remember that from {when}. So proud of you!'], best: ['I still remember your {what} {when}. That was amazing!'] },
+};
+const RWHAT = { 'hang:q': 'hanging your queen', 'hang:r': 'hanging a rook', 'hang:b': 'hanging a bishop', 'hang:n': 'hanging a knight', hang: 'leaving pieces hanging', missedWin: 'missing free material', missedMate: 'missing checkmate', allowedMate: 'walking into checkmate', missedFork: 'missing a fork', 'g:brilliant': 'a brilliant move', 'g:great': 'the one move that worked', 'g:fork': 'a fork', 'g:mate': 'a checkmate' };
+const fill = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => { const lk = k[0].toLowerCase() + k.slice(1), v = o[k] ?? o[lk]; return v == null ? m : k !== lk ? String(v)[0].toUpperCase() + String(v).slice(1) : v; });
+const rmemLines = () => RMEM[persOf({ bot: RIV })] || RMEM.funny;
+// The rival's greeting: often about your history together, otherwise its usual hello.
+function rivalHello() {
+  const r = rival(), m = r.mem || [], L = rmemLines();
+  if (!m.length || Math.random() < .35) return pick(rpers()[2].greet || ['']);
+  const last5 = m.slice(0, 5), o = { w: m.filter(g => g.s === 1).length, l: m.filter(g => g.s === 0).length, n: m.length, w5: last5.filter(g => g.s === 1).length, n5: last5.length };
+  const cnt = {}; m.slice(0, 10).forEach(g => (g.bl || []).forEach(k => cnt[k] = (cnt[k] || 0) + 1));
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  const opts = [L[m[0].s === 1 ? 'won' : m[0].s ? 'drew' : 'lost']];
+  if (m.length >= 3) opts.push(L.score);
+  if (top && top[1] >= 2 && RWHAT[top[0]]) opts.push(L.habit.map(t => fill(t, { what: RWHAT[top[0]] })));
+  const gi = m.findIndex(g => (g.gd || []).some(k => k === 'g:brilliant' || k === 'g:mate' || k === 'g:fork'));
+  if (gi >= 0) { const k = ['g:brilliant', 'g:mate', 'g:fork'].find(x => m[gi].gd.includes(x)); opts.push(L.best.map(t => fill(t, { what: RWHAT[k], when: gi === 0 ? 'last game' : `${gi + 1} games ago` }))); }
+  return fill(pick(pick(opts)), o);
+}
+// During a rival game: you just made a blunder of this kind. If you made it in an earlier game, the rival brings it up (once per kind per game).
+function rivalRepeat(key) {
+  if (!RWHAT[key] || (G.repSaid ||= []).includes(key)) return false;
+  const m = rival().mem || [], ago = m.findIndex(g => [...(g.bl || []), ...(g.gd || [])].includes(key));
+  if (ago < 0) return false;
+  G.repSaid.push(key);
+  say(fill(pick(rmemLines()[key.startsWith('g:') ? 'good' : 'again']), { what: RWHAT[key], when: ago === 0 ? 'last game' : `${ago + 1} games ago` })); return true;
+}
+// What your rival remembers about you, shown on the Rival screen.
+function rivalMemCard(r) {
+  const m = r.mem || []; if (!m.length) return '';
+  const cnt = (f) => { const c = {}; m.forEach(g => (g[f] || []).forEach(k => RWHAT[k] && (c[k] = (c[k] || 0) + 1))); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+  const good = cnt('gd'), bad = cnt('bl');
+  let st = 0; for (const g of m) { if (g.s === 1) st++; else break; }
+  const row = (l, v) => `<div><span class="opl">${l}</span><b>${v}</b></div>`;
+  return `<div class="card rvmem"><b>What ${esc(rname())} remembers</b><div class="rvmemg">
+    ${row('Games together', m.length)}${row('Your win streak', st)}
+    ${row('Your best moments', good.length ? esc(good.slice(0, 2).map(([k, n]) => `${RWHAT[k]} (${n}×)`).join(', ')) : 'Not yet')}
+    ${row('Habit to watch', bad.length && bad[0][1] >= 2 ? esc(`${RWHAT[bad[0][0]]} (${bad[0][1]}×)`) : 'None yet')}</div></div>`;
+}
+function rivalRemember(rec, bl, gd) {
+  const r = rival(), o = outcome(rec);
+  r.mem = [{ d: rec.date, s: o === 'win' ? 1 : o === 'draw' ? .5 : 0, bl: [...new Set(bl || [])], gd: [...new Set(gd || [])] }, ...(r.mem || [])].slice(0, 30);
+  store.set('rival', r);
 }
 const botAt = g => g?.bot === RIV ? rivalBot(g.relo, g.place) : BOTS[g?.bot];
 // The next rival game: placement 1 is at ~1200, then each one is set by how you played so far.
@@ -516,7 +577,7 @@ function rivalAfter(rec, accs) {
 function rivalForfeit(pc) {
   const rec = { id: pc.id, mode: 'bot', bot: RIV, relo: pc.relo, place: pc.place, user: pc.user, sans: pc.sans, start: null, result: pc.user === 'w' ? '0-1' : '1-0', reason: 'Resigned', date: Date.now(), hints: 0, undos: 0, mt: [] };
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150)); store.set('current', null);
-  rivalAfter(rec, pc.accs); toast('Placement game counted as a loss.');
+  rivalAfter(rec, pc.accs); rivalRemember(rec, pc.rblun, pc.rgood); toast('Placement game counted as a loss.');
 }
 function playRival() {
   const cur = store.get('current', null);
@@ -532,6 +593,7 @@ function showRival() {
   const steps = `<div class="rvsteps">${[0, 1, 2].map(i => { const p = r.place[i]; return `<div class="${p ? 'done' : i === n ? 'now' : ''}"><span class="opl">Game ${i + 1}</span><b>${p ? res(p.s) : i === n ? (going ? 'Playing' : 'Next') : '–'}</b>${p?.acc != null ? `<small>${p.acc}% accuracy</small>` : ''}</div>`; }).join('')}</div>`;
   const body = placed
     ? `<div class="card rvhead">${avatar(rivalBot(r.elo), 'xl')}<div class="grow"><span class="opl">Your rival</span><b class="rvelo">~${r.elo}</b><small class="sub">Started at ~${r.start} · ${r.w} won, ${r.l} lost, ${r.d} drawn</small></div></div>
+      ${rivalMemCard(r)}
       ${r.hist.length ? `<div class="card rvhist">${r.hist.slice(0, 8).map(h => `<div><b>${res(h.s)}</b><span class="grow sub">${new Date(h.date).toLocaleDateString()}</span><span class="sub">~${h.before} to ~${h.after}</span></div>`).join('')}</div>` : `<p class="sub">Win and it levels up. Lose and it eases off. Close games mean you're well matched.</p>`}`
     : `<div class="card rvplace"><b>Placement: ${n} of 3 played</b><p class="sub">Three games find your level. Each opponent is set by how you played the game before.</p>${steps}
       <ul class="rvrules"><li>No hints and no take-backs.</li><li>The coach marks each move (like Blunder or Brilliant) but explains nothing until the review.</li><li>No restarts: leaving a placement game counts as a loss.</li></ul></div>`;
@@ -1124,7 +1186,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, rblun: G.rblun, rgood: G.rgood, repSaid: G.repSaid, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1405,7 +1467,7 @@ function afterMove(mv, byUser, fenBefore) {
   if (G.mode === 'bot') {
     if (byUser) {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('lost', LINES.loseBig).replace('{p}', NAME[mv.captured]));
-      if (G.coach || G.place) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
+      if (G.coach || G.place || G.bot === RIV) coachCheck(mv, fenBefore); maybeBot();   // the bot doesn't wait for the coach
     } else {
       if (mv.captured && VAL[mv.captured] >= 5) say(botLine('take', LINES.takeBig).replace('{p}', NAME[mv.captured]));
       else if (C.inCheck() && Math.random() < .5) say(botLine('check', LINES.check));
@@ -1427,7 +1489,7 @@ function finish(result, reason, quiet) {
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
-  if (G.bot === RIV) { rec.relo = G.relo; if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); }
+  if (G.bot === RIV) { rec.relo = G.relo; if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1583,7 +1645,7 @@ function takeBack(n) {
 // The coach's look at the position before your move: two best moves, deep enough to trust. Runs while you think.
 const COACH_GO = 'depth 14 movetime 900';
 function prepCoach() {
-  if (G?.mode === 'bot' && (G.coach || G.help || G.place) && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), COACH_GO, null, 2).catch(() => null) };
+  if (G?.mode === 'bot' && (G.coach || G.help || G.place || G.bot === RIV) && !G.result && C.turn() === G.user) G.pre = { fen: C.fen(), p: evaluate(C.fen(), COACH_GO, null, 2).catch(() => null) };
 }
 const preEval = fen => G.pre && G.pre.fen === fen ? G.pre.p : evaluate(fen, COACH_GO, null, 2);
 // What the other side would do if it were their move again (their threat), when it gains them something real.
@@ -1632,6 +1694,18 @@ async function coachCheck(mv, fenBefore) {
     const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
     const gap = evB.second ? Math.max(0, winPct(evB.cp * (mv.color === 'w' ? 1 : -1)) - winPct(evB.second.cp * (mv.color === 'w' ? 1 : -1))) : 0;
     const cls = classify(loss, uci, evB.best, legal, gap, bad.kind, { recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
+    let rep = false;
+    if (G.bot === RIV && ['blunder', 'mistake', 'miss', 'missedWin'].includes(cls) && bad.kind) {
+      const rp = bad.kind === 'hang' ? moveOf(fenAfter, evA.best)?.captured : null, key = bad.kind + (rp && rp !== 'p' && rp !== 'k' ? ':' + rp : '');
+      (G.rblun ||= []).push(key); if (!G.result) saveCurrent();
+      if (!stale && !G.result) rep = rivalRepeat(key);
+    }
+    if (G.bot === RIV && ['brilliant', 'great', 'best', 'excellent'].includes(cls)) {   // good moves are remembered too
+      const fork = cls !== 'excellent' && whyGood(fenBefore, mv, uci === evB.best ? evB : { cp: evA.cp, mate: evA.mate, pv: evP.pv }, ply, 3).some(t => /fork|two pieces|at the same time/i.test(t));
+      const key = ['brilliant', 'great'].includes(cls) ? 'g:' + cls : fork ? 'g:fork' : null;
+      if (key) { (G.rgood ||= []).push(key); if (!G.result) saveCurrent(); if (!stale && !G.result) rep = rivalRepeat(key); }
+    }
+    if (!G.coach && !G.place) { drawStrips(); drawControls(); maybeBot(); return; }   // rival game with the coach off: remember only
     if (G.place) {   // placement game: only the mark. No reasons and no way back; the review explains it after the game.
       (G.accs ||= []).push(accOf(loss, cls)); (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
       (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; if (!G.result) saveCurrent();
@@ -1645,7 +1719,7 @@ async function coachCheck(mv, fenBefore) {
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
     (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
     if (cls === 'brilliant') feat('brilliant');
-    if (!stale && G.mode === 'bot' && !G.result) { if (cls === 'brilliant' || cls === 'great') say(botLine('wow')); else if (cls === 'blunder' && Math.random() < .6) say(botLine('oops')); }
+    if (!stale && G.mode === 'bot' && !G.result) { if ((cls === 'brilliant' || cls === 'great') && !rep) say(botLine('wow')); else if (cls === 'blunder' && !rep && Math.random() < .6) say(botLine('oops')); }
     if (stale) { (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; return; }
     const tag = `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> `;
     (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1;
@@ -4769,7 +4843,7 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
   { v: '0.64', title: 'New bot personalities', go: () => showBots(), where: 'Play › Game settings, and Rival › Customize',
-    what: 'Five ways for bots to talk: Funny, Rude (laughs when you slip up, all in fun), Motivating, Cocky and Kind.',
+    what: 'Five ways for bots to talk: Funny, Rude (laughs when you slip up, all in fun), Motivating (deep and inspiring), Cocky and Kind. Your rival also remembers your games: it brings up your best moves, and calls you out when you repeat a blunder.',
     how: 'Pick a bot, open Game settings and choose its personality, or use it for every bot. Your rival has the same choices under Customize.' },
   { v: '0.63', title: 'Rival', go: () => showRival(), where: 'Play › Rival',
     what: 'A bot that plays at your level and keeps up as you improve.',

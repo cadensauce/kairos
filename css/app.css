@@ -1417,3 +1417,7 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .news .btn { margin-top: var(--s2); }
 .nwhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .rvcust { width: 100%; margin-top: var(--s3); }
+.rvmem { margin-bottom: var(--s3); }
+.rvmemg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.rvmemg > div { min-width: 0; }
+.rvmemg b { display: block; font-size: var(--fs-sm); }
