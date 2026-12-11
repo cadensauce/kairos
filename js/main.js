@@ -675,14 +675,18 @@ const gsText = () => [{ w: 'White', b: 'Black', r: 'Random color' }[S.color] || 
   S.gtype === 'real' ? 'Real game' : S.coach ? 'Practice with coach' : 'Practice', S.bstyle && S.bstyle !== 'normal' ? STYLES[S.bstyle][0] : null, S.c960 ? 'Chess960' : null, S.rated === false && !S.c960 ? "Doesn't count toward Elo" : null].filter(Boolean).join(' · ');
 function gameSettings() {
   openSheet(`<h2>Game settings</h2>
+        <section class="gsg"><h3>The game</h3>
         <div class="h">You play</div>${seg('color', [['w', 'White'], ['r', 'Random'], ['b', 'Black']], S.color)}
-        <div class="h">Bot style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p>
-        <div class="h">${esc(BOTS[S.bot].name)}'s personality</div>${seg('bpers', [['own', 'Its own'], ...Object.entries(RPERS).map(([k, v]) => [k, v[0]])], pkey(S.bpers?.[BOTS[S.bot].name] || 'own'))}<p class="sub gtnote" id="bpnote"></p><button class="linkbtn" id="bpAll">Use this personality for every bot</button>
         <div class="h">Clock</div>${seg('btime', BCLOCK, S.btime || 'none')}<div class="ctime" id="ctime" hidden><label class="field"><span>Minutes each</span><input id="bcm" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" value="${S.bcm}"></label><label class="field"><span>Seconds per move</span><input id="bci" type="number" inputmode="numeric" min="0" max="60" step="1" value="${S.bci}"></label></div><p class="sub gtnote" id="btnote"></p>
         <div class="h">Game type</div>${seg("gtype", [["practice", "Practice"], ["real", "Real game"]], S.gtype)}<p class="sub gtnote" id="gtnote"></p>
-        <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div>
+        <div id="coachRow">${sw("coach", "Coach", "Tells you after each move whether it was good or not, and why", S.coach)}</div></section>
+        <section class="gsg"><h3>${esc(BOTS[S.bot].name)}</h3>
+        <div class="h">Personality</div><select id="bpSel" class="sel">${[['own', 'Its own way of talking'], ...Object.entries(RPERS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<option value="${k}"${k === pkey(S.bpers?.[BOTS[S.bot].name] || 'own') ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <p class="sub gtnote" id="bpnote"></p><button class="linkbtn" id="bpAll">Use this personality for every bot</button>
+        <div class="h">Play style</div>${seg('bstyle', Object.entries(STYLES).map(([k, [l]]) => [k, l]), S.bstyle || 'normal')}<p class="sub gtnote" id="bsnote"></p></section>
+        <details class="gsg gsmore"${S.c960 || S.rated === false ? ' open' : ''}><summary><h3>More options</h3>${I('next')}</summary>
         ${sw("c960", "Chess960", "The pieces start in a random order, so there are no openings to learn. No castling, and it doesn't count toward your Elo", S.c960)}
-        ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}
+        ${sw("rated", "Counts toward my Elo", "Turn off to try things out: the game is still saved and reviewed, but your Projected Elo ignores it", S.rated !== false)}</details>
         <button class="btn primary big gsdone" id="gsDone">Done</button>`, 'gsheet');
   const sum = () => { const t = $('#gsumT'); if (t) t.textContent = gsText(); };
   $('#gsDone').onclick = () => { closeSheet(); sum(); };
@@ -691,7 +695,7 @@ function gameSettings() {
   function bs() { $('#bsnote').textContent = STYLES[S.bstyle || 'normal'][1] + (BOTS[S.bot].max && S.bstyle && S.bstyle !== 'normal' ? ` ${BOTS[S.bot].name} ignores styles.` : ''); }
   bs(); bindSeg('bstyle', v => { S.bstyle = v; save(); bs(); sum(); });
   const bp = () => { const b = BOTS[S.bot], p = RPERS[pkey(S.bpers?.[b.name])]; $('#bpnote').innerHTML = p ? `${esc(p[1])}${p[2].greet ? ` <i>“${esc(p[2].greet[0])}”</i>` : ''}` : `How ${esc(b.name)} normally talks. <i>“${esc(b.greet)}”</i>`; };
-  bp(); bindSeg('bpers', v => { S.bpers = { ...(S.bpers || {}), [BOTS[S.bot].name]: v }; save(); bp(); });
+  bp(); $('#bpSel').onchange = e => { S.bpers = { ...(S.bpers || {}), [BOTS[S.bot].name]: e.target.value }; save(); bp(); };
   $('#bpAll').onclick = () => { const v = pkey(S.bpers?.[BOTS[S.bot].name] || 'own'); S.bpers = Object.fromEntries(BOTS.map(b => [b.name, v])); save(); toast(v === 'own' ? 'Every bot talks its own way again' : `Every bot is now ${RPERS[v][0]}`); };
   const bt = () => { $('#btnote').textContent = { '1+0': 'Bullet: one minute each. The bot plays fast too.', '2+1': 'Bullet: two minutes each, plus one second per move.', '3+2': 'Blitz: three minutes each, plus two seconds per move.', '10+0': 'Rapid: ten minutes each.' }[S.btime] || (S.btime === 'custom' ? `${speedName(botTime())}: ${S.bcm} min each${S.bci ? `, plus ${S.bci} second${S.bci === 1 ? '' : 's'} per move` : ''}.` : 'No clock: take as long as you like.'); $('#ctime').hidden = S.btime !== 'custom'; };
   bt(); bindSeg('btime', v => { S.btime = v; save(); bt(); sum(); });
@@ -1271,7 +1275,7 @@ function showGame() {
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
         <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? botAt(G).blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
-        ${G.goal ? goalCard() : G.cb ? cbCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
+        <div id="sayBox" aria-live="polite"></div>${G.goal ? goalCard() : G.cb ? cbCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, as many moves ahead as you like (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
     </div>`, { wide: true, focus: true, nav: G.mode === 'bot' ? 'bots' : 'friend' });
@@ -1310,12 +1314,22 @@ function stripHtml(color) {
   const fen = G.viewPly != null ? G.fens[G.viewPly] : C.fen();
   const dots = G.mode === 'bot' && !me && thinking === G.id ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
   const retry = G.mode === 'bot' && !me && G.engineError ? '<button class="btn sm" id="retryEng">Try again</button>' : '';
-  const bubble = G.mode === 'bot' && !me && G.bubble ? `<div class="bubble pop bsay" role="status"><b>${esc(botAt(G).name)}</b> ${esc(G.bubble)}</div>` : '';
+  const bubble = '';   // what the bot says now shows in #sayBox, next to the board (drawSay)
   const clock = G.clock ? `<div class="clock" data-clock="${color}"></div>` : '';
   return `${av}<div class="grow"><div class="pname">${esc(name)} <span class="sub">${sub}</span>${dots}</div><div class="caps">${G.goal ? "" : capsHtml(fen, color)}</div></div>${bubble}${retry}${clock}`;
 }
+// What the bot just said: a glassy card under the board on phones, at the top of the side panel on computers.
+function drawSay() {
+  const el = $('#sayBox'); if (!el || !G) return;
+  if (G.mode !== 'bot' || !G.bubble) { el.innerHTML = ''; el.className = ''; return; }
+  const b = botAt(G), key = G.bubble + G.bubOld;
+  if (el.dataset.k === key) return; el.dataset.k = key;
+  el.className = 'saycard' + (G.bubOld ? ' old' : ' fresh');
+  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}</b><p>${esc(G.bubble)}</p></div>`;
+}
 function drawStrips() {
   if (view !== 'game' || !board) return;
+  drawSay();
   const top = board.flip ? 'w' : 'b';
   $('#sTop').innerHTML = stripHtml(top); $('#sBot').innerHTML = stripHtml(top === 'w' ? 'b' : 'w');
   $('#retryEng')?.addEventListener('click', () => { G.engineError = false; drawStrips(); maybeBot(); });
@@ -1598,8 +1612,9 @@ function rematch() {
 }
 function say(text) {
   if (!G || !text) return;
-  G.bubble = text; clearTimeout(G.bubT);
-  G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
+  G.bubble = text; G.bubOld = false; clearTimeout(G.bubT);
+  // After a while the line fades back but stays, so the space under the board never jumps around.
+  G.bubT = setTimeout(() => { if (G && G.bubble === text) { G.bubOld = true; drawSay(); } }, Math.max(5000, Math.min(10000, text.length * 90)));
   drawStrips();
 }
 // Opening variety: while the game is still in a known opening, bots pick one of the book continuations at random,
