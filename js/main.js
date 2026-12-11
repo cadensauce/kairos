@@ -1375,7 +1375,8 @@ function drawSay() {
   if (el.dataset.k === key) return; el.dataset.k = key;
   el.className = 'saycard' + (G.bubOld ? ' old' : ' fresh');
   const r = G.bubRar, tag = r && r.r !== 'common' ? `<span class="rtag ${r.r}">${RARITY[r.r]}${r.isNew ? ' · New' : ''}</span>` : '';
-  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}</b>${tag}<p>${esc(G.bubble)}</p></div>`;
+  const pp = persOf(G), pt = RPERS[pp] ? `<i class="ptag">${esc(RPERS[pp][0])}</i>` : '';
+  el.innerHTML = `${avatar(b)}<div class="grow"><b>${esc(b.name)}${pt}</b>${tag}<p>${esc(G.bubble)}</p></div>`;
 }
 function drawStrips() {
   if (view !== 'game' || !board) return;

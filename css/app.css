@@ -1516,3 +1516,4 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 .ln.epic { border-left-color: #a77bd8; }
 .ln.legendary { border-left-color: #d4a73c; }
 .ln.lock p { color: var(--muted); font-style: italic; }
+#sayBox.saycard .ptag { font-style: italic; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
