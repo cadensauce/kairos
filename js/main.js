@@ -3504,7 +3504,7 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
     ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
-    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
+    <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="expData">Download my data</button><button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
     ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
   screen('theme', `${pageHead('Theme', 'Make the board yours.')}
@@ -3552,6 +3552,14 @@ function showTheme(tab = S.ttab || 'look') {
   [['coords', 'coords'], ['dots', 'dots'], ['last', 'last'], ['aq', 'autoQueen'], ["co", "coach"], ["ex", "explain"]].forEach(([id, k]) => $('#' + id)?.addEventListener('change', e => { upd(k, e.target.checked); cap(SW_N[k](e.target.checked)); }));
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
+  // Data export: everything saved on this device, as a JSON file the player keeps.
+  $('#expData')?.addEventListener('click', () => {
+    const data = { app: 'Kairos', exported: new Date().toISOString(), games: store.get('games', []), current: store.get('current', null), prefs: store.get('prefs', null) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'kairos-data.json' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Your data is downloading');
+  });
   $('#toAcct2')?.addEventListener('click', () => showAccount());
   $('#fbBug')?.addEventListener('click', () => showFeedback('bug'));
   $('#admShots')?.addEventListener('change', e => { if (!isAdmin()) return; store.set('admin', { shots: e.target.checked }); hidePcs(false); toast(e.target.checked ? 'Screenshots allowed on this device' : 'Screenshot protection back on'); });
