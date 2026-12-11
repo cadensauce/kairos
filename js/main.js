@@ -114,6 +114,11 @@ if (store.get('botsV', 1) < 2) {
 // First visit: nothing saved yet. The welcome setup shows once (it can be skipped; skipping keeps the Minimal look).
 const FIRST_VISIT = !store.get('prefs', null) && !store.get('games', []).length && !store.get('onb', 0);
 const S = { ...DEF, ...store.get('prefs', {}), flip: false };
+// One-time tidy-up of old saved settings (0.62): piece movement back to Normal for everyone, once.
+if (!store.get('mig62', 0)) { S.anim = 'normal'; store.set('prefs', { ...store.get('prefs', {}), anim: 'normal' }); store.set('mig62', 1); }
+// Board size: 100% is the biggest board that fits the screen (the same on every screen). Older versions went up to 170%,
+// which ran off the edge, so those come back to 100%.
+S.size = Math.min(100, Math.max(60, +S.size || 100));
 // 0.26: the old default piece set looked blocky on phones; move people who never picked a set to Classic (once).
 if (!store.get('setMig', 0)) { const p = store.get('prefs', {}); if (S.set === 'mpchess') { S.set = p.set = 'cburnett'; store.set('prefs', p); } store.set('setMig', 1); }
 if (!(S.bot >= 0 && S.bot < BOTS.length)) S.bot = DEF.bot;
@@ -143,8 +148,8 @@ document.addEventListener('pointerdown', () => { if (document.body.classList.con
 document.addEventListener('pointerdown', e => {
   const hd = e.target.closest?.('.bsz'); if (!hd || e.button !== 0) return;
   e.preventDefault(); const b = document.querySelector('#board'), w0 = b.getBoundingClientRect().width, s0 = S.size, x0 = e.clientX, y0 = e.clientY;
-  const max = 170; document.body.classList.add('resizing');
-  const mv = ev => { const d = Math.max(ev.clientX - x0, ev.clientY - y0); S.size = clamp(Math.round(s0 * (w0 + d) / w0), 70, max); document.documentElement.style.setProperty('--bscale', S.size / 100); };
+  const max = 100; document.body.classList.add('resizing');
+  const mv = ev => { const d = Math.max(ev.clientX - x0, ev.clientY - y0); S.size = clamp(Math.round(s0 * (w0 + d) / w0), 60, max); document.documentElement.style.setProperty('--bscale', S.size / 100); };
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('resizing'); save(); board?.refresh?.(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
@@ -3511,7 +3516,7 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Text size</div>${seg('ts', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']], S.ts)}
     ${sw('hc', 'High contrast', 'Brighter text, clearer lines and bolder pieces', S.hc)}
     <div class="h">Highlight color</div>${seg('hl', [['theme', 'Board'], ['gold', 'Gold'], ['blue', 'Blue'], ['green', 'Green'], ['pink', 'Pink']], S.hl)}
-    <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="70" max="170" value="${S.size}">
+    <div class="h">Board size (computer screens)</div><input type="range" class="range" id="size" min="60" max="100" value="${S.size}"><p class="sub gtnote" id="sizeNote">${S.size >= 100 ? 'As big as fits your screen.' : S.size + '% of the biggest that fits.'} Same on every screen. You can also drag the board's bottom-right corner.</p>
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
@@ -3537,7 +3542,7 @@ function showTheme(tab = S.ttab || 'look') {
   bindSeg('sndt', v => { upd('snd', v); sound.play('move'); });
   $('#vol')?.addEventListener('input', e => upd('vol', +e.target.value));
   $('#test')?.addEventListener('click', () => { sound.play('move'); setTimeout(() => sound.play('capture'), 350); setTimeout(() => sound.play('check'), 700); });
-  $('#size')?.addEventListener('input', e => upd('size', +e.target.value));
+  $('#size')?.addEventListener('input', e => { upd('size', +e.target.value); const n = $('#sizeNote'); if (n) n.firstChild.textContent = S.size >= 100 ? 'As big as fits your screen.' : S.size + '% of the biggest that fits.'; });
   // Each change shows itself on the preview board, which then stays that way.
   const P0 = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
   let demoT = []; const cap = t => { const el = $('#tcap'); if (el) el.innerHTML = t; };
