@@ -530,6 +530,24 @@ function rivalRepeat(key) {
   G.repSaid.push(key);
   say(fill(pick(rmemLines()[key.startsWith('g:') ? 'good' : 'again']), { what: RWHAT[key], when: ago === 0 ? 'last game' : `${ago + 1} games ago` })); return true;
 }
+// Rival stats: win rate, streaks, last 5, its rating over time, biggest comeback and closest game.
+function rivalStats(r) {
+  const h = r.hist || [], n = r.w + r.l + r.d; if (!n) return '';
+  let cur = 0; const c0 = h[0]?.s; if (c0 != null && c0 !== .5) for (const x of h) { if (x.s === c0) cur++; else break; }
+  const res = s => s === 1 ? 'W' : s ? 'D' : 'L', row = (l, v) => `<div><span class="opl">${l}</span><b>${v}</b></div>`;
+  const cb = h.filter(x => x.cb).sort((a, b) => b.cb - a.cb)[0], cl = h.filter(x => x.sw != null).sort((a, b) => a.sw - b.sw)[0];
+  const pts = [r.start, ...h.slice().reverse().map(x => x.after)].filter(x => x != null), lo = Math.min(...pts), hi = Math.max(...pts), W = 300, H = 70;
+  const xy = pts.map((v, i) => `${pts.length > 1 ? Math.round(i / (pts.length - 1) * W) : W / 2},${Math.round(H - 6 - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (H - 12))}`).join(' ');
+  const day = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `<div class="card rvstats"><b>Your record</b><div class="rvmemg">
+      ${row('Win rate', `${Math.round((r.w + r.d / 2) / n * 100)}% <small class="sub">(${n} game${n === 1 ? '' : 's'})</small>`)}
+      ${row('Current streak', cur ? `${cur} ${c0 === 1 ? (cur === 1 ? 'win' : 'wins') : (cur === 1 ? 'loss' : 'losses')}` : '–')}
+      ${row('Longest win streak', r.best || (r.w ? 1 : 0))}
+      ${row('Last 5', `<span class="rvl5">${h.slice(0, 5).map(x => `<i class="r${res(x.s)}">${res(x.s)}</i>`).join('')}</span>`)}
+      ${row('Biggest comeback', cb ? `Won from ${cb.cb} pawns down <small class="sub">(${day(cb.date)})</small>` : 'Not yet')}
+      ${row('Closest game', cl ? `Never more than ${cl.sw} pawns apart <small class="sub">(${day(cl.date)})</small>` : 'Not yet')}</div>
+    ${pts.length > 1 ? `<div class="rvchart"><span class="opl">Rival's rating over time</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Rating from ${pts[0]} to ${pts[pts.length - 1]}"><polyline points="${xy}"/></svg><div class="rvax sub"><span>~${pts[0]}</span><span>~${pts[pts.length - 1]} now</span></div></div>` : ''}</div>`;
+}
 // What your rival remembers about you, shown on the Rival screen.
 function rivalMemCard(r) {
   const m = r.mem || []; if (!m.length) return '';
@@ -538,7 +556,7 @@ function rivalMemCard(r) {
   let st = 0; for (const g of m) { if (g.s === 1) st++; else break; }
   const row = (l, v) => `<div><span class="opl">${l}</span><b>${v}</b></div>`;
   return `<div class="card rvmem"><b>What ${esc(rname())} remembers</b><div class="rvmemg">
-    ${row('Games together', m.length)}${row('Your win streak', st)}
+    ${row('Games together', r.w + r.l + r.d + r.place.length)}
     ${row('Your best moments', good.length ? esc(good.slice(0, 2).map(([k, n]) => `${RWHAT[k]} (${n}×)`).join(', ')) : 'Not yet')}
     ${row('Habit to watch', bad.length && bad[0][1] >= 2 ? esc(`${RWHAT[bad[0][0]]} (${bad[0][1]}×)`) : 'None yet')}</div></div>`;
 }
@@ -571,9 +589,16 @@ function rivalAfter(rec, accs) {
     if (r.elo == null) return null;
     const k = r.w + r.l + r.d < 10 ? 60 : 40, before = r.elo;
     r[s === 1 ? 'w' : s ? 'd' : 'l']++;
-    r.elo = clamp(Math.round((r.elo + (s - .5) * 2 * k) / 10) * 10, 250, 3100);
-    r.hist = [{ s, before, after: r.elo, date: rec.date }, ...r.hist].slice(0, 30);
-    msg = s === 1 ? `<b>Your rival levels up:</b> ~${before} to ~${r.elo}.` : s ? `<b>Even match.</b> Your rival stays at ~${r.elo}.` : `<b>Your rival eases off:</b> ~${before} to ~${r.elo}.`;
+    // Catch-up: three or more wins (or losses) in a row and it moves faster, so it keeps up if you improve quickly.
+    let run = 1; if (s !== .5) for (const h of r.hist) { if (h.s === s) run++; else break; }
+    const step = s === .5 ? 0 : run >= 3 ? 100 : k;
+    r.elo = clamp(Math.round((r.elo + (s === 1 ? step : -step)) / 10) * 10, 250, 3100);
+    if (s === 1) r.best = Math.max(r.best || 0, run);
+    // For the stats: how far behind you were in a game you won (comeback), and how far apart it ever got (closest game).
+    const long = (rec.sans?.length || 0) >= 20;
+    r.hist = [{ s, before, after: r.elo, date: rec.date, cb: s === 1 && long && rec.rmin <= -150 ? Math.round(-rec.rmin / 10) / 10 : null, sw: long && rec.rmax != null ? Math.round(rec.rmax / 10) / 10 : null }, ...r.hist].slice(0, 60);
+    msg = run >= 3 && s === 1 ? `<b>${run} wins in a row!</b> Your rival steps up fast: ~${before} to ~${r.elo}.` : run >= 3 && s === 0 ? `<b>Tough run.</b> Your rival eases off more: ~${before} to ~${r.elo}.`
+      : s === 1 ? `<b>Your rival levels up:</b> ~${before} to ~${r.elo}.` : s ? `<b>Even match.</b> Your rival stays at ~${r.elo}.` : `<b>Your rival eases off:</b> ~${before} to ~${r.elo}.`;
   }
   store.set('rival', r); return msg;
 }
@@ -597,8 +622,8 @@ function showRival() {
   const steps = `<div class="rvsteps">${[0, 1, 2].map(i => { const p = r.place[i]; return `<div class="${p ? 'done' : i === n ? 'now' : ''}"><span class="opl">Game ${i + 1}</span><b>${p ? res(p.s) : i === n ? (going ? 'Playing' : 'Next') : '–'}</b>${p?.acc != null ? `<small>${p.acc}% accuracy</small>` : ''}</div>`; }).join('')}</div>`;
   const body = placed
     ? `<div class="card rvhead">${avatar(rivalBot(r.elo), 'xl')}<div class="grow"><span class="opl">Your rival</span><b class="rvelo">~${r.elo}</b><small class="sub">Started at ~${r.start} · ${r.w} won, ${r.l} lost, ${r.d} drawn</small></div></div>
-      ${rivalMemCard(r)}
-      ${r.hist.length ? `<div class="card rvhist">${r.hist.slice(0, 8).map(h => `<div><b>${res(h.s)}</b><span class="grow sub">${new Date(h.date).toLocaleDateString()}</span><span class="sub">~${h.before} to ~${h.after}</span></div>`).join('')}</div>` : `<p class="sub">Win and it levels up. Lose and it eases off. Close games mean you're well matched.</p>`}`
+      ${rivalStats(r)}${rivalMemCard(r)}
+      ${r.hist.length ? '' : `<p class="sub">Win and it levels up. Lose and it eases off. Close games mean you're well matched.</p>`}`
     : `<div class="card rvplace"><b>Placement: ${n} of 3 played</b><p class="sub">Three games find your level. Each opponent is set by how you played the game before.</p>${steps}
       <ul class="rvrules"><li>No hints and no take-backs.</li><li>The coach marks each move (like Blunder or Brilliant) but explains nothing until the review.</li><li>No restarts: leaving a placement game counts as a loss.</li></ul></div>`;
   screen('rival', `${topbar(esc(rname()))}<p class="sub pgsub">A bot that plays at your level and keeps up as you improve.</p>${body}
@@ -1190,7 +1215,7 @@ function resumeGame() {
   S.flip = false; thinking = null; showGame();
   if (G.mode === 'bot') { maybeBot(); prepCoach(); }
 }
-function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, rblun: G.rblun, rgood: G.rgood, repSaid: G.repSaid, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
+function saveCurrent() { if (G.mode !== 'online') store.set('current', { id: G.id, relo: G.relo, place: G.place, accs: G.accs, rblun: G.rblun, rgood: G.rgood, repSaid: G.repSaid, rmin: G.rmin, rmax: G.rmax, help: G.help, mode: G.mode, bot: G.bot, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, coach: G.coach, rated: G.rated, autoFlip: G.autoFlip, hints: G.hints, undos: G.undos || 0, goal: G.goal || null, cb: G.cb || null, style: G.style || null, ladder: !!G.ladder, c960: !!G.c960, mt: G.mt || [] }); }
 const orient = () => G.mode === 'local' ? (G.autoFlip ? C.turn() === 'b' : S.flip) : (G.user === 'b') !== S.flip;
 function gameMovable() {
   if (!G || G.result || G.viewPly != null || view !== 'game') return null;
@@ -1493,7 +1518,7 @@ function finish(result, reason, quiet) {
   const rec = { id: G.id, mode: G.mode, bot: G.bot, tc: G.time || null, user: G.user, oppName: G.oppName, sans: G.sans, start: G.start, result, reason, date: G.date, hints: G.hints, undos: G.undos || 0, mt: G.mt || [], link: G.link || null, ...(G.rated === false ? { rated: false } : {}), ...(G.style ? { style: G.style } : {}) };
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
-  if (G.bot === RIV) { rec.relo = G.relo; if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
+  if (G.bot === RIV) { rec.relo = G.relo; if (G.rmin != null) { rec.rmin = G.rmin; rec.rmax = G.rmax; } if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
   const games = store.get('games', []); games.unshift(rec); store.set('games', games.slice(0, 150));
   if (G.mode !== 'online') store.set('current', null);
@@ -1699,6 +1724,7 @@ async function coachCheck(mv, fenBefore) {
     const gap = evB.second ? Math.max(0, winPct(evB.cp * (mv.color === 'w' ? 1 : -1)) - winPct(evB.second.cp * (mv.color === 'w' ? 1 : -1))) : 0;
     const cls = classify(loss, uci, evB.best, legal, gap, bad.kind, { recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
     let rep = false;
+    if (G.bot === RIV) { const u = (evB.mate != null ? (evB.mate > 0 ? 1500 : -1500) : evB.cp) * (G.user === 'w' ? 1 : -1); G.rmin = Math.min(G.rmin ?? 0, u); G.rmax = Math.max(G.rmax ?? 0, Math.abs(u)); }
     if (G.bot === RIV && ['blunder', 'mistake', 'miss', 'missedWin'].includes(cls) && bad.kind) {
       const rp = bad.kind === 'hang' ? moveOf(fenAfter, evA.best)?.captured : null, key = bad.kind + (rp && rp !== 'p' && rp !== 'k' ? ':' + rp : '');
       (G.rblun ||= []).push(key); if (!G.result) saveCurrent();
@@ -4846,6 +4872,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.65', title: 'Rival stats', go: () => showRival(), where: 'Play › Rival',
+    what: 'Your record against your rival: win rate, streaks, last 5 games, biggest comeback, closest game, and a chart of its rating.',
+    how: 'Play your rival and the stats fill in. Win 3 in a row and it steps up faster, so it keeps up if you improve quickly.' },
   { v: '0.64', title: 'New bot personalities', go: () => showBots(), where: 'Play › Game settings, and Rival › Customize',
     what: 'Five ways for bots to talk: Funny, Rude (laughs when you slip up, all in fun), Motivating (deep and inspiring), Cocky, Egotistical (thinks it beats you at everything, so winning feels great) and Kind. Your rival also remembers your games: it brings up your best moves, and calls you out when you repeat a blunder.',
     how: 'Pick a bot, open Game settings and choose its personality, or use it for every bot. Your rival has the same choices under Customize.' },
