@@ -1524,4 +1524,4 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 /* Six tabs in the phone bar: keep labels on one line down to 320px. */
 #tabs .nv span { white-space: nowrap; font-size: 11px; }
 @media (max-width: 360px) { #tabs .nv span { font-size: 10px; letter-spacing: -.01em; } }
-.playlinks #toLines { grid-column: 1 / -1; }
+.lncard { width: 100%; margin-top: var(--s3); text-align: left; }

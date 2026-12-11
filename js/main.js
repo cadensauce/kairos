@@ -675,6 +675,7 @@ function showRival() {
 const HUNT_P = ['own', ...Object.keys(RPERS)];
 const pname = p => p === 'own' ? 'Normal' : RPERS[p][0];
 function linesTag() { let n = 0, t = 0; for (const p of HUNT_P) { const a = allLines(p); t += a.length; n += a.filter(x => hasFound(p, x.t)).length; } return `${n}/${t}`; }
+document.addEventListener('click', e => { if (e.target.closest?.('[data-golines]')) showLines(); });
 function showLines(p = S.linesP || 'own') {
   if (!HUNT_P.includes(p)) p = 'own';
   const all = allLines(p), d = dexOf(p), got = x => hasFound(p, x.t), sig = SIG[p];
@@ -689,13 +690,13 @@ function showLines(p = S.linesP || 'own') {
     <h3 class="lh">Legendary</h3><ul class="lnlist">${by('legendary').map(row).join('')}</ul>
     <h3 class="lh">Epic</h3><ul class="lnlist">${list('epic')}</ul>
     <h3 class="lh">Rare</h3><ul class="lnlist">${list('rare')}</ul>
-    <h3 class="lh">Common <small>${cg.length}/${commons.length}</small></h3><ul class="lnlist">${cg.map(row).join('') || '<li class="ln lock"><p>Play this personality to start finding lines.</p></li>'}</ul>`, { nav: 'bots' });
+    <h3 class="lh">Common <small>${cg.length}/${commons.length}</small></h3><ul class="lnlist">${cg.map(row).join('') || '<li class="ln lock"><p>Play this personality to start finding lines.</p></li>'}</ul>`, { nav: 'progress' });
   document.querySelectorAll('[data-lp]').forEach(b => b.onclick = () => { S.linesP = b.dataset.lp; save(); showLines(b.dataset.lp); });
 }
 function showBots() {
   engine.start().catch(() => {}); botEngine.start().catch(() => {});
   screen('bots', `${pageHead('Play', 'Pick a bot to play.')}
-    <div class="playlinks"><button class="btn" id="toRival">${I('target')}<span>Rival</span><small>${rivalTag()}</small></button><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button><button class="btn" id="toLines">${I('book')}<span>Line collection</span><small>${linesTag()}</small></button></div>
+    <div class="playlinks"><button class="btn" id="toRival">${I('target')}<span>Rival</span><small>${rivalTag()}</small></button><button class="btn" id="toLadder">${I('medal')}<span>Bot ladder</span><small>${ladder().done ? 'Done' : `${ladderNext() + 1}/${BOTS.length}`}</small></button><button class="btn" id="toFriend">${I('users')}<span>Play a friend</span></button></div>
     <div class="botwrap">
       <div class="botcol">
         <div class="card botstage" id="stage"></div>
@@ -704,7 +705,7 @@ function showBots() {
       </div>
       <div class="botlist">${LEVELS.map((lv, li) => `<div class="botlvl"><div class="h">${lv}</div><div class="botgrid">${BOTS.map((b, i) => b.lvl === li ? `<button class="botpick" data-bot="${i}" aria-pressed="${i === S.bot}">${avatar(b)}<b>${b.name}</b><small>${eloText(b)}</small>${b.lvl === 5 ? '<small class="vhard">Very hard</small>' : ''}</button>` : '').join('')}</div></div>`).join('')}</div>
     </div>`, { wide: true });
-  $('#toFriend').onclick = showFriend; $('#toLines').onclick = () => showLines(); $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
+  $('#toFriend').onclick = showFriend; $('#toLadder').onclick = showLadder; $('#toRival').onclick = showRival;
   const stage = () => {
     const b = BOTS[S.bot];
     $('#stage').innerHTML = `${avatar(b, 'xl')}<div class="grow"><div class="bname">${b.name} <span class="chip">${b.elo || (b.tag && b.tag !== 'Max') ? 'Rating ' + eloText(b) : 'Strongest bot'}</span></div><div class="sub">${b.blurb}</div>${b.lvl === 5 ? `<p class="vhnote"><b>Very hard.</b> Almost nobody beats ${b.name}, even strong players. New here? Start with a bot near your level, or try your Rival.</p>` : ''}<div class="bubble pop">${esc(b.greet)}</div></div>`;
@@ -1629,7 +1630,7 @@ function finish(result, reason, quiet) {
     if (o === 'loss' && C.isCheckmate()) sayLine(signature(hk, 'finish'));
     else say(o === 'win' ? botLine('lose', LINES.botLoses) : o === 'loss' ? botLine('win', LINES.botWins) : botLine('draw', LINES.draw));
     const got = gameDone(hk, { won: o === 'win', boss: botAt(G)?.lvl === 5 && G.bot !== RIV });
-    if (got.length) setTimeout(() => { sayLine(got[0]); toast('Legendary line unlocked! See it in Play › Line collection.'); }, 3500);
+    if (got.length) setTimeout(() => { sayLine(got[0]); toast('Legendary line unlocked! See it in Progress › Line collection.'); }, 3500);
   }
   if (G.mode !== 'local') markDay(1500);
   if (view === 'game') { drawStrips(); drawControls(); }
@@ -2790,7 +2791,8 @@ function checkBadges(delay = 0) {
 const badgeHtml = () => {
   const got = store.get('badgesGot', {}), n = BADGES.filter(b => got[b[0]]).length;
   const list = [...BADGES.filter(b => got[b[0]]), ...BADGES.filter(b => !got[b[0]])];   // earned ones first; the rest behind "Show all"
-  return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges short" id="bdgs">${list.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div><button class="lnk bdgmore" onclick="this.previousElementSibling.classList.remove('short');this.remove()">Show all ${BADGES.length} badges</button>`;
+  return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges short" id="bdgs">${list.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div><button class="lnk bdgmore" onclick="this.previousElementSibling.classList.remove('short');this.remove()">Show all ${BADGES.length} badges</button>
+    <button class="card hsum lncard" data-golines><span class="bm">${I('book')}</span><span class="grow"><b>Line collection</b><small>Lines bots have said to you: ${linesTag()} found</small></span>${I('next')}</button>`;
 };
 const streakCard = s => `<div class="card strk"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
 let ptab = 'overview';   // which Progress tab is open
@@ -5140,9 +5142,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
-  { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Play › Line collection',
+  { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Progress › Badges › Line collection',
     what: 'Every personality now has about 300 lines, and each has its own nickname, a first-meeting line, a finisher and a big moment when you take its queen. Rare and epic lines turn up by chance. Legendary ones you earn, like beating a Very hard bot. Everything a bot says to you is saved.',
-    how: 'Play bots with different personalities, then open Play › Line collection to see what you have found and what is still locked.' },
+    how: 'Play bots with different personalities, then open Line collection under Badges on the Progress page to see what you have found and what is still locked.' },
   { v: '0.71', title: 'Bots talk more', go: () => showBots(), where: 'Any bot game',
     what: 'Bots now chat through the whole game: small talk, comments on your moves, trades, checks and who is ahead. Lines never repeat until a bot has used them all, and bots with a personality always stay in character.',
     how: 'Just play. Pick a personality in Play › Game settings. What they say shows in a card next to the board.' },
