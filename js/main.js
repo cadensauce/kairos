@@ -1665,7 +1665,7 @@ function resultSheet() {
   }
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
-    ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div><div><span class="opl">Win streak</span><b>${streak}</b></div></div>` : ''}
+    ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div>${streak ? `<div><span class="opl">Win streak</span><b>${streak}</b></div>` : (G.mode === 'bot' ? (gs => `<div><span class="opl">vs ${esc(botAt(G)?.name || 'bot')}</span><b>${gs.filter(g => outcome(g) === 'win').length}–${gs.filter(g => outcome(g) === 'loss').length}</b><small>wins–losses</small></div>`)(store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot)) : `<div><span class="opl">Win streak</span><b>0</b></div>`)}</div>` : ''}
     ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
     ${easy ? `<button class="tile easier" id="easier">${avatar(BOTS[easy.i])}<span class="grow"><b>Try ${BOTS[easy.i].name} (${eloText(BOTS[easy.i])})</b><small>${easy.why}</small></span>${I('next')}</button>` : ''}
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
@@ -2230,7 +2230,7 @@ function drawCline() {
   if (R.ply === 0) {
     if (!R.det) return card('<b class="rvk-no">Game review</b>', 'Checking every move. You can step through the game already.', '');
     const mk = R.det.filter(x => (g.mode === 'local' || mine(g).has(x.mover)) && RV_MARK.includes(x.cls) && BAD.includes(x.cls)).length;
-    return card('<b class="rvk-no">Game review</b>', mk ? `${mk} moment${mk === 1 ? '' : 's'} worth a second look. Jump straight to them with Next key moment, or step through with the arrows.` : 'No big slips in this one. Step through with the arrows to see each grade.', '', '<p class="sub">Each move gets a grade. Why? shows what the move does, what went wrong, and what was better. Better move plays it out on the board. Move any piece to try your own ideas.</p>');
+    return card('<b class="rvk-no">Game review</b>', mk ? `${mk} moment${mk === 1 ? '' : 's'} worth a second look. Jump straight to ${mk === 1 ? "it" : "them"} with Next key moment, or step through with the arrows.` : 'No big slips in this one. Step through with the arrows to see each grade.', '', '<p class="sub">Each move gets a grade. Why? shows what the move does, what went wrong, and what was better. Better move plays it out on the board. Move any piece to try your own ideas.</p>');
   }
   const i = R.ply - 1, m = R.moves[i], d = R.det?.[i], no = `${plyNo(R.fens[0], i)} ${esc(m.san)}`;
   if (!d) return card(`<b class="rvk-no">${no}</b>`, 'Checking this move…', '');
@@ -3140,7 +3140,7 @@ function showPuzzles() {
   const p = pzStats(), dl = dailyPuzzle();
   screen('puzzles', `${topbar('Puzzles')}<p class="sub pgsub">Find the best move. Every puzzle comes from a real game, and each one explains why the answer works.</p>
     <div class="pzhub">
-      <div class="card pzstat"><div><span class="opl">Puzzle rating</span><b>${Math.round(p.r)}${p.n < 10 ? '?' : ''}</b></div><div><span class="opl">Solved</span><b>${p.solved}</b></div><div><span class="opl">Best streak</span><b>${p.best}</b></div></div>
+      <div class="card pzstat"><div><span class="opl">Rating</span><b>${Math.round(p.r)}${p.n < 10 ? '?' : ''}</b></div><div><span class="opl">Solved</span><b>${p.solved}</b></div><div><span class="opl">Best streak</span><b>${p.best}</b></div></div>
       <button class="tile" id="pzDaily"><span class="ti">${I('target')}</span><span class="grow"><b>Daily puzzle</b><small>${dl.done ? (dl.ok ? 'Solved. A new one tomorrow.' : 'Tried. A new one tomorrow.') : 'One a day, the same for everyone at your level.'}${dailyRun() > 1 ? ` ${dailyRun()} days in a row.` : ''}</small></span>${I('next')}</button>
       <button class="tile" id="pzSprint"><span class="ti">${I('bolt')}</span><span class="grow"><b>Puzzle Sprint</b><small>${SPRINT_MIN} minutes, as many as you can. They get harder. Three misses ends it.${sprintBest() ? ` Best: ${sprintBest()}` : ''}</small></span>${I('next')}</button>
       <div class="opf"><span class="opl">Theme</span>${seg('pzt', Object.entries(PZ_THEMES).map(([k, [l]]) => [k, l]), S.pzt || 'mix')}</div>
@@ -3273,7 +3273,7 @@ const pzMsg = h => { const el = $('#pzmsg'); if (el) el.innerHTML = h; };
 function pzCtl() {
   const el = $('#pzctl'); if (!el || !PZS) return;
   if (!PZS.done) {
-    el.innerHTML = `<button class="btn" id="pzHint">${I('bulb')} Hint</button><button class="btn" id="pzShow">Show answer</button>`;
+    el.innerHTML = `<button class="btn" id="pzHint">${I('bulb')} Hint</button><button class="btn" id="pzShow">${I('eye')} Show answer</button>`;
     $('#pzHint').onclick = pzHint; $('#pzShow').onclick = pzShow;
   } else {
     el.innerHTML = `<button class="btn primary" id="pzNext">${PZS.daily ? 'More puzzles' : 'Next puzzle'}</button><button class="btn" id="pzBack">Puzzles</button>`;

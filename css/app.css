@@ -1560,3 +1560,26 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 /* Opening box in games: undo the Openings-list .oph header style that also matched it (all caps, chip pushed in). */
 .opbox .oph { text-transform: none; letter-spacing: 0; padding-right: 0; font-size: var(--fs-sm); color: var(--text); align-items: center; }
 .opbox .opl { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+/* Game settings sheet: quieter "use for every bot" link. */
+.gsheet #bpAll { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.gsheet #bpAll:hover { color: var(--text); }
+/* Phone bottom sheets: a small grab handle so they read as a panel that slides up. */
+@media (max-width: 720px) {
+  .sheet { position: relative; }
+  .sheet::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 999px; background: var(--line-hi); }
+}
+@media (max-width: 720px) { .top .btn.tb:not(.primary) { border-color: transparent; background: none; } }
+.pzstat > div { display: flex; flex-direction: column; justify-content: space-between; }
+#pzmsg:empty { display: none; }
+/* Theme on phone: demo caption floats over the board (no empty gap, no jump); tabs become a tidy 3x2 grid of buttons. */
+@media (max-width: 720px) {
+  .tprev { position: relative; }
+  .tprev .tcap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); min-height: 0; margin: 0; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-hi); color: var(--text); pointer-events: none; z-index: 3; }
+  .tprev .tcap:empty { display: none; }
+  .themewrap .tprev { margin-bottom: var(--s4); }
+}
+@media (max-width: 420px) {
+  .ttabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-bottom: 0; }
+  .ttabs button { padding: 9px 4px; border: 1px solid var(--line); border-radius: var(--r-in); }
+  .ttabs button.on, html[data-look] .ttabs button.on { border-color: var(--text); background: var(--panel-2); }
+}
