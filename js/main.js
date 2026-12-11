@@ -536,8 +536,7 @@ function rivalStats(r) {
   let cur = 0; const c0 = h[0]?.s; if (c0 != null && c0 !== .5) for (const x of h) { if (x.s === c0) cur++; else break; }
   const res = s => s === 1 ? 'W' : s ? 'D' : 'L', row = (l, v) => `<div><span class="opl">${l}</span><b>${v}</b></div>`;
   const cb = h.filter(x => x.cb).sort((a, b) => b.cb - a.cb)[0], cl = h.filter(x => x.sw != null).sort((a, b) => a.sw - b.sw)[0];
-  const pts = [r.start, ...h.slice().reverse().map(x => x.after)].filter(x => x != null), lo = Math.min(...pts), hi = Math.max(...pts), W = 300, H = 70;
-  const xy = pts.map((v, i) => `${pts.length > 1 ? Math.round(i / (pts.length - 1) * W) : W / 2},${Math.round(H - 6 - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (H - 12))}`).join(' ');
+  const pts = [r.start, ...h.slice().reverse().map(x => x.after)].filter(x => x != null);
   const day = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   return `<div class="card rvstats"><b>Your record</b><div class="rvmemg">
       ${row('Win rate', `${Math.round((r.w + r.d / 2) / n * 100)}% <small class="sub">(${n} game${n === 1 ? '' : 's'})</small>`)}
@@ -546,7 +545,7 @@ function rivalStats(r) {
       ${row('Last 5', `<span class="rvl5">${h.slice(0, 5).map(x => `<i class="r${res(x.s)}">${res(x.s)}</i>`).join('')}</span>`)}
       ${row('Biggest comeback', cb ? `Won from ${cb.cb} pawns down <small class="sub">(${day(cb.date)})</small>` : 'Not yet')}
       ${row('Closest game', cl ? `Never more than ${cl.sw} pawns apart <small class="sub">(${day(cl.date)})</small>` : 'Not yet')}</div>
-    ${pts.length > 1 ? `<div class="rvchart"><span class="opl">Rival's rating over time</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Rating from ${pts[0]} to ${pts[pts.length - 1]}"><polyline points="${xy}"/></svg><div class="rvax sub"><span>~${pts[0]}</span><span>~${pts[pts.length - 1]} now</span></div></div>` : ''}</div>`;
+    ${pts.length > 1 ? `<div class="rvchart"><span class="opl">Rival's rating over time</span>${lineChart([{ v: pts[0], label: 'Start' }, ...h.slice().reverse().filter(x => x.after != null).map((x, i) => ({ v: x.after, label: `Game ${i + 1}${x.date ? ', ' + new Date(x.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}` }))], { cls: 'small', pad: 25, aria: `Rival's rating from ${pts[0]} to ${pts[pts.length - 1]}` })}</div>` : ''}</div>`;
 }
 // What your rival remembers about you, shown on the Rival screen.
 function rivalMemCard(r) {
@@ -2560,13 +2559,49 @@ function weakAreas(list) {
   }
   return out.filter(a => a.score > 2).sort((a, b) => b.score - a.score).slice(0, 3);
 }
-function lineChart(pts) {
-  if (pts.length < 2) return '<p class="sub" style="margin-top:12px">Play a few more games to see a graph.</p>';
-  const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max(50, (hi - lo) * .15), a = lo - pad, b = hi + pad, n = pts.length - 1;
-  const xy = pts.map((p, i) => `${(i / n * 100).toFixed(2)},${(100 - (p.v - a) / (b - a) * 100).toFixed(2)}`).join(' ');
-  return `<div class="chart"><span class="ya top">${Math.round(b / 25) * 25}</span><span class="ya bot">${Math.round(a / 25) * 25}</span>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="0,100 ${xy} 100,100" class="shade"/><polyline points="${xy}" class="ln" vector-effect="non-scaling-stroke"/></svg></div>`;
+// Rating graph used everywhere (Projected Elo, Rival): a smooth curve (monotone, so it never overshoots the real
+// numbers) with a soft shade under it. Hover, or touch and drag, to read the rating at any point.
+// pts: [{ v, date?, label? }] oldest first.
+function smoothPath(xy) {
+  const n = xy.length; if (n < 3) return 'M' + xy.map(p => p.join(',')).join('L');
+  const d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((xy[i + 1][1] - xy[i][1]) / (xy[i + 1][0] - xy[i][0]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]);   // harmonic mean: no overshoot
+  let s = `M${xy[0][0].toFixed(2)},${xy[0][1].toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = xy[i], [x1, y1] = xy[i + 1], h = (x1 - x0) / 3;
+    s += `C${(x0 + h).toFixed(2)},${(y0 + m[i] * h).toFixed(2)} ${(x1 - h).toFixed(2)},${(y1 - m[i + 1] * h).toFixed(2)} ${x1.toFixed(2)},${y1.toFixed(2)}`;
+  }
+  return s;
 }
+function lineChart(pts, o = {}) {
+  if (pts.length < 2) return o.empty ?? '<p class="sub" style="margin-top:12px">Play a few more games to see a graph.</p>';
+  const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max(o.pad ?? 50, (hi - lo) * .15), a = lo - pad, b = hi + pad, n = pts.length - 1;
+  const xy = pts.map((p, i) => [i / n * 100, 100 - (p.v - a) / (b - a) * 100]), line = smoothPath(xy);
+  const day = d => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const data = esc(JSON.stringify(pts.map((p, i) => [Math.round(p.v), +xy[i][1].toFixed(2), p.label || day(p.date)])));
+  return `<div class="chart echart${o.cls ? ' ' + o.cls : ''}" data-pts="${data}" tabindex="0" aria-label="${esc(o.aria || `Rating graph from ${Math.round(vs[0])} to ${Math.round(vs[n])}. Hover or drag to read it.`)}">
+    <span class="ya top">${Math.round(b / 25) * 25}</span><span class="ya bot">${Math.round(a / 25) * 25}</span>
+    <div class="cbox"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${line}L100,100L0,100Z" class="shade"/><path d="${line}" class="ln" vector-effect="non-scaling-stroke"/></svg>
+    <i class="cx"></i><i class="cdot"></i><span class="ctip"></span></div></div>`;
+}
+// One listener for every rating graph on the page.
+(() => {
+  const show = (c, e) => {
+    const box = c.querySelector('.cbox'), r = box.getBoundingClientRect(), pts = JSON.parse(c.dataset.pts), n = pts.length - 1;
+    const i = clamp(Math.round((e.clientX - r.left) / r.width * n), 0, n), [v, y, lab] = pts[i], x = i / n * 100;
+    c.classList.add('on');
+    box.querySelector('.cx').style.left = box.querySelector('.cdot').style.left = x + '%';
+    box.querySelector('.cdot').style.top = y + '%';
+    const t = box.querySelector('.ctip'); t.innerHTML = `<b>${v}</b>${lab ? ` <small>${esc(lab)}</small>` : ''}`;
+    t.style.left = clamp(x, 12, 88) + '%'; t.style.top = (y < 30 ? y + 8 : y - 8) + '%'; t.classList.toggle('below', y < 30);
+  };
+  const hide = c => c.classList.remove('on');
+  document.addEventListener('pointermove', e => { const c = e.target.closest?.('.echart'); document.querySelectorAll('.echart.on').forEach(x => x !== c && hide(x)); if (c) show(c, e); }, { passive: true });
+  document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.echart'); if (c) show(c, e); }, { passive: true });
+  document.addEventListener('pointerleave', e => { if (e.target.classList?.contains('echart')) hide(e.target); }, true);
+})();
 function barChart(games) {
   const gs = games.filter(g => g.sum).slice(0, 20).reverse();
   if (!gs.length) return '<p class="sub">Checked games show up here.</p>';

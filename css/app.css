@@ -585,8 +585,8 @@ a.btn { text-decoration: none; }
 .elo b.up { color: var(--good); } .elo b.down { color: var(--bad); }
 .chart { position: relative; height: 150px; margin-top: var(--s4); padding-left: 40px; }
 .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.chart .ln { fill: none; stroke: var(--text); stroke-width: 2; }
-.chart .shade { fill: rgba(255,255,255,.05); }
+.chart .ln { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.chart .shade { fill: color-mix(in srgb, var(--text) 7%, transparent); }
 .chart .ya { position: absolute; left: 0; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .chart .ya.top { top: 0; } .chart .ya.bot { bottom: 0; }
 .stats.s4 { grid-template-columns: repeat(4, 1fr); margin: 0; }
@@ -1450,3 +1450,14 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .dl .grow > small { color: var(--muted); margin-top: 4px; }
 .dl .opm { font-family: ui-monospace, monospace; }
 .dlbtns { display: flex; gap: var(--s2); margin-top: var(--s2); }
+/* Rating graphs: smooth line + hover readout */
+.chart svg { shape-rendering: geometricPrecision; }
+.echart { cursor: crosshair; touch-action: pan-y; outline: none; }
+.echart .cbox { position: relative; width: 100%; height: 100%; }
+.echart .cx { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-hi); opacity: 0; pointer-events: none; }
+.echart .cdot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--bg); border: 2px solid var(--text); opacity: 0; pointer-events: none; }
+.echart .ctip { position: absolute; transform: translate(-50%, -100%); background: var(--panel-2); border: 1px solid var(--line-hi); border-radius: 8px; padding: 4px 8px; font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+.echart .ctip.below { transform: translate(-50%, 0); }
+.echart .ctip small { color: var(--muted); }
+.echart.on .cx, .echart.on .cdot, .echart.on .ctip { opacity: 1; }
+.chart.small { height: 90px; margin-top: 4px; }
