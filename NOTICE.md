@@ -6,6 +6,8 @@
 | Stockfish 10 (backup, `engine/stockfish-10.asm.js`) | The Stockfish developers; browser build by nmrugg/stockfish.js | GPL-3.0 (`engine/Copying.txt`) |
 | chess.js 1.4.0 (`js/vendor/chess.js`) | Jeff Hlywa | BSD-2-Clause (`js/vendor/chess.js.LICENSE`) |
 | PeerJS 1.5.4 (loaded from jsDelivr) | PeerJS contributors | MIT |
+| Kokoro-82M voice model (loaded from Hugging Face when "Bots talk out loud" is on) | hexgrad | Apache-2.0. Some training audio is CC BY; credits on https://huggingface.co/hexgrad/Kokoro-82M |
+| kokoro-js 1.2.1 with Transformers.js (loaded from jsDelivr) | hexgrad, Xenova / Hugging Face | Apache-2.0 |
 | `pieces/cburnett` (Classic) | Colin M.L. Burnett | GPLv2+ |
 | `pieces/merida` | Armando Hernandez Marroquin | GPLv2+ |
 | `pieces/mpchess` (Bold) | Maxime Chupin | GPLv3+ |

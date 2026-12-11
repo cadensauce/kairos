@@ -12,6 +12,7 @@ import { PUZZLES } from './puzzles.js?v=90';
 import { ENDGAMES } from './endgames.js?v=90';
 import { CLASSICS } from './classics.js?v=90';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=90';
+import { VOICES, voiceFor, voiceReady, loadVoice, hush, talk } from './voice.js?v=90';
 import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=90';
 
 // ---------- Helpers ----------
@@ -46,13 +47,24 @@ const avatar = (b, cls = '') => BOT_ICON[b.icon || b.name] ? `<span class="av bi
 // What the bot you're playing says: its own lines when it has them, otherwise the shared ones.
 // A bot's personality: the rival's from its Customize sheet, any other bot's from Game settings ('own' = its own lines).
 const persOf = g => g?.bot === RIV ? (RPERS[pkey(rival().pers)] ? pkey(rival().pers) : 'funny') : pkey(S.bpers?.[botAt(g)?.name] || 'own');
-const botLine = (kind, shared = []) => { const pp = persOf(G); const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
+let lineKind = null;
+const botLine = (kind, shared = []) => { lineKind = kind; const pp = persOf(G); const v = (RPERS[pp] ? RPERS[pp][2] : VOICE[botAt(G)?.name])?.[kind]; return pick(v?.length && (!shared.length || Math.random() < .8) ? v : shared.length ? shared : ['']); };
 const cleanName = n => { const s = String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20); return !s ? 'Friend' : rudeName(s) ? 'Player' : s; };   // name filter
 // The coach is a knight. Its name can be changed in Theme › More.
 const coachName = () => cleanName(S.coachName || 'Kai').replace(/^(Friend|Player)$/, 'Kai').slice(0, 14);
+// Natural voices (Kokoro, in js/voice.js): load when turned on, and quietly on every visit after that.
+function startVoices(hello) {
+  const st = () => $('#bvst');
+  if (st() && !voiceReady()) st().textContent = 'Getting the voices ready…';
+  loadVoice(p => { if (st()) st().textContent = `Downloading voices… ${Math.round(p * 100)}%`; })
+    .then(() => { if (st()) st().textContent = ''; if (hello) { talk("Voices are on. Now I can tell you exactly what I think of your moves.", G?.bot === RIV ? botVoice(G) : 'af_heart'); toast('Voices are on'); } })
+    .catch(() => { if (st()) st().textContent = "The voices couldn't download. Check your connection and try again."; if (hello) { upd('bvoice', false); const b = $('#bvoice'); if (b) b.checked = false; } });
+}
 // Coach voice (off by default): the device's own built-in voice reads coach notes. Nothing is downloaded or sent.
 function speak(html) {
-  if (!S.voice || !window.speechSynthesis) return;
+  if (!S.voice) return;
+  if (voiceReady()) { const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('button, .cact').forEach(x => x.remove()); return talk(d.textContent.replace(/\?\?|!!/g, ''), S.coachVoice || 'bm_george'); }
+  if (!window.speechSynthesis) return;
   const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('button, .cact').forEach(x => x.remove());
   const t = d.textContent.replace(/\s+/g, ' ').replace(/\?\?|!!/g, '').trim(); if (!t) return;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.slice(0, 400)); u.rate = 1.02; speechSynthesis.speak(u);
@@ -119,7 +131,7 @@ const BOARDS = {
 const BGS = { charcoal: ['Charcoal', '#101012'], midnight: ['Midnight', '#0d1220'], forest: ['Forest', '#0e1511'], wine: ['Wine', '#170e12'], slate: ['Slate', '#13161b'], mocha: ['Mocha', '#17120f'], black: ['Pure black', '#000000'], graphite: ['Graphite', '#1c1c20'], ocean: ['Ocean', '#081a1f'], navy: ['Navy', '#0a1430'], twilight: ['Twilight', '#140f2a'], plum: ['Plum', '#1c0f22'], ember: ['Ember', '#1f0f0b'], olive: ['Olive', '#14170b'], rose: ['Rose', '#220d17'], steel: ['Steel', '#16202a'] };
 const ANIM = { off: 0, fast: 120, normal: 240, slow: 480, vslow: 800 };
 const BOTWAIT = { fast: [150, 250], normal: [350, 450], slow: [1100, 900] };
-const DEF = { whatsNew: true, voice: false, coachName: '', bpers: {}, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
+const DEF = { whatsNew: true, voice: false, bvoice: false, coachName: '', bpers: {}, look: 'minimal', accent: 'blue', rated: true, gtype: "practice", bot: 6, bstyle: 'normal', c960: false, buzz: true, color: 'w', coach: true, theme: 'walnut', bg: 'charcoal', set: 'cburnett', name: '', time: 'none', autoFlip: true, coords: true, dots: true, last: true, anim: 'normal', botSpeed: 'normal', autoQueen: false, explain: true, size: 100, snd: 'wood', vol: 80, soundOn: true, ts: 'normal', hc: false, hl: 'theme', btime: 'none', bcm: 5, bci: 3 };
 // Saves from v0.2 used an 8-bot list; map them onto the new list once.
 if (store.get('botsV', 1) < 2) {
   const map = [0, 1, 2, 4, 6, 8, 10, 15], fix = g => { if (g && g.mode === 'bot' && map[g.bot] != null) g.bot = map[g.bot]; return g; };
@@ -489,11 +501,14 @@ function rivalCustomize() {
     <div class="h">Personality</div>${seg('rvPers', Object.entries(RPERS).map(([k, v]) => [k, v[0]]), persOf({ bot: RIV }))}<p class="sub" id="rvPersT"></p>
     <div class="h">Play style</div>${seg('rvStyle', Object.entries(STYLES).map(([k, v]) => [k, v[0]]), r.style || 'normal')}<p class="sub" id="rvStyleT"></p>
     ${placed ? '' : '<p class="sub tiny">Play style starts after placement, so placement games stay fair.</p>'}
+    <div class="h">Voice</div><div class="rvvoice"><select id="rvVoice" class="sel">${VOICES.map(([k, l]) => ` <option value="${k}"${k === (rival().voice || PVOICE[persOf({ bot: RIV })] || voiceFor(rname())) ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm" id="rvHear">Hear it</button></div>
+    <p class="sub">${S.bvoice ? 'Your Rival talks in this voice.' : 'Turn on "Bots talk out loud" in Theme › More to hear your Rival talk.'}</p>
     <div class="stack"><button class="btn primary big" id="rvSave">Save</button></div>`);
+  sh.querySelector('#rvHear').onclick = async () => { const b = sh.querySelector('#rvHear'); if (!voiceReady()) { b.textContent = 'Loading…'; try { await loadVoice(); } catch { toast("The voices couldn't download. Check your connection."); b.textContent = 'Hear it'; return; } b.textContent = 'Hear it'; } talk(`I'm ${cleanName(sh.querySelector('#rvName').value) || rname()}. Ready to lose again?`, sh.querySelector('#rvVoice').value, moodOf(pers, 'take')); };
   let pers = persOf({ bot: RIV }), style = r.style || 'normal';
   const show = () => { const p = RPERS[pers], line = p[2].greet?.[0]; sh.querySelector('#rvPersT').innerHTML = `${esc(p[1])}${line ? ` <i>“${esc(line)}”</i>` : ''}`; sh.querySelector('#rvStyleT').textContent = STYLES[style][1]; };
   bindSeg('rvPers', v => { pers = v; show(); }); bindSeg('rvStyle', v => { style = v; show(); }); show();
-  sh.querySelector('#rvSave').onclick = () => { if (rudeName(sh.querySelector('#rvName').value)) { toast("That name isn't allowed. Try another."); return; } const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
+  sh.querySelector('#rvSave').onclick = () => { if (rudeName(sh.querySelector('#rvName').value)) { toast("That name isn't allowed. Try another."); return; } const nm = cleanName(sh.querySelector('#rvName').value).slice(0, 16); store.set('rival', { ...rival(), name: nm === 'Friend' ? 'Rival' : nm, pers, style, voice: sh.querySelector('#rvVoice').value }); closeSheet(); toast('Rival saved'); if (view === 'rival') showRival(); };
 }
 // Your rival remembers your games: results, and the kinds of blunders you make. Each personality brings them up its own way.
 // {what} = the blunder in words, {when} = 'last game' / '3 games ago', {w} {l} = your wins and losses vs it, {w5} {n5} = of the last 5.
@@ -1596,8 +1611,19 @@ function rematch() {
   if (G.mode === 'bot') return startGame({ mode: 'bot', bot: G.bot, user: S.color === 'r' ? (G.user === 'w' ? 'b' : 'w') : G.user, fen: G.start, ...(G.c960 ? { c960: true, rated: false } : {}) });
   startGame({ mode: 'local', user: 'w', time: G.time, fen: G.start });
 }
+// The voice of whoever you're playing: your Rival's chosen voice, or each bot's own.
+const botVoice = g => g.bot === RIV ? rival().voice || PVOICE[persOf(g)] || voiceFor(rname()) : voiceFor(botAt(g)?.name);
+// A default voice that suits each personality (your Rival uses it until you pick one).
+const PVOICE = { rude: 'am_fenrir', cocky: 'af_bella', ego: 'bm_george', motivating: 'am_michael', kind: 'af_heart', funny: 'am_puck' };
+// How a line is said: each personality has its own pace and pitch, and the moment changes it (a bot that just lost
+// its queen sounds rattled, one that just won sounds smug). sp = speaking speed, dt = pitch shift in cents.
+const PMOOD = { rude: { sp: 1.08 }, cocky: { sp: 1.06 }, ego: { sp: .95 }, motivating: { sp: .92 }, kind: { sp: .97 }, funny: { sp: 1.06 }, own: { sp: 1 } };
+const KMOOD = { lost: { sp: .06 }, lose: { sp: -.05 }, oops: { sp: .05 }, wow: { sp: .05 } };
+const moodOf = (p, k) => { const a = PMOOD[p] || PMOOD.own, b = KMOOD[k] || { sp: 0, dt: 0 }; return { speed: clamp(a.sp + (b.sp || 0), .85, 1.15) }; };
 function say(text) {
   if (!G || !text) return;
+  if (S.bvoice && G.mode === 'bot') talk(text, botVoice(G), moodOf(persOf(G), lineKind));
+  lineKind = null;
   G.bubble = text; clearTimeout(G.bubT);
   G.bubT = setTimeout(() => { if (G && G.bubble === text && !G.result) { G.bubble = null; drawStrips(); } }, 6000);
   drawStrips();
@@ -3845,7 +3871,7 @@ function showTheme(tab = S.ttab || 'look') {
     <div class="h">Piece movement</div>${seg('anim', [['off', 'Instant'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow'], ['vslow', 'Very slow']], S.anim)}
     <div class="h">Bot reply speed</div>${seg('bsp', [['fast', 'Quick'], ['normal', 'Normal'], ['slow', 'Relaxed']], S.botSpeed)}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board', S.coords)}${sw('dots', 'Show legal moves', 'Dots where a piece can go', S.dots)}${sw('last', 'Highlight last move', '', S.last)}
-    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw('voice', 'Read coach notes out loud', "Uses your device's own voice. Nothing is sent anywhere.", !!S.voice)}${sw('askw', 'Coach asks "why this move?"', 'Sometimes asks what you were going for before explaining a mistake', S.askWhy !== false)}<label class="field" style="margin-top:12px"><span>Your coach's name</span><input id="cnm" maxlength="14" placeholder="Kai" value="${esc(S.coachName || '')}"></label>${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
+    ${sw('aq', 'Always promote to a queen', 'Skip the promotion picker', S.autoQueen)}${sw('wn', "Show what's new after updates", 'A short note about new features after Kairos updates', S.whatsNew !== false)}${sw('bvoice', 'Bots talk out loud', 'Bots and your Rival speak with a natural AI voice. Downloads about 90 MB once, then works offline.', !!S.bvoice)}<p class="sub" id="bvst"></p>${sw('voice', 'Read coach notes out loud', "Uses your device's own voice. Nothing is sent anywhere.", !!S.voice)}${sw('askw', 'Coach asks "why this move?"', 'Sometimes asks what you were going for before explaining a mistake', S.askWhy !== false)}<label class="field" style="margin-top:12px"><span>Your coach's name</span><input id="cnm" maxlength="14" placeholder="Kai" value="${esc(S.coachName || '')}"></label>${sw("ex", "Explain bot moves", "Say why the bot played each move", S.explain)}${sw("co", "Coach in bot games", 'Feedback on every move, plus situation tips', S.coach)}
     <div class="stack">${showGetApp() ? '<button class="btn primary" id="getApp2">Get the Kairos app</button>' : ''}${showWinApp() ? '<a class="btn" href="get.html?windows">Download the Windows app (updates itself)</a>' : ''}<button class="btn" id="fbBug">${I('flag')} Report a bug</button><button class="btn" id="fbIdea">${I('bulb')} Suggest an idea</button><button class="btn" id="reTour">Take the tour</button><button class="btn" id="news">What's new</button><button class="btn" id="about">About &amp; licences</button><button class="btn danger" id="wipe">Delete saved games</button></div>
     ${(a => isAdmin() ? `<div class="h">Admin tools</div><div class="admbox">${sw('admShots', 'Allow screenshots', 'Pieces stay visible when you take a screenshot or switch apps during a game. Only on this device, only for your account.', !!a?.shots)}</div>` : '')(store.get('admin', null))}
     <p class="vertap" id="verTap">Kairos ${document.querySelector('meta[name="version"]')?.content || ''}</p>`;
@@ -3896,6 +3922,7 @@ function showTheme(tab = S.ttab || 'look') {
   $('#nm')?.addEventListener('change', e => { const v = e.target.value.trim(); upd('name', v ? cleanName(v) : ''); });
   $('#about')?.addEventListener('click', about);
   $('#news')?.addEventListener('click', () => newsSheet(NEWS, 'All updates'));
+  $('#bvoice')?.addEventListener('change', e => { upd('bvoice', e.target.checked); if (e.target.checked) startVoices(true); else hush(); });
   $('#voice')?.addEventListener('change', e => { upd('voice', e.target.checked); if (e.target.checked) { if (window.speechSynthesis) speak(`Hi, I'm ${coachName()}. I'll read my notes out loud.`); else toast("This device doesn't have a built-in voice."); } else window.speechSynthesis?.cancel(); });
   $('#askw')?.addEventListener('change', e => upd('askWhy', e.target.checked));
   $('#cnm')?.addEventListener('change', e => { const v = e.target.value.trim(); if (rudeName(v)) { toast("That name isn't allowed. Try another."); e.target.value = S.coachName || ''; return; } upd('coachName', v ? cleanName(v).slice(0, 14) : ''); e.target.value = S.coachName; toast(`Your coach is now ${coachName()}`); });
@@ -3987,6 +4014,7 @@ function about() {
     <p><b>Open-source parts</b><br>
     Chess engine: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 17.1 (backup: Stockfish 10), GPL-3.0 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>), browser build by <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>.<br>
     Chess rules: <a href="https://github.com/jhlywa/chess.js" target="_blank" rel="noopener">chess.js</a>, BSD-2-Clause.<br>
+    Bot voices: <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro-82M</a> by hexgrad, Apache-2.0, run with <a href="https://github.com/hexgrad/kokoro" target="_blank" rel="noopener">kokoro-js</a> (Apache-2.0) and Transformers.js (Apache-2.0). Some of its training audio is CC BY; the credits are on the model page. The voices are made up and don't copy any real person.<br>
     Piece sets: Classic by Colin M.L. Burnett (GPLv2+); Merida by Armando Hernandez Marroquin (GPLv2+); Bold by Maxime Chupin (GPLv3+); Rounded by Alexis Luengas (Apache 2.0); Glass, Fantasy and Celtic by Maurizio Monge (MIT); Toy by RhosGFX (CC0); Shapes by flugsio (CC BY-SA 4.0). Collected via the open-source Lichess project.<br>
     Puzzles: the <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess puzzle database</a>, public domain (CC0).<br>
     Font: Inter, SIL Open Font License. Sounds, bots, lessons and art made for Kairos.</p>
@@ -5039,6 +5067,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.69', title: 'Bots talk out loud', go: () => showTheme('more'), where: 'Theme › More',
+    what: 'Bots and your Rival now speak their lines with a natural AI voice, and the coach can too. Each bot has its own voice.',
+    how: "Turn on 'Bots talk out loud'. It downloads once (about 90 MB). Pick your Rival's voice in Rival › Customize." },
   { v: '0.68', title: 'Smooth rating graphs', go: () => showProgress(), where: 'Progress, and your Rival',
     what: 'Rating graphs are now smooth curves. Point at any spot to see what your rating was then.',
     how: 'Hover with the mouse, or touch and drag on a phone.' },
@@ -5103,3 +5134,4 @@ function newsSheet(list, title) {
   store.set('seenVer', MY_VER); newsSheet(list, list.length === 1 ? "What's new" : `What's new in ${MY_VER}`);
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+if (S.bvoice) setTimeout(() => startVoices(false), 3000);   // natural voices: load from the browser's cache in the background

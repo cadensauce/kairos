@@ -1468,3 +1468,6 @@ body:has(.scrim) .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 .fbask { display: flex; gap: var(--s3); align-items: flex-start; }
 .fbask .grow > b, .fbask .grow > small { display: block; }
 .fbask .grow > small { color: var(--muted); margin-top: 2px; }
+.rvvoice { display: flex; gap: var(--s2); align-items: center; }
+.rvvoice .sel { flex: 1; min-width: 0; }
+.rvvoice .sel { height: 40px; padding: 0 10px; border-radius: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-hi); font: inherit; }
