@@ -254,7 +254,7 @@ let view = 'home', G = null, C = null, board = null, R = null, link = null, time
 
 // ---------- Shell + screens ----------
 const NAV = [['home', 'Home', 'home'], ['bots', 'Play', 'play'], ['learn', 'Learn', 'book'], ["games", "Games", "chart"], ["progress", "Progress", "trend"], ["theme", "Theme", "brush"]];
-const TABS = ["home", "bots", "learn", "progress", "theme"];
+const TABS = ["home", "bots", "learn", "games", "progress", "theme"];
 function shell() {
   $('#side').innerHTML = `<i class="navind" aria-hidden="true"></i><button class="brand" data-nav="home" aria-label="Home"><span class="mark">${KN()}</span><b>Kairos</b></button>` +
     NAV.map(([k, l, ic]) => `<button class="nv" data-nav="${k}">${I(ic)}<span>${l}</span></button>`).join('') +

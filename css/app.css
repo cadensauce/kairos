@@ -1517,3 +1517,11 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 .ln.legendary { border-left-color: #d4a73c; }
 .ln.lock p { color: var(--muted); font-style: italic; }
 #sayBox.saycard .ptag { font-style: italic; font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+
+/* Phase 4 UI (0.74) */
+/* Phone Home: the picture board hid the daily, streak and progress cards below the fold. */
+@media (max-width: 720px) { .hero2 .hb { display: none; } .hero2 .cta { margin-top: var(--s3); } }
+/* Six tabs in the phone bar: keep labels on one line down to 320px. */
+#tabs .nv span { white-space: nowrap; font-size: 11px; }
+@media (max-width: 360px) { #tabs .nv span { font-size: 10px; letter-spacing: -.01em; } }
+.playlinks #toLines { grid-column: 1 / -1; }
