@@ -1,6 +1,6 @@
 // The coach: grades each move, explains what was wrong and why the better move is better, grades game phases,
 // and spots situations during a game.
-import { Chess } from './vendor/chess.js?v=97';
+import { Chess } from './vendor/chess.js?v=98';
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
