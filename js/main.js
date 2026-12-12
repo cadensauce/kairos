@@ -5147,6 +5147,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.78', title: 'New line alert', go: () => showLines(), where: 'Progress › Line collection',
+    what: 'When a bot says a rare, epic or legendary line you have not heard before, a small dot appears on Progress, and the Line collection card shows how many are new.',
+    how: 'Play bots and keep an eye on the Progress tab. Open Line collection to see the new lines.' },
   { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Progress › Badges › Line collection',
     what: 'Every personality now has about 300 lines, and each has its own nickname, a first-meeting line, a finisher and a big moment when you take its queen. Rare and epic lines turn up by chance. Legendary ones you earn, like beating a Very hard bot. Everything a bot says to you is saved.',
     how: 'Play bots with different personalities, then open Line collection under Badges on the Progress page to see what you have found and what is still locked.' },
