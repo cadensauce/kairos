@@ -248,7 +248,7 @@ export default {
     "Another victory. I should frame it next to all the others.",
     "Don't feel bad. Losing to me is basically an honor.",
     "And that's why they'll write songs about me.",
-    "You played well. For someone playing me.",
+    "Not bad. You were up against the best, after all.",
     "Victory tastes like being me. Delicious.",
     "Write this down: I'm the best. You may need it later.",
     "Good game. Mostly my good game.",

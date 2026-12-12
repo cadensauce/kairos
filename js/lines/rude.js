@@ -246,7 +246,7 @@ export default {
   win: [
     "Ha! Too easy. Want me to play blindfolded next time?",
     "And that's why I'm the main character.",
-    "GG. Mostly G for me.",
+    "GG. One of those G's was generous.",
     "Was that your best? Be honest.",
     "Go practice. A lot.",
     "Thanks for the free win.",
@@ -301,7 +301,7 @@ export default {
     "Who are you and what did you do with the real you?",
     "Huh. Didn't think you had that in you.",
     "Okay, that one stung.",
-    "Did you look that up? Be honest.",
+    "Okay, who's whispering moves to you?",
     "Even I'm a little impressed. A little.",
     "Ugh. Good move. Gross.",
     "Okay, that was clean. Don't let it go to your head.",

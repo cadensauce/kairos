@@ -50,7 +50,7 @@ export default {
     "Ooh, clever.",
     "That move makes sense to me.",
     "Well played!",
-    "Nice and steady.",
+    "Calm and careful. I like it.",
     "You're doing great so far.",
     "That's a move I'd be proud of.",
     "Good one!",
