@@ -1628,3 +1628,4 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; }
 textarea { resize: none; }
 .tip { position: fixed; z-index: 1100; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; pointer-events: none; animation: ddIn .12s var(--ease); }
 #stage #tryNear { margin: 8px 0 4px; } #stage #tryNear .chip { margin-left: 2px; }
+.rbub .rnext { display: flex; width: fit-content; margin-top: 10px; }
