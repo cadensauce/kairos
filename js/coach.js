@@ -278,8 +278,8 @@ export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, loss, ply, 
 // How much the move lowered your chances to win ("expected points", on the mover's own rating curve, see winPct):
 //   best = the engine's move (or as good), excellent < 2, good < 5, inaccuracy < 10, mistake < 20, blunder 20+.
 // Brilliant: a good piece sacrifice that is the best or nearly best move. You aren't in a bad position after it, and
-//   you wouldn't be completely winning without it. Easier for newer players (a piece for a pawn counts); from 1800 the
-//   sacrifice must be a full piece or more.
+//   you wouldn't be completely winning without it. Easier for newer players: under 1000 a pawn counts, up to 1800 a
+//   piece for a pawn, from 1800 a full piece or more.
 // Great: critical to the game: the only good move, or the move that turns losing into equal, or equal into winning.
 //   (Not a plain recapture or a way out of check: those are usually obvious.) A little easier for newer players.
 // Miss: you didn't punish your opponent's mistake (a winning chance, a free piece or a mate they allowed).
@@ -288,11 +288,12 @@ export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (legal === 1) return 'forced';
   if (o.book && loss < 5) return 'book';
   const solid = uci === best || loss < 0.5, elo = o.elo ?? 1500, winS = o.winS ?? o.winB;   // winS: your chances with the next-best move
-  if (loss < 2 && (o.sacPts || 0) >= (elo >= 1800 ? 3 : 2) && o.winA >= 45 && winS < 90) return 'brilliant';
+  if (loss < 2 && (o.sacPts || 0) >= (elo >= 1800 ? 3 : elo >= 1000 ? 2 : 1) && o.winA >= 45 && winS < 90) return 'brilliant';
   if (solid && loss < 0.5 && !o.recapture && !o.inCheck) {
     const zone = w => w >= 70 ? 2 : w > 30 ? 1 : 0;   // winning, about equal, losing
     // (Not when the next-best move would still win: then it was one good move among several.)
-    if ((gap >= (elo < 1200 ? 8 : 10) && winS < 70) || (gap >= 5 && zone(o.winB) > zone(winS))) return 'great';
+    const need = elo < 1200 ? 8 : elo < 2000 ? 10 : 14;   // more generous for newer players, as on Chess.com
+    if ((gap >= need && winS < 70) || (gap >= need / 2 && zone(o.winB) > zone(winS))) return 'great';
   }
   if (solid) return 'best';
   if (loss < 2) return 'excellent';
@@ -319,8 +320,12 @@ function tradeWin(fen, sq) {
 const passTurn = fen => { const f = fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'; return f.join(' '); };
 // Pieces of `color` (knight or bigger) the opponent, on move in `fen`, wins material from by trading on their square.
 const lostInTrade = (fen, color) => new Chess(fen).board().flat().filter(p => p && p.color === color && VAL[p.type] >= 3).map(p => ({ ...p, lose: tradeWin(fen, p.square) })).filter(p => p.lose > 0);
-// A sacrifice, in points offered: a piece (knight or bigger) you newly leave to be won, minus anything this move took,
-// or what the best line costs you (3+ points). 0 = no sacrifice. A piece for a pawn is 2, a full knight 3, a rook 5.
+// A sacrifice, in points offered (0 = none). A piece for a pawn is 2, a full knight 3, a rook 5, a lone pawn 1.
+//  - a piece (knight or bigger) you newly leave to be won, minus anything this move took;
+//  - what the best line costs you (3+ points);
+//  - a poisoned offer: the opponent can take what you offer (the piece you moved, or one you keep leaving hanging, like
+//    a rook left on c6 move after move) with an equal or cheaper piece, but taking is a mistake: the engine's best reply
+//    doesn't take it. (Chess.com example: 25.f3!! at 468: ...exf3 opens the e-file and Rxe7 wins a bishop.)
 function sacOf(fen, fenAfter, m, pv) {
   try {
     const before = new Set(hanging(new Chess(fen), m.color).map(p => p.square)), now = hanging(new Chess(fenAfter), m.color);
@@ -328,7 +333,17 @@ function sacOf(fen, fenAfter, m, pv) {
     // Also by trade: a piece that is protected but still lost when both sides keep taking (newly, not already before).
     let tradeBefore = new Set(); try { tradeBefore = new Set(lostInTrade(passTurn(fen), m.color).map(p => p.square)); } catch {}
     const drop = (pv || []).length >= 2 ? bal(fen, m.color) - bal(playLine(fenAfter, pv, 4).fen, m.color) : 0;
-    return Math.max(0, drop >= 3 ? drop : 0,
+    // Poisoned offers. The reply the engine expects is pv[0]; it must not capture on the offered square.
+    const after = new Chess(fenAfter), caps = after.moves({ verbose: true }).filter(x => x.captured), reply = pv?.[0] || '';
+    // ...and taking really is a mistake: after the cheapest capture, you win back a piece worth more than the offer.
+    const offered = sq => { const on = after.get(sq); if (!on || on.color !== m.color || on.type === 'k' || reply.slice(2, 4) === sq) return 0;
+      const by = caps.filter(x => x.to === sq); if (!by.length) return 0;
+      const cheap = by.reduce((a, b) => (VAL[b.piece] || 0) < (VAL[a.piece] || 0) ? b : a); if ((VAL[cheap.piece] || 0) > VAL[on.type]) return 0;
+      const t = new Chess(fenAfter); t.move(cheap);
+      const back = Math.max(0, ...lostInTrade(t.fen(), cheap.color).map(p => p.lose));
+      return back > VAL[on.type] ? VAL[on.type] : 0; };
+    const poison = Math.max(offered(m.to) - took, ...now.filter(p => before.has(p.square) && VAL[p.type] >= 3).map(p => offered(p.square) - took));
+    return Math.max(0, drop >= 3 ? drop : 0, poison,
       ...now.filter(p => !before.has(p.square) && VAL[p.type] >= 3).map(p => VAL[p.type] - took),
       ...lostInTrade(fenAfter, m.color).filter(p => !tradeBefore.has(p.square) && !before.has(p.square)).map(p => p.lose - took));
   } catch { return 0; }

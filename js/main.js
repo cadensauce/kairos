@@ -5234,7 +5234,7 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
   { v: '0.83', title: 'Move labels like Chess.com', go: () => showGames(), where: 'Game review, and the coach during games',
-    what: 'Brilliant, Great, Miss and the rest now follow the rules Chess.com publishes. Brilliant means a good piece sacrifice. Great means a key move that changed the game. Miss means you didn\'t punish your opponent\'s mistake. Moves are judged on your own rating, as they are there. Your old games are relabeled too.',
+    what: 'Brilliant, Great, Miss and the rest now follow the rules Chess.com publishes. Brilliant means a good sacrifice: a piece (for newer players, even a pawn) that your opponent can't safely take. Great means a key move that changed the game. Miss means you didn\'t punish your opponent\'s mistake. Moves are judged on your own rating, as they are there. Your old games are relabeled too.',
     how: 'Open any game in Games and step through the review, or watch the labels as you play a bot.' },
   { v: '0.83', title: 'Fair time-outs', go: () => showBots(), where: 'Any timed game',
     what: 'If your clock runs out but your opponent only has a king (or a king and one bishop or knight), the game is now a draw, as in the official rules.',
