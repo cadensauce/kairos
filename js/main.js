@@ -3299,10 +3299,10 @@ const pzMsg = h => { const el = $('#pzmsg'); if (el) el.innerHTML = h; };
 function pzCtl() {
   const el = $('#pzctl'); if (!el || !PZS) return;
   if (!PZS.done) {
-    el.innerHTML = `<button class="btn" id="pzHint">${I('bulb')} Hint</button><button class="btn" id="pzShow">${I('eye')} Show answer</button>`;
+    el.innerHTML = `<button class="btn" id="pzHint" title="Hint (H)">${I('bulb')} Hint</button><button class="btn" id="pzShow">${I('eye')} Show answer</button>`;
     $('#pzHint').onclick = pzHint; $('#pzShow').onclick = pzShow;
   } else {
-    el.innerHTML = `<button class="btn primary" id="pzNext">${PZS.daily ? 'More puzzles' : 'Next puzzle'}</button><button class="btn" id="pzBack">Puzzles</button>`;
+    el.innerHTML = `<button class="btn primary" id="pzNext" title="Next (Enter)">${PZS.daily ? 'More puzzles' : 'Next puzzle'}</button><button class="btn" id="pzBack">Puzzles</button>`;
     $('#pzNext').onclick = () => solvePuzzle(pickPuzzle());
     if (PZS.review && srsDue().length) { $('#pzNext').textContent = `Next review (${srsDue().length})`; $('#pzNext').onclick = runReview; } $('#pzBack').onclick = showPuzzles;
   }
@@ -4129,6 +4129,10 @@ document.addEventListener('keydown', e => {
   if (view === 'review') { if (e.key === 'ArrowRight') rv('next'); else if (e.key === 'ArrowLeft') rv('prev'); else if (e.key === 'Home') rv('first'); else if (e.key === 'End') rv('last'); }
   else if (view === 'game' && G) { const p = G.viewPly ?? G.sans.length; if (e.key === 'ArrowLeft') viewPly(p - 1); else if (e.key === 'ArrowRight') viewPly(p + 1); }
   else if (view === 'lesson') { if (e.key === 'ArrowRight') lessonGo('next'); else if (e.key === 'ArrowLeft') lessonGo('prev'); }
+  else if (view === 'puzzle' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('button, a')) {   // Enter or right arrow: next puzzle. H: hint.
+    if ((e.key === 'Enter' || e.key === 'ArrowRight') && $('#pzNext')) { e.preventDefault(); $('#pzNext').click(); }
+    else if ((e.key || '').toLowerCase() === 'h' && $('#pzHint')) $('#pzHint').click();
+  }
   if (e.key === 'f' && ['game', 'review', 'lesson', 'drill'].includes(view)) toggleFS();
 });
 const app = $('#app');
