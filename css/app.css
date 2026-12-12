@@ -1636,3 +1636,4 @@ textarea { resize: none; }
 #stage .vsrec { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--muted); } #stage .vsrec b { color: var(--text); font-weight: 700; }
 @media (max-width: 420px) { html[data-ts="large"] .botstage, html[data-ts="xl"] .botstage { flex-wrap: wrap; } html[data-ts="large"] .botstage > .grow, html[data-ts="xl"] .botstage > .grow { flex-basis: 100%; min-width: 0; } html[data-ts="large"] .botstage > .av.xl, html[data-ts="xl"] .botstage > .av.xl { width: 52px; height: 52px; } }
 .rbub { min-width: 0; } .rbub .rnext { display: flex; width: fit-content; max-width: 100%; margin-top: 10px; white-space: normal; text-align: left; height: auto; min-height: 36px; }
+.lookc { flex-wrap: wrap; } .lookc > .grow { flex: 1 1 130px; min-width: 0; }   /* narrow cards (theme page beside the preview): the words go under the picture instead of a 38px column */
