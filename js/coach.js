@@ -21,16 +21,25 @@ export const SYM = {
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(cp, -1500, 1500))) - 1);
-const forMover = (cp, mover) => mover === 'w' ? winPct(cp) : 100 - winPct(cp);
+// Win chances (0-100) from the engine score, on the player's own scale: like Chess.com's "expected points", an
+// advantage counts for less in a newer player's hands, since it's less likely to be turned into a win. The slope per
+// rating comes from the rating study (tools/elo-study.html: real Chess.com games, engine score vs. how the game ended).
+// At 1500 it is the standard curve (Lichess's fit), which accuracy always uses.
+// Measured Dec 2026 on 93 Chess.com rapid games (400-2400): the slope rises about 45% per 1000 rating points. The
+// measurement is rough (wide margins), so only half of that trend is used: a piece given away stays a Blunder at 900.
+const K_STD = 0.00368208, K_ELO = [[400, 0.75], [1500, 1], [2400, 1.2]];   // [rating, slope / standard slope]
+const kOf = elo => { const e = clamp(+elo || 1500, K_ELO[0][0], K_ELO[K_ELO.length - 1][0]); let i = 1; while (i < K_ELO.length - 1 && e > K_ELO[i][0]) i++; const [e0, f0] = K_ELO[i - 1], [e1, f1] = K_ELO[i]; return K_STD * (f0 + (f1 - f0) * (e - e0) / (e1 - e0)); };
+export const winPct = (cp, elo = 1500) => 50 + 50 * (2 / (1 + Math.exp(-kOf(elo) * clamp(cp, -1500, 1500))) - 1);
+const forMover = (cp, mover, elo) => mover === 'w' ? winPct(cp, elo) : 100 - winPct(cp, elo);
 const mateFor = (ev, mover) => ev?.mate == null ? null : ev.mate === 0 ? (forMover(ev.cp, mover) > 50 ? 0 : null) : mover === 'w' ? ev.mate : -ev.mate;
 const cpFor = (ev, mover) => (mover === 'w' ? 1 : -1) * clamp(ev.cp, -4000, 4000);
-// How much a move hurt, in win% points. When you're already far ahead your win chances sit near 100% whatever you
-// play, so moves are also compared on a gentler scale (a given-away queen still counts), and with a forced mate on
-// the board, letting it go or making it slower counts too (missing mate in 1 is a mistake).
-export const lossFor = (evB, evA, mover) => {
-  let loss = Math.max(0, forMover(evB.cp, mover) - forMover(evA.cp, mover),
-    winPct(cpFor(evB, mover) / 4) - winPct(cpFor(evA, mover) / 4));
+// How much a move hurt, in win% points on the mover's scale (Chess.com's expected points lost, x100). With a forced
+// mate on the board, letting it go or making it much slower counts too (missing mate in 1 is a Miss).
+// acc = true: the accuracy version (standard scale, and when you're far ahead moves are also compared on a gentler
+// scale so a given-away queen still costs accuracy). Accuracy keeps this so its rating table (ratingFromAcc) stays valid.
+export const lossFor = (evB, evA, mover, elo = 1500, acc = false) => {
+  let loss = Math.max(0, forMover(evB.cp, mover, elo) - forMover(evA.cp, mover, elo),
+    acc ? winPct(cpFor(evB, mover) / 4) - winPct(cpFor(evA, mover) / 4) : 0);
   const mB = mateFor(evB, mover);
   if (mB > 0) {
     const mA = mateFor(evA, mover), slow = mA == null || mA < 0 ? 99 : mA - (mB - 1);
@@ -265,43 +274,81 @@ export function whyBad({ fen, fenAfter, move, best, reply, evB, evA, loss, ply, 
   return out(loss >= 2 ? 'A playable move, but it lets your position slip a little.' : 'A fine move, just not the most accurate.', kind, '');
 }
 
-// Move labels, by how much the move lowered your chances to win (win% points, like the big chess sites):
-// best = the engine's move (or as good), excellent < 2, good < 5, inaccuracy < 10, mistake < 20, blunder 20+.
-// "Great" = the only good move in a position where the rest lose clearly (not a plain recapture or a check escape).
-// "Brilliant" = a sacrifice that is also the best move (or as good), when you weren't already completely winning.
-// "Book" = a known opening move. "Missed win" = you had a winning move (a mate, or a winning position) and let it go.
+// Move labels follow Chess.com's published rules (Help Center, "How are moves classified?", read Dec 2026).
+// How much the move lowered your chances to win ("expected points", on the mover's own rating curve, see winPct):
+//   best = the engine's move (or as good), excellent < 2, good < 5, inaccuracy < 10, mistake < 20, blunder 20+.
+// Brilliant: a good piece sacrifice that is the best or nearly best move. You aren't in a bad position after it, and
+//   you wouldn't be completely winning without it. Easier for newer players (a piece for a pawn counts); from 1800 the
+//   sacrifice must be a full piece or more.
+// Great: critical to the game: the only good move, or the move that turns losing into equal, or equal into winning.
+//   (Not a plain recapture or a way out of check: those are usually obvious.) A little easier for newer players.
+// Miss: you didn't punish your opponent's mistake (a winning chance, a free piece or a mate they allowed).
+// Book: a known opening move. Forced: the only legal move.
 export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (legal === 1) return 'forced';
   if (o.book && loss < 5) return 'book';
-  const solid = uci === best || loss < 0.5;
-  // Kept rare: a real sacrifice (a piece of yours left to be taken, new or one you chose not to save, or the best line
-  // costs you material), as good as the best move, you end up fine, and you weren't already completely winning.
-  // Brilliant (rare): a real sacrifice (a piece, not just a pawn) that is the best move, when you weren't already winning
-  // easily (not already up 3+ points or above 80% to win), and that keeps you fine (50%+). Either it's the only good move
-  // by far, or it's a rook/queen sacrifice that starts a forced mate from a roughly equal material position.
-  const calm = !o.recapture && !o.inCheck && (o.up ?? 0) < 3;
-  if (loss < 1 && o.sac && calm && o.winA >= 50 && o.winB < 80 && (gap >= 10 || (o.winB >= 55 && (gap >= 5 || o.sac === 2)))) return 'brilliant';
-  if (loss < 1 && o.sac === 2 && calm && o.mate && (o.up ?? 0) <= 1) return 'brilliant';
-  if (solid) return gap >= 12 && !o.recapture && !o.inCheck && loss < 0.5 ? 'great' : 'best';
+  const solid = uci === best || loss < 0.5, elo = o.elo ?? 1500, winS = o.winS ?? o.winB;   // winS: your chances with the next-best move
+  if (loss < 2 && (o.sacPts || 0) >= (elo >= 1800 ? 3 : 2) && o.winA >= 45 && winS < 90) return 'brilliant';
+  if (solid && loss < 0.5 && !o.recapture && !o.inCheck) {
+    const zone = w => w >= 70 ? 2 : w > 30 ? 1 : 0;   // winning, about equal, losing
+    // (Not when the next-best move would still win: then it was one good move among several.)
+    if ((gap >= (elo < 1200 ? 8 : 10) && winS < 70) || (gap >= 5 && zone(o.winB) > zone(winS))) return 'great';
+  }
+  if (solid) return 'best';
   if (loss < 2) return 'excellent';
   if (loss < 5) return 'good';
   if (loss < 10) return 'inaccuracy';
-  if (kind === 'missedMate' || (o.winB >= 80 && o.winA < 60)) return 'missedWin';
-  if (['missedWin', 'missedFork'].includes(kind)) return 'miss';
+  if (kind === 'missedMate' || ['missedWin', 'missedFork'].includes(kind) || (o.oppErr >= 10 && o.winB >= 70 && o.winA < 60)) return 'miss';
   return loss < 20 ? 'mistake' : 'blunder';
 }
 export const BAD = ['inaccuracy', 'mistake', 'miss', 'missedWin', 'blunder'];
-// A sacrifice: after the move you've left a piece (knight or bigger) that can be won, or the best line loses you 2+ points.
+// What the side to move wins by trading on `sq`: both sides take with their cheapest piece first and either may stop
+// (a static exchange). 0 = the piece there is safe. Catches pieces that are protected but still lost in the trade,
+// like a knight attacked by a rook and a queen with only one rook guarding it.
+function tradeWin(fen, sq) {
+  const c = new Chess(fen), worth = t => t === 'k' ? 99 : VAL[t] || 0, gains = [];
+  for (let on = c.get(sq), n = 0; on && n < 16; on = c.get(sq), n++) {
+    const caps = c.moves({ verbose: true }).filter(x => x.to === sq);
+    if (!caps.length) break;
+    gains.push(worth(on.type)); c.move(caps.reduce((a, b) => worth(b.piece) < worth(a.piece) ? b : a));
+  }
+  let s = 0; for (let i = gains.length - 1; i >= 0; i--) s = Math.max(0, gains[i] - s);
+  return s;
+}
+// The same position with the other side to move (to ask "could they win this piece right now?").
+const passTurn = fen => { const f = fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'; return f.join(' '); };
+// Pieces of `color` (knight or bigger) the opponent, on move in `fen`, wins material from by trading on their square.
+const lostInTrade = (fen, color) => new Chess(fen).board().flat().filter(p => p && p.color === color && VAL[p.type] >= 3).map(p => ({ ...p, lose: tradeWin(fen, p.square) })).filter(p => p.lose > 0);
+// A sacrifice, in points offered: a piece (knight or bigger) you newly leave to be won, minus anything this move took,
+// or what the best line costs you (3+ points). 0 = no sacrifice. A piece for a pawn is 2, a full knight 3, a rook 5.
 function sacOf(fen, fenAfter, m, pv) {
   try {
     const before = new Set(hanging(new Chess(fen), m.color).map(p => p.square)), now = hanging(new Chess(fenAfter), m.color);
-    // A piece left to be taken only counts if it's worth clearly more than anything this move captured.
     const took = m.captured ? VAL[m.captured] || 0 : 0;
-    const left = now.some(p => !before.has(p.square) && VAL[p.type] >= 3 && VAL[p.type] - took >= 2);   // newly left to be taken (not one that was already loose)
+    // Also by trade: a piece that is protected but still lost when both sides keep taking (newly, not already before).
+    let tradeBefore = new Set(); try { tradeBefore = new Set(lostInTrade(passTurn(fen), m.color).map(p => p.square)); } catch {}
     const drop = (pv || []).length >= 2 ? bal(fen, m.color) - bal(playLine(fenAfter, pv, 4).fen, m.color) : 0;
-    const big = now.some(p => VAL[p.type] >= 5 && VAL[p.type] - took >= 2) || drop >= 5;
-    return big ? 2 : drop >= 3 || left ? 1 : 0;   // 2 = a rook or queen offered (or 5+ points), 1 = a smaller sacrifice
-  } catch { return false; }
+    return Math.max(0, drop >= 3 ? drop : 0,
+      ...now.filter(p => !before.has(p.square) && VAL[p.type] >= 3).map(p => VAL[p.type] - took),
+      ...lostInTrade(fenAfter, m.color).filter(p => !tradeBefore.has(p.square) && !before.has(p.square)).map(p => p.lose - took));
+  } catch { return 0; }
+}
+
+// One move's label, shared by the game review and the coach during a game so both always agree. loss comes from
+// lossFor(evB, evA, color, elo) and kind from whyBad. recapture: it took back on the square just captured on.
+export function moveLabel({ fen, fenAfter, m, evB, evA, legal, loss, kind = null, elo = 1500, recapture = false, inCheck = false, oppErr = 0, book = false }) {
+  // The engine's own move loses nothing (as on Chess.com): a lower score after it is only search noise.
+  const uci = uciOf(m), top = uci === evB.best, winB = forMover(evB.cp, m.color, elo), winA = top ? winB : forMover(evA.cp, m.color, elo);
+  if (top) loss = 0;
+  const win2 = evB.second ? forMover(evB.second.cp, m.color, elo) : null, gap = win2 == null ? 0 : Math.max(0, winB - win2);
+  // Your chances without this move: the next-best move if you played the best one, otherwise the best one.
+  const winS = top ? (win2 ?? winB) : winB;
+  // Taking back is a plain recapture only when it doesn't give anything away; a recapture that leaves the piece to be
+  // won (like Nxd5 when a rook and the queen can take it) is a sacrifice.
+  const sacPts = loss < 2 && !m.san.includes('#') ? sacOf(fen, fenAfter, m, evA.pv) : 0;
+  // Taking a piece the opponent just gave away is the obvious move, not a Great one.
+  const free = !!m.captured && VAL[m.captured] >= 3 && oppErr >= 10;
+  return classify(loss, uci, evB.best, legal, gap, kind, { book, winB, winA, winS, elo, sacPts, oppErr, recapture: (!sacPts && recapture) || free, inCheck });
 }
 
 const phaseOf = (fen, ply) => {
@@ -309,14 +356,18 @@ const phaseOf = (fen, ply) => {
   return npm <= 26 ? 'endgame' : ply < 20 ? 'opening' : 'middlegame';
 };
 
-// Grade and explain every move of a finished game.
-export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0) {
+// Grade and explain every move of a finished game. elo = { w, b }: each side's rating, so win chances (and the labels)
+// are judged the way Chess.com does it, on that player's own scale. Unknown ratings count as 1500.
+export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0, elo = null) {
   return moves.map((m, i) => {
-    const loss = lossFor(ev[i], ev[i + 1], m.color), uci = uciOf(m), ply = firstPly + i;
-    const gap = ev[i].second ? Math.max(0, forMover(ev[i].cp, m.color) - forMover(ev[i].second.cp, m.color)) : 0;
+    const me = elo?.[m.color] || 1500, ply = firstPly + i, uci = uciOf(m);
+    // Labels use the player's own scale; accuracy stays on the standard one (the rating-from-accuracy table needs that).
+    const loss = lossFor(ev[i], ev[i + 1], m.color, me), lossStd = lossFor(ev[i], ev[i + 1], m.color, 1500, true);
     const bad = uci === ev[i].best ? { text: '', kind: null } : whyBad({ fen: fens[i], fenAfter: fens[i + 1], move: m, best: ev[i].best, reply: ev[i + 1].best, evB: ev[i], evA: ev[i + 1], loss, ply, opp });
-    const winB = forMover(ev[i].cp, m.color), winA = forMover(ev[i + 1].cp, m.color), good = uci === ev[i].best || loss < 1;
-    const cls = classify(loss, uci, ev[i].best, legal[i], gap, bad.kind, { book: ply < book, winB, winA, mate: ev[i].mate != null && ev[i].mate !== 0 && (ev[i].mate > 0) === (m.color === 'w'), sac: good && !m.san.includes('#') && sacOf(fens[i], fens[i + 1], m, ev[i + 1].pv), up: bal(fens[i], m.color), recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
+    // Did the opponent's last move hand you a chance (it lowered their chances by 10+)? Missing it is a Miss.
+    const oppErr = i > 0 && ev[i - 1] ? lossFor(ev[i - 1], ev[i], moves[i - 1].color, elo?.[moves[i - 1].color] || 1500) : 0;
+    const cls = moveLabel({ fen: fens[i], fenAfter: fens[i + 1], m, evB: ev[i], evA: ev[i + 1], legal: legal[i], loss, kind: bad.kind, elo: me, oppErr, book: ply < book,
+      recapture: !!(m.captured && i > 0 && moves[i - 1].to === m.to && moves[i - 1].captured), inCheck: i > 0 && /[+#]/.test(moves[i - 1].san) });
     if (!BAD.includes(cls)) bad.kind = null;
     const bm = moveOf(fens[i], ev[i].best);
     const bestLine = playLine(fens[i], ev[i].pv?.length ? ev[i].pv : ev[i].best ? [ev[i].best] : [], 5);
@@ -325,7 +376,7 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0)
     // idea = why this move was played (every move); goodWhy = why the engine's choice is good (same as idea when it was played).
     const idea = isBest ? whyGood(fens[i], m, ev[i], ply) : whyGood(fens[i], m, { cp: ev[i + 1].cp, mate: ev[i + 1].mate }, ply);
     return {
-      mover: m.color, loss, cls, acc: accOf(loss, cls), wb: Math.round(winB * 10) / 10, kind: bad.kind, phase: phaseOf(fens[i], ply),
+      mover: m.color, loss, cls, acc: accOf(lossStd, cls), wb: Math.round(forMover(ev[i].cp, m.color) * 10) / 10, kind: bad.kind, phase: phaseOf(fens[i], ply),
       bad: bad.text, rule: bad.rule || "", bestSan: bm?.san || '', bestUci: ev[i].best, isBest, idea,
       goodWhy: isBest ? idea : whyGood(fens[i], bm, ev[i], ply),
       bestLine: bestLine.sans, replyLine: replyLine.sans,

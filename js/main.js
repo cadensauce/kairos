@@ -3,7 +3,7 @@ import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=
 import { engine, botEngine, evaluate } from './engine.js?v=104';
 import { sound, SOUND_THEMES } from './sound.js?v=104';
 import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=104';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=104';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, moveLabel, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=104';
 import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=104';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=104';
@@ -968,7 +968,7 @@ function onNet(m) {
       afterMove(mv, false); return;
     }
     case 'resign': return finish(G.user === 'w' ? '1-0' : '0-1', m.left ? 'Opponent left' : 'Resigned');
-    case 'flag': return finish(m.color === 'w' ? '0-1' : '1-0', 'Time');
+    case 'flag': return finish(flagResult(m.color), 'Time');
     case 'draw!': return finish('1/2-1/2', 'Draw agreed');
     case 'draw-no': return toast(`${G.oppName || 'Your friend'} said no to a draw`);
     case 'draw?': {
@@ -1172,7 +1172,7 @@ async function rpLabels(r) {
   const book = (() => { try { return bookPly(r.g); } catch { return 0; } })();
   const fill = ev => {
     const k = ev.length; if (k < 2) return;
-    let det; try { det = analyzeGame(rp.fens.slice(0, k), rp.moves.slice(0, k - 1), rp.legal.slice(0, k - 1), ev, opp, 0, book); } catch { return; }
+    let det; try { det = analyzeGame(rp.fens.slice(0, k), rp.moves.slice(0, k - 1), rp.legal.slice(0, k - 1), ev, opp, 0, book, eloFor(r.g)); } catch { return; }
     det.forEach((d, i) => { if (d?.cls) r.badges[i] = d.cls; });
     if (RP === r && !r.ex && r.ply > 0 && r.badges[r.ply - 1] && view === 'replay') board?.setBadge({ sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] });
   };
@@ -1427,6 +1427,10 @@ function drawStrips() {
 }
 const clockLeft = c => G.clock[c] - (!G.result && C.turn() === c && G.sans.length > 0 ? Date.now() - G.turnStart : 0);
 function fmt(ms) { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return ms < 10000 ? `${s}.${Math.floor(ms % 1000 / 100)}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+// Out of time loses, unless the other side could never checkmate (only a king, or a king and one bishop or knight):
+// then it's a draw, as in the official rules and on the big sites.
+const canMate = (fen, col) => { const p = fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').split('').filter(ch => (ch === ch.toUpperCase()) === (col === 'w') && !/k/i.test(ch)); return p.some(ch => /[prq]/i.test(ch)) || p.length >= 2; };
+const flagResult = t => canMate(C.fen(), t === 'w' ? 'b' : 'w') ? (t === 'w' ? '0-1' : '1-0') : '1/2-1/2';
 function tick() {
   if (!G?.clock || view !== 'game') return;
   $$('[data-clock]').forEach(el => {
@@ -1438,9 +1442,9 @@ function tick() {
   if (G.result || !G.sans.length) return;
   const t = C.turn(), left = clockLeft(t);
   if (G.mode === 'online') {
-    if (t === G.user && left <= 0) { link?.send({ t: 'flag', color: t }); finish(t === 'w' ? '0-1' : '1-0', 'Time'); }
-    else if (t !== G.user && left < -2000) finish(t === 'w' ? '0-1' : '1-0', 'Time');
-  } else if (left <= 0) finish(t === 'w' ? '0-1' : '1-0', 'Time');
+    if (t === G.user && left <= 0) { link?.send({ t: 'flag', color: t }); finish(flagResult(t), 'Time'); }
+    else if (t !== G.user && left < -2000) finish(flagResult(t), 'Time');
+  } else if (left <= 0) finish(flagResult(t), 'Time');
 }
 function drawMoves() {
   const el = $('#moves'); if (!el) return;
@@ -1642,6 +1646,7 @@ function finish(result, reason, quiet) {
   if (G.talk?.length) { rec.talk = G.talk; rec.pers = persOf(G); }
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
+  if (G.mode !== 'import') try { rec.me = playerElo(); } catch {}   // your rating then: this game's move labels are judged on it
   if (G.daily) { rec.daily = 1; dailyMark('game', outcome(G)); }
   if (G.bot === RIV) { rec.relo = G.relo; if (G.rmin != null) { rec.rmin = G.rmin; rec.rmax = G.rmax; } if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
@@ -1676,7 +1681,7 @@ function resultSheet() {
   if (view !== 'game' || !G?.result) return;
   const o = outcome(G);
   const title = G.cb ? CB_END[G.cb.kind][o][0] : G.mode === 'local' ? (o === 'draw' ? 'Draw' : o === 'white' ? 'White wins!' : 'Black wins!') : o === 'win' ? 'You won!' : o === 'loss' ? 'You lost' : 'Draw';
-  const why = { 'Opponent left': 'your friend left the game', Inactive: 'no move for 30 minutes, so whoever was ahead on points wins', Checkmate: 'by checkmate', Resigned: 'by resignation', Time: 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
+  const why = { 'Opponent left': 'your friend left the game', Inactive: 'no move for 30 minutes, so whoever was ahead on points wins', Checkmate: 'by checkmate', Resigned: 'by resignation', Time: o === 'draw' ? 'time ran out, but the other side had too few pieces to ever checkmate' : 'on time', Stalemate: 'by stalemate', Repetition: 'by repetition', 'Not enough pieces': 'not enough pieces left to mate', '50-move rule': 'by the 50-move rule', 'Draw agreed': 'by agreement' }[G.reason] || G.reason;
   // Result card: the result, your Projected Elo and its change, a coach comment, how many strong moves you found, and what next.
   const games = store.get('games', []), mine = G.mode !== 'local' && !G.goal && !G.cb;
   const eAfter = mine ? projectElo(ownGames(games).slice(0, 15), true) : null, eBefore = mine ? projectElo(ownGames(games).slice(1, 16), true) : null;
@@ -1878,6 +1883,7 @@ function situationTip() {
   const npm = (C.fen().split(' ')[0].match(/[nbrqNBRQ]/g) || []).reduce((s, ch) => s + VAL[ch.toLowerCase()], 0);
   if (npm <= 26 && G.sans.length > 20) once('endgame', () => showCoach({ box: "tipBox", tone: 'info', title: 'Endgame time', text: 'Bring your king toward the middle and push passed pawns. <button class="linkbtn" data-sit="endgame">Endgame tips</button>', auto: 8000 }));
 }
+let lastEvA = null;   // the score after your last move (for spotting the bot's mistakes)
 async function coachCheck(mv, fenBefore) {
   const id = G.id, fenAfter = C.fen(), uci = uciOf(mv), ply0 = G.sans.length - 1, u0 = G.undos || 0;
   // Your move and the best move are scored in the same search from the same position (searchmoves), so the
@@ -1893,11 +1899,13 @@ async function coachCheck(mv, fenBefore) {
     const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
     if (evA.mate != null && evA.mate === 0) evA.mate = null;
     const ply = ply0, opp = botAt(G).name, legal = new Chess(fenBefore).moves().length;
-    const loss = lossFor(evB, evA, mv.color);
+    const myR = playerElo(), loss = lossFor(evB, evA, mv.color, myR);
+    // The bot's last move: how much it lowered its own chances (the score after your previous move is the one before it).
+    const oppErr = lastEvA?.id === G.id && lastEvA.ply === ply - 2 ? lossFor(lastEvA.ev, evB, mv.color === 'w' ? 'b' : 'w', botRating(botAt(G))) : 0;
+    lastEvA = { id: G.id, ply, ev: evA };
     const bad = uci === evB.best ? { text: '', kind: null } : whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply, opp });
     const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
-    const gap = evB.second ? Math.max(0, winPct(evB.cp * (mv.color === 'w' ? 1 : -1)) - winPct(evB.second.cp * (mv.color === 'w' ? 1 : -1))) : 0;
-    const cls = classify(loss, uci, evB.best, legal, gap, bad.kind, { recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
+    const cls = moveLabel({ fen: fenBefore, fenAfter, m: mv, evB, evA, legal, loss, kind: bad.kind, elo: myR, oppErr, recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
     let rep = false;
     if (G.bot === RIV) { const u = (evB.mate != null ? (evB.mate > 0 ? 1500 : -1500) : evB.cp) * (G.user === 'w' ? 1 : -1); G.rmin = Math.min(G.rmin ?? 0, u); G.rmax = Math.max(G.rmax ?? 0, Math.abs(u)); }
     if (G.bot === RIV && ['blunder', 'mistake', 'miss', 'missedWin'].includes(cls) && bad.kind) {
@@ -1943,7 +1951,7 @@ async function coachCheck(mv, fenBefore) {
       } else note('');
     } else {
       const why = whyGood(fenBefore, mv, uci === evB.best ? evB : { cp: evA.cp, mate: evA.mate, pv: evP.pv }, ply, 3);
-      const intro = cls === 'great' ? 'The only good move here: the others lose a lot. ' : cls === 'forced' ? 'Your only legal move. ' : uci === evB.best ? "The engine's first choice. " : cls === 'best' ? 'As good as the engine\'s first choice. ' : '';
+      const intro = cls === 'great' ? 'A key move: the others were clearly worse. ' : cls === 'forced' ? 'Your only legal move. ' : uci === evB.best ? "The engine's first choice. " : cls === 'best' ? 'As good as the engine\'s first choice. ' : '';
       showCoach({ tone: 'good', title: `${tag}${esc(mv.san)}`, text: `${intro}Why it works:${li(why)}${better}` });
     }
   }
@@ -2019,11 +2027,11 @@ function openReview(id, given = null) {
   const g = given || store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
   R = { g, ...replay(g.sans, g.start), ply: 0, det: null, explore: null, retry: null, tok: 0, evc: {} };
   R.first = g.start ? ((+g.start.split(' ')[5] || 1) - 1) * 2 + (g.start.split(' ')[1] === 'b' ? 1 : 0) : 0;
-  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g));
+  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g), eloFor(g));
   S.flip = false; showReview();
   if (!R.det) runAnalysis(R);
   // Book labels need the full opening list; once it has loaded, label the opening moves.
-  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
+  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g), eloFor(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
 function showReview() {
   screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyze">${I("target")}<span class="bl"> Analyze</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
@@ -2064,7 +2072,7 @@ async function runAnalysis(r) {
     if (R === r) { const pt = $('#ptxt'), rg = $('#pring'), pct = Math.round((i + 1) / n * 100); if (pt) pt.textContent = `Looking at move ${Math.min(i + 1, n - 1)} of ${n - 1}…`; if (rg) { rg.style.setProperty('--v', pct); const lb = rg.closest('.ring')?.querySelector('b'); if (lb) lb.textContent = pct + '%'; } }
   }
   if (!ECO_DB && !r.g.start) await loadEco();
-  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
+  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g), eloFor(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   if (r.g.mode !== 'import' && r.det.some(d => d?.cls === 'brilliant' && mine(r.g).has(d.mover))) feat('brilliant');
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
@@ -2163,10 +2171,10 @@ function evalText(e) {
 }
 // What each grade means, in plain words (shown under the grade and in the report's key).
 const GRADE_HELP = {
-  brilliant: 'A great sacrifice: you gave up material and it was the best move.', book: 'A known opening move.', missedWin: 'You had a winning move (or checkmate) and let it go.',
-  great: 'The only good move in a tricky spot.', best: 'The strongest move in the position.', excellent: 'Almost as good as the best move.',
+  brilliant: 'A good piece sacrifice that was also the best (or nearly best) move.', book: 'A known opening move.', missedWin: 'You had a winning move (or checkmate) and let it go.',
+  great: 'A key move: the only good one, or one that turned the game (losing to equal, or equal to winning).', best: 'The strongest move in the position.', excellent: 'Almost as good as the best move.',
   good: 'A fine move. There was something a little better.', inaccuracy: 'A small slip that gives away a little.',
-  mistake: 'A clear error that gives away a lot.', miss: 'You missed a chance to win something.', blunder: 'A big error, often losing a piece or the game.',
+  mistake: 'A clear error that gives away a lot.', miss: "Your opponent slipped and you didn't punish it: a winning chance, a free piece or a mate.", blunder: 'A big error, often losing a piece or the game.',
   forced: 'The only legal move.',
 };
 // Who is ahead, in words a beginner can read. Numbers are pawns: +1 is about a pawn ahead.
@@ -2291,15 +2299,15 @@ function drawCline() {
   const idea = (d.idea || d.goodWhy || []).slice(0, 2);
   // Written for beginners: plain headings, the score in words, one idea per line.
   let body = `<div class="why"><b>What ${who === 'You' ? 'your' : `${who}'s`} move does</b>${list(idea)}</div>`;
-  if (weak) body += `<div class="why bad"><b>Why it's a ${LABEL[d.cls].toLowerCase()}</b><p>${esc(d.bad)}</p>${d.rule ? `<p class="sub"><b>Rule of thumb:</b> ${esc(d.rule)}</p>` : ''}</div>`;
+  if (weak) body += `<div class="why bad"><b>Why it's ${/^[aeiou]/i.test(LABEL[d.cls]) ? 'an' : 'a'} ${LABEL[d.cls].toLowerCase()}</b><p>${esc(d.bad)}</p>${d.rule ? `<p class="sub"><b>Rule of thumb:</b> ${esc(d.rule)}</p>` : ''}</div>`;
   if (!d.isBest && d.bestSan && !['forced', 'best', 'great'].includes(d.cls)) {
     body += `<div class="why good"><b>${weak ? 'A better move' : 'Even better'}: ${esc(d.bestSan)}</b><p class="sub">${weak ? 'Why it\'s better:' : 'Your move was fine. This one was a little stronger, because:'}</p>${list(d.goodWhy.slice(0, 3))}${d.bestLine?.length > 1 ? `<p class="line">The idea: ${esc(lineText(R.fens[i], d.bestLine))}</p>` : ''}
       <div class="cact"><button class="btn sm primary" id="showMe">${I('play')} Show it on the board</button>${my && weak ? `<button class="btn sm" id="tryIt">${I('retry')} Let me find it</button>` : ''}</div></div>`;
   }
   const Who = who === 'You' ? 'You' : who, bs = d.bestSan ? `<b>${esc(d.bestSan)}</b>` : 'the best move';
   const line = {
-    brilliant: `${Who} gave up material for something better, and it was the best move.`,
-    great: `The only good move here, and ${who === 'You' ? 'you' : who} found it.`,
+    brilliant: `${Who} gave up a piece for something better, and it was the best move.`,
+    great: `A key move, and ${who === 'You' ? 'you' : who} found it: the others were clearly worse.`,
     best: `${Who} played the strongest move in the position.`,
     excellent: `Nearly as strong as the best move, ${bs}.`,
     good: `A solid move. ${bs} was a little stronger.`,
@@ -2447,7 +2455,7 @@ function summarize(g, det) {
     });
   }
   const ra = rateAcc(det, my);   // for ratings: skips moves made when already lost
-  return { v: 5, acc, racc: ra.acc, rn: ra.n, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, det) : null };
+  return { v: 7, acc, racc: ra.acc, rn: ra.n, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, det) : null };
 }
 // Summaries take up to a second per game (several on a slow laptop), so a background worker works them out one game
 // at a time and the page never freezes; Home or Progress redraws once they're all done. Summaries from a newer
@@ -2455,19 +2463,19 @@ function summarize(g, det) {
 // Move-by-move details of a whole game, worked out in a background worker so the page never freezes (a long game takes
 // half a second on a fast computer and several seconds on a Chromebook). Falls back to the page if workers aren't there.
 let anW = null, anN = 0; const anP = new Map();
-function analyzeOff(sans, start, ev, opp, book) {
+function analyzeOff(sans, start, ev, opp, book, elo = null) {
   if (!anW) try {
     anW = new Worker(new URL('./sumworker.js?v=104', import.meta.url), { type: 'module' });
     anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
     anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
   } catch { anW = null; }
-  if (!anW) { const rp = replay(sans, start), det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, opp, 0, book); return Promise.resolve({ det, acc: sideAcc(det) }); }
+  if (!anW) { const rp = replay(sans, start), det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, opp, 0, book, elo); return Promise.resolve({ det, acc: sideAcc(det) }); }
   const id = 'a' + (++anN);
-  return new Promise((res, rej) => { anP.set(id, { res, rej }); anW.postMessage({ id, sans, start, ev, opp, book }); });
+  return new Promise((res, rej) => { anP.set(id, { res, rej }); anW.postMessage({ id, sans, start, ev, opp, book, elo }); });
 }
 const DET = new Map();   // game id → details, for the "your mistakes" drill
-const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g))).det); return DET.get(k); };
-const SUM_V = 5, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
+const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g), eloFor(g))).det); return DET.get(k); };
+const SUM_V = 7, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
@@ -2482,12 +2490,24 @@ function ensureSummaries(games) {
       setTimeout(next, 30);
     };
     sumW.onerror = () => { sumBusy = false; sumW = null; };
-    sumW.postMessage({ id: g.id, sans: g.sans, start: g.start, ev: g.review.ev, opp: oppNameOf(g), book: bookPly(g) });
+    sumW.postMessage({ id: g.id, sans: g.sans, start: g.start, ev: g.review.ev, opp: oppNameOf(g), book: bookPly(g), elo: eloFor(g) });
   };
   next();
 }
 // Games from other sites aren't replayed here: your Chess.com rating already includes them (see chesscomRating).
 const ownGames = gs => gs.filter(g => g.mode !== 'import');
+// Each side's rating, for move labels (like Chess.com, moves are judged on the player's own rating scale): yours is
+// your Projected Elo (or your rating on the site an imported game came from); the opponent's is the bot's or theirs.
+let eloMemo = null;
+function playerElo() { const gs = store.get('games', []); if (eloMemo?.n !== gs.length) eloMemo = { n: gs.length, r: projectElo(ownGames(gs).slice(0, 15)) || ELO_START }; return eloMemo.r; }
+function eloFor(g) {
+  if (!g) return null;
+  if (g.watch) return { w: g.wr || 1500, b: g.br || 1500 };
+  const me = (g.mode === 'import' && g.myRating) || g.me || playerElo();
+  const opp = g.mode === 'bot' && botAt(g) ? botRating(botAt(g)) : g.mode === 'import' ? g.oppRating : null;
+  const u = g.user === 'b' ? 'b' : 'w';
+  return { [u]: me, [u === 'w' ? 'b' : 'w']: opp || me };
+}
 // Projected Elo, worked out the way Chess.com does it: Glicko. You have a rating and a "rating deviation" (RD),
 // how sure we are about it. Each game moves the rating by how surprising the result was and by how unsure we
 // still are; RD shrinks as you play and grows back slowly when you don't. Games against bots count as rated games
@@ -4348,7 +4368,7 @@ setInterval(autoImport, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoImport(); });
 // ---------- Player lookup: anyone's public profile on Chess.com or Lichess, their ratings and recent games ----------
 const fmtDay = t => t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
-const ago = t => { if (!t) return '–'; const m = (Date.now() - t) / 60000; return m < 5 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 43200 ? `${Math.round(m / 1440)} days ago` : fmtDay(t); };
+const ago = t => { if (!t) return '–'; const m = (Date.now() - t) / 60000; return m < 5 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 43200 ? (Math.round(m / 1440) === 1 ? "1 day ago" : `${Math.round(m / 1440)} days ago`) : fmtDay(t); };
 async function lookupChesscom(name) {
   const u = encodeURIComponent(name.toLowerCase()), [p, s] = await Promise.all([fetch(`https://api.chess.com/pub/player/${u}`), fetch(`https://api.chess.com/pub/player/${u}/stats`)]);
   if (p.status === 404) throw new Error('nouser');
@@ -4482,7 +4502,7 @@ function showLookup(site, name) {
     out.innerHTML = `<div class="card lcard">
         <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${p.title ? `<span class="chip">${esc(p.title)}</span> ` : ''}${esc(p.name)}</b><small>${SRC[s]} · joined ${fmtDay(p.joined)} · online ${ago(p.seen)}</small></div></div>
         ${p.closed ? '<p class="sub">This account is closed.</p>' : ''}
-        ${p.R.length ? `<div class="lrates">${p.R.map(x => `<div><span>${x.l}</span><b>${x.r}${x.prov ? '?' : ''}</b><small>${x.peak ? 'highest' : x.best ? `best ${x.best}` : x.n != null ? `${x.n.toLocaleString()} games` : ''}</small></div>`).join('')}</div>` : '<p class="sub">No rated games yet.</p>'}
+        ${p.R.length ? `<div class="lrates">${p.R.map(x => `<div><span>${x.l}</span><b>${x.r}${x.prov ? '?' : ''}</b><small>${x.peak ? 'highest' : x.best ? `best ${x.best}` : x.n != null ? `${x.n.toLocaleString()} game${x.n === 1 ? "" : "s"}` : ''}</small></div>`).join('')}</div>` : '<p class="sub">No rated games yet.</p>'}
         ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${p.rec.win.toLocaleString()} won · ${p.rec.draw.toLocaleString()} drawn · ${p.rec.loss.toLocaleString()} lost</small></div>` : ''}
         ${games.length ? `<button class="btn lpeb" id="lpeGo">${I('chart')} Projected Elo</button>` : ''}
       </div>
@@ -4690,7 +4710,7 @@ async function showProfile(uid) {
     : `<div class="row2">${fs === 'friends' ? `<button class="btn primary" id="pch">${I('play')} Challenge</button><button class="btn" id="prm">Remove friend</button>` : fs === 'sent' ? '<button class="btn" disabled>Friend request sent</button>' : fs === 'received' ? `<button class="btn primary" id="padd">Accept friend request</button>` : `<button class="btn primary" id="padd">${I('users')} Add friend</button>`}</div>`;
   $('#pout').innerHTML = `<div class="card lcard">
       <div class="lhead"><span class="av friend">${esc(p.name[0].toUpperCase())}</span><div class="grow"><b>${esc(p.name)}${crown(p)}</b><small>${isOwner(p) ? 'Made Kairos · ' : ''}${onlineText(p)} · joined ${fmtDay(pdate(p.joined))}</small></div></div>
-      <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div><div><span>Streak</span><b>${liveStreak(st)}</b><small>best ${st.sbest || 0} days</small></div></div>
+      <div class="lrates"><div><span>Games</span><b>${st.games || 0}</b><small>on Kairos</small></div><div><span>Rating</span><b>${st.elo != null ? st.elo + (st.sure ? '' : '?') : '–'}</b><small>projected</small></div><div><span>Streak</span><b>${liveStreak(st)}</b><small>best ${st.sbest || 0} day${(st.sbest || 0) === 1 ? "" : "s"}</small></div></div>
       ${tot ? `<div class="lrec"><div class="bar"><i class="w" style="width:${pc('win')}%"></i><i class="d" style="width:${pc('draw')}%"></i><i class="l" style="width:${pc('loss')}%"></i></div><small>${st.win || 0} won · ${st.draw || 0} drawn · ${st.loss || 0} lost</small></div>` : ''}
       ${act}</div>
     ${(b => `<div class="h">Badges <span class="sub">${b.length} of ${BADGES.length}</span></div>${b.length ? `<div class="pbdgs">${b.map(([, t, d]) => `<span class="pbdg" title="${esc(d)}">${I('medal')}${esc(t)}</span>`).join('')}</div>` : `<p class="sub">${mine ? 'No badges yet. Win games and solve puzzles to earn them.' : 'No badges yet.'}</p>`}`)(BADGES.filter(x => (Array.isArray(st.bdg) ? st.bdg : []).includes(x[0])))}
@@ -5213,6 +5233,12 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.83', title: 'Move labels like Chess.com', go: () => showGames(), where: 'Game review, and the coach during games',
+    what: 'Brilliant, Great, Miss and the rest now follow the rules Chess.com publishes. Brilliant means a good piece sacrifice. Great means a key move that changed the game. Miss means you didn\'t punish your opponent\'s mistake. Moves are judged on your own rating, as they are there. Your old games are relabeled too.',
+    how: 'Open any game in Games and step through the review, or watch the labels as you play a bot.' },
+  { v: '0.83', title: 'Fair time-outs', go: () => showBots(), where: 'Any timed game',
+    what: 'If your clock runs out but your opponent only has a king (or a king and one bishop or knight), the game is now a draw, as in the official rules.',
+    how: 'Nothing to do: it just works in timed games.' },
   { v: '0.82', title: 'Leave Chess.com out of your rating', go: () => showProgress(), where: 'Progress › Projected Elo',
     what: 'If your Chess.com rating does not match how you really play, you can now leave it out. Projected Elo then comes from your Kairos games only. You can count it again any time.',
     how: 'With a Chess.com account linked, open Progress and tap "Leave Chess.com out" under Projected Elo.' },
@@ -5291,11 +5317,11 @@ function newsSheet(list, title, sub = '') {
 (function whatsNew(tries = 0) {
   const seen = store.get('seenVer', null);
   if (seen === MY_VER) return;
-  const old = seen == null && (store.get('games', []).length || store.get('days', null));
+  const old = seen == null && !FIRST_VISIT && (store.get('games', []).length || (store.get('days', null) || []).length);
   if (seen == null && !old) return store.set('seenVer', MY_VER);
   const list = NEWS.filter(n => seen == null ? n.v === MY_VER : isNewer(n.v, seen) && !isNewer(n.v, MY_VER));
   if (!list.length || S.whatsNew === false) return store.set('seenVer', MY_VER);
-  if (view === 'game' || $('.scrim')) return tries < 60 && setTimeout(() => whatsNew(tries + 1), 5000);
+  if (view === 'game' || $('.scrim') || $('#onb') || $('#tour')) return tries < 60 && setTimeout(() => whatsNew(tries + 1), 5000);
   store.set('seenVer', MY_VER); newsSheet(list, "What's new", 'Things that have been added since you last played!');
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });

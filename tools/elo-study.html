@@ -12,7 +12,7 @@ import { Chess } from '../js/vendor/chess.js?v=104';
 import { evaluate } from './js/engine.js?v=104';
 import { analyzeGame, sideAcc, rateAcc } from './js/coach.js?v=104';
 const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);
-const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = 2800;
+const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = +(q.get('hi') || 2800), LOOK = +(q.get('look') || 1e9), GO = q.get('go') || 'depth 12 movetime 500';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = s => { const el = document.getElementById('log'); el.textContent = s + '\n' + el.textContent.slice(0, 4000); };
 const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('study:' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('study:' + k, JSON.stringify(v)) };
@@ -37,7 +37,7 @@ async function collect() {
   shuffle(pool);
   let k = 0;
   for (const u of pool) {
-    if (bins.every(b => b.length >= PER_BIN)) break;
+    if (bins.every(b => b.length >= PER_BIN) || k >= LOOK) break;
     k++; window.STATUS = { part: PART, phase: 'collect', looked: k, have: bins.map(b => b.length) };
     const a = await J(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
     const months = (a?.archives || []).slice(-2).reverse();
@@ -73,7 +73,7 @@ async function check(g) {
     const x = new Chess(f);
     if (x.isCheckmate()) ev.push({ cp: x.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
     else if (x.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
-    else ev.push(await evaluate(f, 'depth 12 movetime 500', null, 2));
+    else ev.push(await evaluate(f, GO, null, 2));
   }
   const det = analyzeGame(fens, moves, legal, ev, 'Opponent'), acc = sideAcc(det);
   const cnt = col => { const o = {}; for (const d of det) if (d.mover === col) o[d.cls] = (o[d.cls] || 0) + 1; return o; };

@@ -6,7 +6,7 @@
 // It hands the link to the app right away: /kairos/?go=bob/vs/alice/3/live
 (function () {
   var base = '/kairos/', p = location.pathname;
-  var rest = p.indexOf(base) === 0 ? p.slice(base.length).replace(/\/+$/, '') : '';
+  var rest = p.indexOf(base) === 0 ? p.slice(base.length).replace(/\/+$/, '').toLowerCase() : '';
   location.replace(base + (/^[a-z0-9-]+\/vs\/[a-z0-9-]+\/\d+\/(live|replay)(\/\d+)?$/.test(rest) ? '?go=' + encodeURIComponent(rest) : ''));
 })();
 </script></head><body></body></html>
