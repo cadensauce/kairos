@@ -985,11 +985,13 @@ function onNet(m) {
       if (G.rematch === 'asked') { link?.send({ t: 'rematch!' }); if (link?.isHost) rematchOnline(); return; }
       sound.play('pop');
       const sh = openSheet(`<h2>Rematch?</h2><p>${esc(G.oppName || 'Your friend')} wants another game. Colors swap.</p><div class="stack"><button class="btn primary big" id="y">Play again</button><button class="btn big" id="n">No thanks</button></div>`);
-      sh.querySelector('#y').onclick = () => { link?.send({ t: 'rematch!' }); if (link?.isHost) rematchOnline(); else closeSheet(); };
+      let said = false; sh._onClose = () => { if (!said) link?.send({ t: 'rematch-no' }); };   // No thanks, tap outside or Escape
+      sh.querySelector('#y').onclick = () => { said = true; link?.send({ t: 'rematch!' }); if (link?.isHost) rematchOnline(); else closeSheet(); };
       sh.querySelector('#n').onclick = closeSheet;
       return;
     }
     case 'rematch!': if (link?.isHost) rematchOnline(); return;
+    case 'rematch-no': if (G.rematch === 'asked') { G.rematch = null; if (view === 'game') drawControls(); } return toast(`${G.oppName || 'Your friend'} said no to a rematch`);
   }
 }
 function rematchOnline() {
