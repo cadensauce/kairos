@@ -1671,9 +1671,9 @@ function resultSheet() {
   // After a loss to a bot that's well above you (or one that beat you 2 of the last 3 times), suggest one closer to your level.
   let easy = null;
   if (G.mode === 'bot' && o === 'loss' && G.bot !== RIV && !G.cb && !G.goal && !G.ladder && BOTS[G.bot]) {
-    const me = eAfter?.elo, b = BOTS[G.bot], lost = games.slice(0, 3).filter(g => g.mode === 'bot' && g.bot === G.bot && outcome(g) === 'loss').length;
+    const me = eAfter?.elo, b = BOTS[G.bot], lost = games.filter(g => g.mode === 'bot' && g.bot === G.bot).slice(0, 3).filter(g => outcome(g) === 'loss').length;
     let i = me != null && botRating(b) - me >= 300 ? nearBot(me) : lost >= 2 ? Math.max(0, G.bot - 2) : null;
-    if (i != null && i < G.bot) easy = { i, why: me != null && botRating(b) - me >= 300 ? `Closer to your level (${me}), so games are more even.` : `${b.name} won ${lost} of your last 3. A slightly easier bot is a good way to build up.` };
+    if (i != null && i < G.bot) easy = { i, why: me != null && botRating(b) - me >= 300 ? `Closer to your level (${me}), so games are more even.` : `${b.name} won ${lost} of your last 3 games against it. A slightly easier bot is a good way to build up.` };
   }
   // After a win, offer the next bot up: the first win against this bot, or 2 of the last 3 against it. Never a Very hard one.
   let up = null;
@@ -1681,11 +1681,17 @@ function resultSheet() {
     const vs = store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot), w = vs.filter(g => outcome(g) === 'win').length, w3 = vs.slice(0, 3).filter(g => outcome(g) === 'win').length;
     if (w === 1 || w3 >= 2) up = { i: G.bot + 1, why: w === 1 ? `First win against ${BOTS[G.bot].name}! ${BOTS[G.bot + 1].name} plays a little stronger.` : `You won ${w3} of your last 3 against ${BOTS[G.bot].name}. Time to step up.` };
   }
+  // A new best win: this bot is stronger than any bot you had beaten before (not counting games with hints or take-backs).
+  let best = null;
+  if (G.mode === 'bot' && o === 'win' && G.bot !== RIV && !G.cb && !G.goal && BOTS[G.bot] && !G.hints && !G.undos) {
+    const prev = store.get('games', []).filter(g => g.id !== G.id && g.mode === 'bot' && g.bot !== RIV && !g.cb && !g.goal && !g.hints && !g.undos && botAt(g) && outcome(g) === 'win').map(g => botRating(botAt(g)));
+    if (prev.length && botRating(BOTS[G.bot]) > Math.max(...prev)) best = BOTS[G.bot];
+  }
   const nf = mine && !G.place ? nextFocus() : null;
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div>${streak ? `<div><span class="opl">Win streak</span><b>${streak}</b></div>` : (G.mode === 'bot' ? (gs => `<div><span class="opl">vs ${esc(botAt(G)?.name || 'bot')}</span><b>${gs.filter(g => outcome(g) === 'win').length}–${gs.filter(g => outcome(g) === 'loss').length}</b><small>wins–losses</small></div>`)(store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot)) : `<div><span class="opl">Win streak</span><b>0</b></div>`)}</div>` : ''}
-    ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${nf ? `<b>To work on: ${esc(AREAS[nf.k].title)}.</b> ${esc(nf.stat)}<button class="btn sm rnext" id="rnext">${esc(AREAS[nf.k].acts[0][0])} ${I('next')}</button>` : say}</p></div>
+    ${best ? `<p class="ladmsg"><b>New best win!</b> ${esc(best.name)} (${eloText(best)}) is the strongest bot you have beaten.</p>` : ''}${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${nf ? `<b>To work on: ${esc(AREAS[nf.k].title)}.</b> ${esc(nf.stat)}<button class="btn sm rnext" id="rnext">${esc(AREAS[nf.k].acts[0][0])} ${I('next')}</button>` : say}</p></div>
     ${up ? `<button class="tile easier" id="harder">${avatar(BOTS[up.i])}<span class="grow"><b>Ready for ${BOTS[up.i].name}? (${eloText(BOTS[up.i])})</b><small>${up.why}</small></span>${I('next')}</button>` : ''}
     ${easy ? `<button class="tile easier" id="easier">${avatar(BOTS[easy.i])}<span class="grow"><b>Try ${BOTS[easy.i].name} (${eloText(BOTS[easy.i])})</b><small>${easy.why}</small></span>${I('next')}</button>` : ''}
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
