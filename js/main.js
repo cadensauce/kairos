@@ -5259,7 +5259,9 @@ function fancySelect(sel) {
   sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn';
   btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); wrap.appendChild(btn);
-  const lab = () => { btn.innerHTML = `<span>${esc(sel.options[sel.selectedIndex]?.text || '')}</span>${I('down')}`; };
+  // Spoken name: the field's label (its <label>, aria-label, or the heading just before it) plus the current choice.
+  const name = sel.getAttribute('aria-label') || sel.labels?.[0]?.textContent.trim() || (wrap.previousElementSibling?.matches('.h, .lbl, h3, h4') ? wrap.previousElementSibling.textContent.trim() : '');
+  const lab = () => { const t = sel.options[sel.selectedIndex]?.text || ''; btn.innerHTML = `<span>${esc(t)}</span>${I('down')}`; if (name) btn.setAttribute('aria-label', `${name}: ${t}`); };
   let list = null, act = 0;
   const outside = e => { if (!wrap.contains(e.target) && !list?.contains(e.target)) close(); };
   const onScroll = e => { if (list && !list.contains(e.target)) close(); };
@@ -5301,6 +5303,8 @@ function fancyNumber(inp) {
   const mk = (d, icon, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nbtn'; b.innerHTML = I(icon); b.setAttribute('aria-label', label);
     b.onclick = () => { d < 0 ? inp.stepDown() : inp.stepUp(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }; return b; };
   wrap.append(mk(-1, 'minus', 'Less'), inp, mk(1, 'plus', 'More'));
+  // The −/+ buttons sit inside the box's <label>; point the label at the box itself, or tapping its words would press −.
+  const lb = inp.closest('label'); if (lb && !lb.htmlFor) { inp.id ||= 'n' + Math.random().toString(36).slice(2, 8); lb.htmlFor = inp.id; }
 }
 // Sliders: the filled part of the track follows the value.
 const fillRange = r => r.style.setProperty('--p', ((r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0)) * 100) + '%');
