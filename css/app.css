@@ -1632,3 +1632,4 @@ textarea { resize: none; }
 .nv.hasnew::after { content: ''; position: absolute; top: 5px; left: calc(50% + 9px); width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
 .lncard .lnnew { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 700; }
 #stage > .grow { min-width: 0; } #stage #tryNear { margin: 8px 0 4px; max-width: 100%; white-space: normal; text-align: left; height: auto; min-height: 36px; } #stage #tryNear .chip { margin-left: 2px; }
+#stage .vsrec { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--muted); } #stage .vsrec b { color: var(--text); font-weight: 700; }
