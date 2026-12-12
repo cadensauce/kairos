@@ -1,13 +1,13 @@
 // Bot chat: what bots say during a game. About 300 lines per personality (js/lines/*.js), never repeated until a
 // whole list is used, plus a line hunt: rare and epic lines turn up by chance, legendary ones are unlocked, and each
 // personality has its own signature moments. Everything you hear is saved in your Line collection.
-import own from './lines/own.js?v=102';
-import funny from './lines/funny.js?v=102';
-import rude from './lines/rude.js?v=102';
-import motivating from './lines/motivating.js?v=102';
-import cocky from './lines/cocky.js?v=102';
-import ego from './lines/ego.js?v=102';
-import kind from './lines/kind.js?v=102';
+import own from './lines/own.js?v=103';
+import funny from './lines/funny.js?v=103';
+import rude from './lines/rude.js?v=103';
+import motivating from './lines/motivating.js?v=103';
+import cocky from './lines/cocky.js?v=103';
+import ego from './lines/ego.js?v=103';
+import kind from './lines/kind.js?v=103';
 
 export const CHAT = { own, funny, rude, motivating, cocky, ego, kind };
 
