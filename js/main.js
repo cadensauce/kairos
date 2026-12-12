@@ -12,7 +12,7 @@ import { PUZZLES } from './puzzles.js?v=99';
 import { ENDGAMES } from './endgames.js?v=99';
 import { CLASSICS } from './classics.js?v=99';
 import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=99';
-import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound } from './talk.js?v=99';
+import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound, newLines, seenLines } from './talk.js?v=99';
 import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=99';
 
 // ---------- Helpers ----------
@@ -297,6 +297,7 @@ function screen(name, html, { wide = false, focus = false, nav = name } = {}) {
   nav = { friend: 'bots', invite: 'bots', join: 'bots', friends: 'bots', account: 'theme', profile: 'games', openings: 'learn', lesson: 'learn', puzzles: 'learn', puzzle: 'learn' }[nav] || nav;
   if (name !== view) logEv('screen ' + name); if (name !== 'feedback') lastScreen = name;
   view = name; app.className = 'app' + (wide ? ' wide' : '');
+  $$('[data-nav="progress"]').forEach(b => b.classList.toggle('hasnew', newLines() > 0));
   document.body.classList.toggle('focus', focus);
   app.innerHTML = `<div class="screen">${html.includes('<header class="top"') ? '' : `<header class="top appbar phone-only"><span class="mark">${KN()}</span><b class="grow">Kairos</b><button class="ib" data-sound aria-label="Sound"></button></header>`}${html}</div>`; window.scrollTo(0, 0);
   $$('.nv[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === nav)); moveNavInd();
@@ -679,6 +680,7 @@ const pname = p => p === 'own' ? 'Normal' : RPERS[p][0];
 function linesTag() { let n = 0, t = 0; for (const p of HUNT_P) { const a = allLines(p); t += a.length; n += a.filter(x => hasFound(p, x.t)).length; } return `${n}/${t}`; }
 document.addEventListener('click', e => { if (e.target.closest?.('[data-golines]')) showLines(); });
 function showLines(p = S.linesP || 'own') {
+  seenLines();
   if (!HUNT_P.includes(p)) p = 'own';
   const all = allLines(p), d = dexOf(p), got = x => hasFound(p, x.t), sig = SIG[p];
   const by = r => all.filter(x => x.r === r), cnt = r => `${by(r).filter(got).length}/${by(r).length}`;
@@ -2794,7 +2796,7 @@ const badgeHtml = () => {
   const got = store.get('badgesGot', {}), n = BADGES.filter(b => got[b[0]]).length;
   const list = [...BADGES.filter(b => got[b[0]]), ...BADGES.filter(b => !got[b[0]])];   // earned ones first; the rest behind "Show all"
   return `<div class="h">Badges <span class="sub">${n} of ${BADGES.length}</span></div><div class="badges short" id="bdgs">${list.map(([id, t, d]) => `<div class="bdg${got[id] ? ' got' : ''}" title="${esc(d)}"><span class="bm">${I('medal')}</span><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}</div><button class="lnk bdgmore" onclick="this.previousElementSibling.classList.remove('short');this.remove()">Show all ${BADGES.length} badges</button>
-    <button class="card hsum lncard" data-golines><span class="bm">${I('book')}</span><span class="grow"><b>Line collection</b><small>Lines bots have said to you: ${linesTag()} found</small></span>${I('next')}</button>`;
+    <button class="card hsum lncard" data-golines><span class="bm">${I('book')}</span><span class="grow"><b>Line collection</b><small>Lines bots have said to you: ${linesTag()} found${newLines() ? `<span class="lnnew">${newLines()} new</span>` : ''}</small></span>${I('next')}</button>`;
 };
 const streakCard = s => `<div class="card strk"><span class="sfl${s.today ? ' on' : ''}">${I('flame')}</span><span class="grow"><b>${s.n ? `${s.n}-day streak` : 'No streak yet'}</b><small>${s.today ? 'Done for today. Come back tomorrow to keep it going.' : s.n ? 'Play a game or solve a puzzle today to keep it going.' : 'Play a game or solve a puzzle each day to build one.'}</small></span><span class="sbest"><b>${s.best}</b><small>Best</small></span></div>`;
 let ptab = 'overview';   // which Progress tab is open
