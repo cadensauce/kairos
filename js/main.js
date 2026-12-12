@@ -114,7 +114,8 @@ function confetti() {
 function kingSq(c, color) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; }
 const checkOf = c => c.inCheck() ? kingSq(c, c.turn()) : null;
 // A tiny buzz on phones that support it (Android): a light tap for a move, a firmer one for captures and checks.
-const buzz = ms => { if (S.buzz !== false && IS_MOBILE && !document.hidden) try { navigator.vibrate?.(ms); } catch {} };
+// Phones block vibration until the page has been tapped once (and log an error), e.g. when a saved game resumes on load.
+const buzz = ms => { if (S.buzz !== false && IS_MOBILE && !document.hidden && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(ms); } catch {} };
 function moveSound(mv, c) { buzz(c.isCheckmate() ? [25, 60, 25] : c.inCheck() || mv.captured ? 22 : 10); sound.play(c.isCheckmate() ? 'capture' : c.inCheck() ? 'check' : mv.promotion ? 'promote' : mv.flags.includes('k') || mv.flags.includes('q') ? 'castle' : mv.captured ? 'capture' : 'move'); }
 function capsHtml(fen, color) {
   const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
