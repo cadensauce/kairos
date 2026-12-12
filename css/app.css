@@ -1628,3 +1628,4 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; }
 textarea { resize: none; }
 .tip { position: fixed; z-index: 1100; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; pointer-events: none; animation: ddIn .12s var(--ease); }
 #stage > .grow { min-width: 0; } #stage #tryNear { margin: 8px 0 4px; max-width: 100%; white-space: normal; text-align: left; height: auto; min-height: 36px; } #stage #tryNear .chip { margin-left: 2px; }
+#stage .vsrec { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--muted); } #stage .vsrec b { color: var(--text); font-weight: 700; }
