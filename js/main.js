@@ -504,11 +504,11 @@ function showLadder() {
 const RIV = 100, RLIM = elo => ({ MultiPV: 1, 'Skill Level': 20, UCI_LimitStrength: 'true', UCI_Elo: elo });
 const rival = () => ({ place: [], elo: null, start: null, w: 0, l: 0, d: 0, hist: [], ...store.get('rival', {}) });
 function rivalBot(elo, place) {
-  elo = clamp(Math.round(+elo || 1200), 250, 3100);
+  elo = clamp(Math.round(+elo || 1200), 150, 3100);
   const b = { name: rname(), icon: 'Rival', elo, lvl: -1, hue: 0, blurb: 'Plays at your level', greet: place ? `Placement game ${place} of 3. Let's see where you stand.` : rivalHello() };
   if (elo >= 1350) return { ...b, opts: RLIM(elo), go: `movetime ${Math.round(500 + Math.min(1, (elo - 1350) / 1750) * 1500)}` };
   // Below that it plays like the human-like bots (Io to Helios), with its settings blended between the two nearest.
-  const P = [[250, 260, .45], [400, 170, .65], [600, 110, .8], [800, 70, .88], [1000, 42], [1200, 24], [1350, 14]];
+  const P = [[150, 260, .45], [250, 170, .65], [400, 110, .8], [800, 70, .88], [1000, 42], [1200, 24], [1350, 14]];
   let i = 1; while (i < P.length - 1 && elo > P[i][0]) i++;
   const [e0, t0, s0] = P[i - 1], [e1, t1, s1] = P[i], f = clamp((elo - e0) / (e1 - e0), 0, 1);
   return { ...b, t: Math.round(t0 * (t1 / t0) ** f), ...(s0 && s1 ? { see: s0 + (s1 - s0) * f } : s0 ? { see: s0 } : {}) };
@@ -626,7 +626,7 @@ const botAt = g => g?.bot === RIV ? rivalBot(g.relo, g.place) : BOTS[g?.bot];
 function rivalNext(r = rival()) {
   const n = r.place.length, rnd = Math.random() < .5 ? 'w' : 'b';
   if (n >= 3) return { elo: r.elo, place: 0, user: rnd };
-  return { elo: n ? clamp(Math.round(r.place.reduce((a, p) => a + p.est, 0) / n / 50) * 50, 250, 3100) : 1200, place: n + 1, user: ['w', 'b', rnd][n] };
+  return { elo: n ? clamp(Math.round(r.place.reduce((a, p) => a + p.est, 0) / n / 50) * 50, 150, 3100) : 1200, place: n + 1, user: ['w', 'b', rnd][n] };
 }
 // After a rival game: placement games each give an estimate (mostly the result against that strength, partly your
 // accuracy); after three, the rival starts at their weighted average. Later games move it up or down.
@@ -648,7 +648,7 @@ function rivalAfter(rec, accs) {
     // Catch-up: three or more wins (or losses) in a row and it moves faster, so it keeps up if you improve quickly.
     let run = 1; if (s !== .5) for (const h of r.hist) { if (h.s === s) run++; else break; }
     const step = s === .5 ? 0 : run >= 3 ? 100 : k;
-    r.elo = clamp(Math.round((r.elo + (s === 1 ? step : -step)) / 10) * 10, 250, 3100);
+    r.elo = clamp(Math.round((r.elo + (s === 1 ? step : -step)) / 10) * 10, 150, 3100);
     if (s === 1) r.best = Math.max(r.best || 0, run);
     // For the stats: how far behind you were in a game you won (comeback), and how far apart it ever got (closest game).
     const long = (rec.sans?.length || 0) >= 20;
@@ -5208,6 +5208,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.81', title: 'Fairer ratings', go: () => showBots(), where: 'Play, and Progress › Projected Elo',
+    what: 'The three easiest bots now show ratings that match how they really play: Io about 150, Echo about 250 and Iris about 400. Moves made after a game is already lost no longer count toward your rating either. Your Projected Elo is worked out again with these numbers, so it may go down a little. It is now closer to your real level.',
+    how: 'Nothing to do. Open Progress to see your updated Projected Elo.' },
   { v: '0.78', title: 'One thing to work on', where: 'The card at the end of a game',
     what: 'After a game with the coach on, the coach names the one habit that cost you most, like moving too fast or leaving pieces unprotected, with a button straight to the lesson or drill for it.',
     how: 'Finish a game with the coach on and look at what the coach says on the result card.' },
