@@ -1638,3 +1638,5 @@ textarea { resize: none; }
 .rbub { min-width: 0; } .rbub .rnext { display: flex; width: fit-content; max-width: 100%; margin-top: 10px; white-space: normal; text-align: left; height: auto; min-height: 36px; }
 .lookc { flex-wrap: wrap; } .lookc > .grow { flex: 1 1 130px; min-width: 0; }   /* narrow cards (theme page beside the preview): the words go under the picture instead of a 38px column */
 .sheet:focus { outline: none; }
+/* Phones: What's new is a shorter sheet (about two thirds of the screen) with the notes scrolling inside, so the app stays in view above it, like the small window on desktop */
+@media (max-width: 720px) { .sheet.nwsheet { max-height: 68dvh; display: flex; flex-direction: column; } .sheet.nwsheet .newslist { max-height: none; flex: 1 1 auto; min-height: 96px; } .sheet.nwsheet .stack:has(#nwAll) { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); } .sheet.nwsheet .stack:has(#nwAll) .btn { min-height: 48px; height: auto; } }

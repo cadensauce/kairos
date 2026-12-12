@@ -5263,7 +5263,7 @@ const newsItem = n => `<div class="news"><div class="nwhead"><b>${esc(n.title)}<
 function newsSheet(list, title, sub = '') {
   const sh = openSheet(`<h2>${title}</h2>${sub ? `<p class="sub nwsub">${sub}</p>` : ''}<div class="newslist">${list.map(newsItem).join('')}</div>
     <div class="stack">${list.length < NEWS.length ? '<button class="btn" id="nwAll">All updates</button>' : ''}<button class="btn primary big" id="nwOk">Got it</button></div>
-    ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`);
+    ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`, 'nwsheet');
   sh.querySelector('#nwShow').onchange = e => { S.whatsNew = e.target.checked; save(); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); };
   sh.querySelectorAll('[data-ngo]').forEach(b => b.onclick = () => { closeSheet(); NEWS[+b.dataset.ngo].go(); });
   sh.querySelector('#nwOk').onclick = closeSheet;
