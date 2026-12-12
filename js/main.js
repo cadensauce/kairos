@@ -1,19 +1,19 @@
-import { Chess } from './vendor/chess.js?v=101';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=101';
-import { engine, botEngine, evaluate } from './engine.js?v=101';
-import { sound, SOUND_THEMES } from './sound.js?v=101';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=101';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=101';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=101';
+import { Chess } from './vendor/chess.js?v=102';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=102';
+import { engine, botEngine, evaluate } from './engine.js?v=102';
+import { sound, SOUND_THEMES } from './sound.js?v=102';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=102';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=102';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=102';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=101';
-import { WORDS, WORD_GROUPS } from './words.js?v=101';
-import { PUZZLES } from './puzzles.js?v=101';
-import { ENDGAMES } from './endgames.js?v=101';
-import { CLASSICS } from './classics.js?v=101';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=101';
-import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound, newLines, seenLines } from './talk.js?v=101';
-import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=101';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=102';
+import { WORDS, WORD_GROUPS } from './words.js?v=102';
+import { PUZZLES } from './puzzles.js?v=102';
+import { ENDGAMES } from './endgames.js?v=102';
+import { CLASSICS } from './classics.js?v=102';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=102';
+import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound, newLines, seenLines } from './talk.js?v=102';
+import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=102';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2457,7 +2457,7 @@ function summarize(g, det) {
 let anW = null, anN = 0; const anP = new Map();
 function analyzeOff(sans, start, ev, opp, book) {
   if (!anW) try {
-    anW = new Worker(new URL('./sumworker.js?v=101', import.meta.url), { type: 'module' });
+    anW = new Worker(new URL('./sumworker.js?v=102', import.meta.url), { type: 'module' });
     anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
     anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
   } catch { anW = null; }
@@ -2471,7 +2471,7 @@ const SUM_V = 5, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.s
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
-  try { sumW ||= new Worker(new URL('./sumworker.js?v=101', import.meta.url), { type: 'module' }); } catch { return; }
+  try { sumW ||= new Worker(new URL('./sumworker.js?v=102', import.meta.url), { type: 'module' }); } catch { return; }
   sumBusy = true; let done = 0;
   const next = () => {
     const g = store.get('games', []).find(needSum);
