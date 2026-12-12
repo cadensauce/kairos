@@ -3,7 +3,7 @@ import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=
 import { engine, botEngine, evaluate } from './engine.js?v=100';
 import { sound, SOUND_THEMES } from './sound.js?v=100';
 import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=100';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=100';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=100';
 import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=100';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=100';
@@ -2099,7 +2099,7 @@ function drawSummary() {
       <p class="rp-help">Accuracy is how close the moves were to the best ones. 100 is perfect.</p>
       ${KINDS.map(k => `<div class="rp-row t-${k}${cnt(a, k) + cnt(b, k) ? '' : ' zero'}"><span class="rp-l"><i class="gi">${SYM[k]}</i>${LABEL[k]}</span><span class="n">${cnt(a, k)}</span><span class="n">${cnt(b, k)}</span></div>`).join('')}
       <details class="rp-key"><summary>What do these mean?</summary>${KINDS.map(k => `<p><b class="t-${k}">${LABEL[k]}:</b> ${GRADE_HELP[k]}</p>`).join('')}</details>
-      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? gameRating(R.g, a, acc[a], R.det.filter(d => d?.mover === a).length) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? gameRating(R.g, b, acc[b], R.det.filter(d => d?.mover === b).length) ?? '–' : '–'}</span></div>
+      <div class="rp-row rp-sep"><span class="rp-l">Game rating <small>(rough estimate)</small></span><span class="rate">${enough(a) ? gameRating(R.g, a, R.det) ?? '–' : '–'}</span><span class="rate them">${enough(b) ? gameRating(R.g, b, R.det) ?? '–' : '–'}</span></div>
       ${['opening', 'middlegame', 'endgame'].map(ph => `<div class="rp-row"><span class="rp-l">${ph[0].toUpperCase() + ph.slice(1)}</span><span>${gradeIcon(pa[ph])}</span><span>${gradeIcon(pb[ph])}</span></div>`).join('')}
     </div>
     ${timeCard(g, a, b, na, nb)}
@@ -2446,7 +2446,8 @@ function summarize(g, det) {
       if (tc) left[c] += (tc.inc || 0) - mt[i];
     });
   }
-  return { v: 4, acc, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, acc, mv.length) : null };
+  const ra = rateAcc(det, my);   // for ratings: skips moves made when already lost
+  return { v: 5, acc, racc: ra.acc, rn: ra.n, ph, kinds, tm, n: mv.length, rating: mv.length >= 8 ? gameRating(g, g.user, det) : null };
 }
 // Summaries take up to a second per game (several on a slow laptop), so a background worker works them out one game
 // at a time and the page never freezes; Home or Progress redraws once they're all done. Summaries from a newer
@@ -2466,7 +2467,7 @@ function analyzeOff(sans, start, ev, opp, book) {
 }
 const DET = new Map();   // game id → details, for the "your mistakes" drill
 const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g))).det); return DET.get(k); };
-const SUM_V = 4, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
+const SUM_V = 5, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
@@ -2506,7 +2507,8 @@ const ACC_MID = 82, shortAcc = (acc, n) => ACC_MID + (acc - ACC_MID) * clamp((n 
 // not 300) and the result part is opponent ± 200.
 const mixRating = (accR0, opp, s) => { if (accR0 == null) return null; const accR = accR0 + (1000 - accR0) * .35;
   return Math.round(clamp(!opp || s == null ? accR : .65 * accR + .35 * (opp + 200 * (2 * s - 1)), 100, 3000) / 50) * 50; };
-function gameRating(g, color, acc, n) {
+function gameRating(g, color, det) {
+  const { acc, n } = rateAcc(det, new Set([color])); if (n < 8) return null;   // moves made when already lost are skipped
   if (acc == null) return null;
   const fromAcc = accRating(shortAcc(acc, n)); if (fromAcc == null) return null;
   if (!(g.mode === 'bot' && botAt(g) && color !== g.user)) {
@@ -2551,7 +2553,7 @@ function projectElo(list, withInfo) {
   // How well you played: checked Kairos games (bots and online) each give a rating from accuracy (learned from real
   // Chess.com players, see ratingFromAcc). Averaged, then mixed with the results above by how reliable each one is.
   // (Imported games are skipped when you have a Chess.com rating: that rating is the other half of the average.)
-  const accs = list.filter(g => g.mode !== 'local' && g.rated !== false && g.sum?.n >= 10 && g.sum.acc != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.acc);
+  const accs = list.filter(g => g.mode !== 'local' && g.rated !== false && (g.sum?.rn ?? g.sum?.n) >= 10 && (g.sum.racc ?? g.sum.acc) != null && !(a && g.mode === 'import')).slice(0, 15).map(g => g.sum.racc ?? g.sum.acc);
   if (accs.length) {
     const m = accRating(accs.reduce((s, x) => s + x, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
     if (!n) { r = m; rd = Math.sqrt(v); }
@@ -2579,7 +2581,7 @@ async function chesscomRating(name, quiet = true) {
   return cal;
 }
 function learnAcc() {
-  const d = store.get('games', []).filter(g => g.src === 'chesscom' && g.myRating && g.sum?.n >= 10).map(g => g.myRating - ratingFromAcc(g.sum.acc)).sort((a, b) => a - b);
+  const d = store.get('games', []).filter(g => g.src === 'chesscom' && g.myRating && (g.sum?.rn ?? g.sum?.n) >= 10 && (g.sum.racc ?? g.sum.acc) != null).map(g => g.myRating - ratingFromAcc(g.sum.racc ?? g.sum.acc)).sort((a, b) => a - b);
   if (d.length < 3) return 0;
   const med = d[d.length >> 1];
   return Math.round(clamp(med * d.length / (d.length + 3), -800, 800));
@@ -4365,7 +4367,7 @@ const otherGameRating = (acc, n, opp, s) => acc == null ? null : mixRating(ratin
 function projectOther(rows) {   // rows oldest first
   let r = ELO_START, rd = RD_NEW, n = 0;
   for (const x of rows) if (x.opp && x.s != null) { [r, rd] = glicko(r, rd, x.opp, BOT_RD, x.s); n++; }
-  const accs = rows.filter(x => x.n >= 10 && x.acc != null).map(x => x.acc);
+  const accs = rows.filter(x => (x.rn ?? x.n) >= 10 && (x.racc ?? x.acc) != null).map(x => x.racc ?? x.acc);
   if (accs.length) {
     const m = ratingFromAcc(accs.reduce((a, b) => a + b, 0) / accs.length), v = ACC_SD ** 2 / accs.length + ACC_SYS ** 2;
     if (!n) { r = m; rd = Math.sqrt(v); } else { const w1 = 1 / (rd * rd), w2 = 1 / v; r = (r * w1 + m * w2) / (w1 + w2); rd = Math.sqrt(1 / (w1 + w2)); }
@@ -4409,7 +4411,7 @@ async function projOther(key, p, games, site) {
       }
       const book = (() => { try { return bookPly({ sans: g.sans, start: g.start }); } catch { return 0; } })();
       const det = (await analyzeOff(g.sans, g.start, ev, 'Opponent', book)).det, mv = det.filter(d => d.mover === g.user);
-      const acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, r = { acc, n: mv.length, gr: otherGameRating(acc, mv.length, g.oppRating, s) };
+      const ra = rateAcc(det, new Set([g.user])), acc = mv.length ? mv.reduce((x, d) => x + d.acc, 0) / mv.length : null, r = { acc, n: mv.length, racc: ra.acc, rn: ra.n, gr: ra.n >= 8 ? otherGameRating(ra.acc, ra.n, g.oppRating, s) : null };
       if (g.ext) PEG[g.ext] = r; rows.push({ g, s, opp: g.oppRating, ...r });
     }
   } catch (e) { stopped = true; if (e !== 'stop') console.warn('projected elo: ' + (e?.message || e)); }

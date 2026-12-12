@@ -10,7 +10,7 @@
 <script type="module">
 import { Chess } from '../js/vendor/chess.js?v=100';
 import { evaluate } from './js/engine.js?v=100';
-import { analyzeGame, sideAcc } from './js/coach.js?v=100';
+import { analyzeGame, sideAcc, rateAcc } from './js/coach.js?v=100';
 const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);
 const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = 2800;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -77,7 +77,10 @@ async function check(g) {
   }
   const det = analyzeGame(fens, moves, legal, ev, 'Opponent'), acc = sideAcc(det);
   const cnt = col => { const o = {}; for (const d of det) if (d.mover === col) o[d.cls] = (o[d.cls] || 0) + 1; return o; };
-  return { w: { r: g.w, opp: g.b, acc: acc.w, cls: cnt('w'), s: g.res }, b: { r: g.b, opp: g.w, acc: acc.b, cls: cnt('b'), s: 1 - g.res }, plies: g.sans.length, tc: g.tc };
+  const ra = c => rateAcc(det, new Set([c])), rw = ra('w'), rb = ra('b');
+  // mv: every move as [mover (1 = White), accuracy, mover's win % before it], so the fit can be redone without re-checking.
+  const mv = det.map(d => [d.mover === 'w' ? 1 : 0, Math.round(d.acc * 10) / 10, d.wb]);
+  return { w: { r: g.w, opp: g.b, acc: acc.w, racc: rw.acc, rn: rw.n, cls: cnt('w'), s: g.res }, b: { r: g.b, opp: g.w, acc: acc.b, racc: rb.acc, rn: rb.n, cls: cnt('b'), s: 1 - g.res }, plies: g.sans.length, tc: g.tc, mv };
 }
 let games = LS.get('games', null);
 if (!games && PART === 0) games = await collect();

@@ -325,7 +325,7 @@ export function analyzeGame(fens, moves, legal, ev, opp, firstPly = 0, book = 0)
     // idea = why this move was played (every move); goodWhy = why the engine's choice is good (same as idea when it was played).
     const idea = isBest ? whyGood(fens[i], m, ev[i], ply) : whyGood(fens[i], m, { cp: ev[i + 1].cp, mate: ev[i + 1].mate }, ply);
     return {
-      mover: m.color, loss, cls, acc: accOf(loss, cls), kind: bad.kind, phase: phaseOf(fens[i], ply),
+      mover: m.color, loss, cls, acc: accOf(loss, cls), wb: Math.round(winB * 10) / 10, kind: bad.kind, phase: phaseOf(fens[i], ply),
       bad: bad.text, rule: bad.rule || "", bestSan: bm?.san || '', bestUci: ev[i].best, isBest, idea,
       goodWhy: isBest ? idea : whyGood(fens[i], bm, ev[i], ply),
       bestLine: bestLine.sans, replyLine: replyLine.sans,
@@ -336,6 +336,14 @@ export function sideAcc(det) {
   const o = {};
   for (const c of ['w', 'b']) { const a = det.filter(d => d.mover === c); o[c] = a.length ? a.reduce((x, d) => x + d.acc, 0) / a.length : null; }
   return o;
+}
+// Accuracy for working out a rating: skips moves made when that player was already lost (under 5% to win). In a lost
+// position almost any move "costs" nothing, so a player getting crushed scored near-perfect accuracy on them and
+// their rating went UP after heavy losses. Returns the average and how many moves counted (n).
+export const LOST_PCT = 5;
+export function rateAcc(det, mine) {
+  const a = det.filter(d => mine.has(d.mover) && (d.wb == null || d.wb >= LOST_PCT));
+  return { acc: a.length ? a.reduce((x, d) => x + d.acc, 0) / a.length : null, n: a.length };
 }
 // A rough rating from accuracy (shown as an estimate only). Fitted to 306 real Chess.com rapid games (players rated
 // 100 to 2700, Dec 2026) checked with this same review: the typical accuracy at each rating level.
