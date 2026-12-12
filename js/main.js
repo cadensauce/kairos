@@ -110,7 +110,7 @@ function openSheet(inner, cls = '') {
   requestAnimationFrame(() => { if (sh.isConnected && !sh.contains(document.activeElement)) sh.focus({ preventScroll: true }); });
   return sh;
 }
-function closeSheet() { const s = $('.scrim'); if (!s) return; s.remove(); if (sheetRet?.isConnected) sheetRet.focus?.({ preventScroll: true }); sheetRet = null; }
+function closeSheet() { const s = $('.scrim'); if (!s) return; const h = s.querySelector('.sheet')?._onClose; s.remove(); try { h?.(); } catch {} if (sheetRet?.isConnected) sheetRet.focus?.({ preventScroll: true }); sheetRet = null; }
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || !$('.scrim') || $('#tour') || $('#onb')) return;
   e.preventDefault(); const dd = $('.dd-list') && $('.open > .dd-btn'); if (dd) { dd.click(); dd.focus(); } else closeSheet();   // an open dropdown closes first
@@ -975,8 +975,9 @@ function onNet(m) {
       if (G.result) return;
       sound.play('pop');
       const sh = openSheet(`<h2>Draw offer</h2><p>${esc(G.oppName || 'Your friend')} offers a draw.</p><div class="stack"><button class="btn primary big" id="y">Accept draw</button><button class="btn big" id="n">Keep playing</button></div>`);
-      sh.querySelector('#y').onclick = () => { link?.send({ t: 'draw!' }); finish('1/2-1/2', 'Draw agreed'); };
-      sh.querySelector('#n').onclick = () => { link?.send({ t: 'draw-no' }); closeSheet(); };
+      let said = false; sh._onClose = () => { if (!said && !G.result) link?.send({ t: 'draw-no' }); };   // tapped outside or Escape = no
+      sh.querySelector('#y').onclick = () => { said = true; link?.send({ t: 'draw!' }); finish('1/2-1/2', 'Draw agreed'); };
+      sh.querySelector('#n').onclick = () => closeSheet();
       return;
     }
     case 'rematch?': {
