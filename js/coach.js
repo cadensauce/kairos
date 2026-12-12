@@ -347,6 +347,10 @@ export function rateAcc(det, mine) {
 }
 // A rough rating from accuracy (shown as an estimate only). Fitted to 306 real Chess.com rapid games (players rated
 // 100 to 2700, Dec 2026) checked with this same review: the typical accuracy at each rating level.
+// Rechecked 12 Dec 2026 with 308 more players (154 games), counting only moves made before a player was lost: the
+// typical accuracy per 200 points was 300: 82.5, 500: 84, 700: 84.5, 900-1500: about 87.5, 1700: 90.5, 2100: 91, 2300: 92.5,
+// 2500: 93, 2700: 95. That lands within about 150 points of this table everywhere, so it stays as it is. Below ~1500
+// accuracy changes little, which is why it gets so little weight next to results.
 // Accuracy is only a weak clue: one game's guess is off by about 600 points (10 games: about 400), so the Elo
 // predictor gives it little weight next to real results (ACC_SD per game, ACC_SYS that never averages away).
 export const ACC_SD = 750, ACC_SYS = 250;
