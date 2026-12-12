@@ -2587,7 +2587,9 @@ function learnAcc() {
 function refreshCal() { const c = eloCal(); if (c && c.acc !== learnAcc()) store.set('eloCal', { ...c, acc: learnAcc() }); }
 function eloTrend(games) {
   const chron = [...games].reverse(), pts = [];
-  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
+  // Each point uses the same last 15 games as the Projected Elo number, so the line ends exactly on it (it used 10, so
+  // the chart could end at 755 while the number said 665).
+  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 14), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
   return pts;
 }
 const nearBot = elo => elo == null ? S.bot : BOTS.reduce((b, x, i) => x.elo && Math.abs(x.elo - elo) < Math.abs((BOTS[b].elo || 9999) - elo) ? i : b, S.bot);
