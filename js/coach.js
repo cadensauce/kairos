@@ -286,7 +286,7 @@ export function classify(loss, uci, best, legal, gap, kind, o = {}) {
   if (solid && loss < 0.5 && !o.recapture && !o.inCheck) {
     const zone = w => w >= 70 ? 2 : w > 30 ? 1 : 0;   // winning, about equal, losing
     // (Not when the next-best move would still win: then it was one good move among several.)
-    if ((gap >= 10 && winS < 70) || (gap >= 5 && zone(o.winB) > zone(winS))) return 'great';
+    if ((o.raw ?? loss) < 0.5 && ((gap >= 12 && winS < 70) || (gap >= 8 && zone(o.winB) > zone(winS)))) return 'great';   // raw: before the engine's-move rule below
   }
   if (solid) return 'best';
   if (loss < 2) return 'excellent';
@@ -316,8 +316,8 @@ const lostInTrade = (fen, color) => new Chess(fen).board().flat().filter(p => p 
 // A sacrifice, in points offered (0 = none). A piece for a pawn is 2, a full knight 3, a rook 5, a lone pawn 1.
 //  - a piece (knight or bigger) you newly leave to be won, minus anything this move took;
 //  - what the best line costs you (3+ points);
-//  - a poisoned offer: the opponent can take what you offer (the piece you moved, or one you keep leaving hanging, like
-//    a rook left on c6 move after move) with an equal or cheaper piece, but taking is a mistake: the engine's best reply
+//  - a poisoned offer: the opponent can take the piece you moved
+//    with an equal or cheaper piece, but taking is a mistake: the engine's best reply
 //    doesn't take it. (Chess.com example: 25.f3!! at 468: ...exf3 opens the e-file and Rxe7 wins a bishop.)
 function sacOf(fen, fenAfter, m, pv) {
   try {
@@ -333,15 +333,17 @@ function sacOf(fen, fenAfter, m, pv) {
       const by = caps.filter(x => x.to === sq); if (!by.length) return 0;
       const cheap = by.reduce((a, b) => (VAL[b.piece] || 0) < (VAL[a.piece] || 0) ? b : a); if ((VAL[cheap.piece] || 0) > VAL[on.type]) return 0;
       const t = new Chess(fenAfter); t.move(cheap);
-      const back = Math.max(0, ...lostInTrade(t.fen(), cheap.color).map(p => p.lose));
+      const back = Math.max(0, ...lostInTrade(t.fen(), cheap.color).map(p => p.lose)), base = Math.max(0, ...lostInTrade(passTurn(fenAfter), cheap.color).map(p => p.lose));
       const worth = m.promotion && sq === m.to ? 1 : VAL[on.type];   // a piece that just promoted was a pawn a moment ago
-      return back > worth ? worth : 0; };
-    const poison = Math.max(offered(m.to) - took, ...now.filter(p => before.has(p.square) && VAL[p.type] >= 3).map(p => offered(p.square) - took));
+      return back > worth && back > base ? worth : 0; };   // the win-back must come from the capture, not be there already
+    const poison = offered(m.to) - took;
     // Other offers count from a piece for a pawn (2 points) up; a lone pawn only counts when it's poisoned.
     const other = Math.max(0, drop >= 3 ? drop : 0,
-      ...now.filter(p => !before.has(p.square) && VAL[p.type] >= 3 && !(m.promotion && p.square === m.to)).map(p => VAL[p.type] - took),
+      ...now.filter(p => !before.has(p.square) && VAL[p.type] >= 3 && !(m.promotion && p.square === m.to)).map(p => tradeWin(fenAfter, p.square) - took),   // what the trade really loses (a defended queen swapped for a queen is no sacrifice)
       ...lostInTrade(fenAfter, m.color).filter(p => !tradeBefore.has(p.square) && !before.has(p.square) && !(m.promotion && p.square === m.to)).map(p => p.lose - took));
-    return Math.max(poison, other >= 2 ? other : 0);
+    // If the best reply takes it, you must really be down material a few moves later (else it was just a trade).
+    const accepts = !!reply && after.get(reply.slice(2, 4))?.color === m.color;
+    return Math.max(poison, other >= 2 && (!accepts || drop >= 2) ? other : 0);
   } catch { return 0; }
 }
 
@@ -350,7 +352,7 @@ function sacOf(fen, fenAfter, m, pv) {
 export function moveLabel({ fen, fenAfter, m, evB, evA, legal, loss, kind = null, recapture = false, inCheck = false, oppErr = 0, book = false }) {
   // The engine's own move loses nothing (as on Chess.com): a lower score after it is only search noise.
   const uci = uciOf(m), top = uci === evB.best, winB = forMover(evB.cp, m.color), winA = top ? winB : forMover(evA.cp, m.color);
-  if (top) loss = 0;
+  const raw = loss; if (top) loss = 0;
   const win2 = evB.second ? forMover(evB.second.cp, m.color) : null, gap = win2 == null ? 0 : Math.max(0, winB - win2);
   // Your chances without this move: the next-best move if you played the best one, otherwise the best one.
   const winS = top ? (win2 ?? winB) : winB;
@@ -359,7 +361,7 @@ export function moveLabel({ fen, fenAfter, m, evB, evA, legal, loss, kind = null
   const sacPts = loss < 2 && !m.san.includes('#') ? sacOf(fen, fenAfter, m, evA.pv) : 0;
   // Taking a piece the opponent just gave away is the obvious move, not a Great one.
   const free = !!m.captured && VAL[m.captured] >= 3 && oppErr >= 10;
-  return classify(loss, uci, evB.best, legal, gap, kind, { book, winB, winA, winS, sacPts, oppErr, recapture: (!sacPts && recapture) || free, inCheck });
+  return classify(loss, uci, evB.best, legal, gap, kind, { book, winB, winA, winS, sacPts, oppErr, raw, recapture: (!sacPts && recapture) || free, inCheck });
 }
 
 const phaseOf = (fen, ply) => {
