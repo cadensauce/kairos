@@ -70,7 +70,11 @@ export function talk(p, kind, extra = []) {
   }
   return mark(p, nextLine(p + ':' + kind, [...(L[kind] || []), ...extra]), 'common');
 }
-function mark(p, t, r) { return { t, r, isNew: t ? found(p, t) : false }; }
+function mark(p, t, r) { const isNew = t ? found(p, t) : false; if (isNew && r !== 'common') bumpNew(); return { t, r, isNew }; }
+// Rare, epic and legendary lines found since you last opened the collection (shown as a dot on Progress).
+const bumpNew = () => SV('lineNew', LS('lineNew', 0) + 1);
+export const newLines = () => LS('lineNew', 0);
+export const seenLines = () => SV('lineNew', 0);
 
 // A signature moment (first, finish, queen): legendary collectibles.
 export function signature(p, k) { const s = (SIG[p] || SIG.own)[k]; return s ? mark(p, s, 'legendary') : null; }
@@ -80,7 +84,7 @@ export const metBefore = p => D(p).games > 0 || D(p).ids.length > 0;
 export function gameDone(p, { won, boss }) {
   const d = D(p), L = CHAT[p] || CHAT.own, out = [];
   d.games++; if (won) { d.wins++; d.streak++; } else d.streak = 0;
-  for (const x of L.legendary || []) if (((x.k === 'boss' && won && boss) || (x.k === 'streak' && won && d.streak >= 5)) && found(p, x.t)) out.push({ t: x.t, r: 'legendary', isNew: true });
+  for (const x of L.legendary || []) if (((x.k === 'boss' && won && boss) || (x.k === 'streak' && won && d.streak >= 5)) && found(p, x.t)) { out.push({ t: x.t, r: 'legendary', isNew: true }); bumpNew(); }
   keepDex();
   return out;
 }
