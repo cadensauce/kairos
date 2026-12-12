@@ -2506,7 +2506,10 @@ const ACC_MID = 82, shortAcc = (acc, n) => ACC_MID + (acc - ACC_MID) * clamp((n 
 // One game is a weak clue, so the accuracy part is eased a third of the way toward 1000 (an 82% game reads about 550,
 // not 300) and the result part is opponent ± 200.
 const mixRating = (accR0, opp, s) => { if (accR0 == null) return null; const accR = accR0 + (1000 - accR0) * .35;
-  return Math.round(clamp(!opp || s == null ? accR : .65 * accR + .35 * (opp + 200 * (2 * s - 1)), 100, 3000) / 50) * 50; };
+  // A loss only says you are below the opponent and a win only that you are above them, so the result counts only when it
+  // disagrees with the accuracy (losing badly to a 2850 bot used to read as a 1250 game).
+  const res = s == null ? null : s === 1 ? Math.max(opp + 200, accR) : s === 0 ? Math.min(opp - 200, accR) : opp;
+  return Math.round(clamp(!opp || res == null ? accR : .65 * accR + .35 * res, 100, 3000) / 50) * 50; };
 function gameRating(g, color, det) {
   const { acc, n } = rateAcc(det, new Set([color])); if (n < 8) return null;   // moves made when already lost are skipped
   if (acc == null) return null;
