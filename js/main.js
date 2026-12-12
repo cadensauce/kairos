@@ -1,19 +1,19 @@
-import { Chess } from './vendor/chess.js?v=100';
-import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=100';
-import { engine, botEngine, evaluate } from './engine.js?v=100';
-import { sound, SOUND_THEMES } from './sound.js?v=100';
-import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=100';
-import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=100';
-import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=100';
+import { Chess } from './vendor/chess.js?v=101';
+import { Board, pieceSvg, PREFS, PIECE_SETS, refreshBoards } from './board.js?v=101';
+import { engine, botEngine, evaluate } from './engine.js?v=101';
+import { sound, SOUND_THEMES } from './sound.js?v=101';
+import { BOTS, LEVELS, LINES, VOICE, BOT_ICON, eloText, pick } from './bots.js?v=101';
+import { ACC_SD, ACC_SYS, winPct, lossFor, classify, BAD, whyBad, whyGood, ideaOf, analyzeGame, sideAcc, rateAcc, gameTips, moveOf, uciOf, hanging, mateThreat, material, playLine, lineText, ratingFromAcc, accOf, phaseGrades, gradeOf, KINDS, LABEL, SYM, NAME, VAL } from './coach.js?v=101';
+import { Link, newCode, fmtCode, fire, linkPath, parsePath, readGame, gameIdOk } from './net.js?v=101';
 const BASE = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=100';
-import { WORDS, WORD_GROUPS } from './words.js?v=100';
-import { PUZZLES } from './puzzles.js?v=100';
-import { ENDGAMES } from './endgames.js?v=100';
-import { CLASSICS } from './classics.js?v=100';
-import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=100';
-import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound, newLines, seenLines } from './talk.js?v=100';
-import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=100';
+import { OPENINGS, BOOK_LINES, matchOpening, SITUATIONS, countingDrill, freePieceDrill, mateDrill, checksDrill } from './learn.js?v=101';
+import { WORDS, WORD_GROUPS } from './words.js?v=101';
+import { PUZZLES } from './puzzles.js?v=101';
+import { ENDGAMES } from './endgames.js?v=101';
+import { CLASSICS } from './classics.js?v=101';
+import { sendFeedback, device, logEv, bugReport } from './feedback.js?v=101';
+import { CHAT, SIG, RARITY, talk, signature, metBefore, gameDone, allLines, dexOf, hasFound, newLines, seenLines } from './talk.js?v=101';
+import { rudeName, account, setHooks, touched, signUp, signIn, signOut, changePassword, deleteAccount, nameProblem, pwProblem, nameTaken, syncNow, pushNow, findPlayer, getProfile, isOnline, friendState, addFriend, removeFriend, friendList, sendChallenge, dropChallenge } from './account.js?v=101';
 
 // ---------- Helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -2457,7 +2457,7 @@ function summarize(g, det) {
 let anW = null, anN = 0; const anP = new Map();
 function analyzeOff(sans, start, ev, opp, book) {
   if (!anW) try {
-    anW = new Worker(new URL('./sumworker.js?v=100', import.meta.url), { type: 'module' });
+    anW = new Worker(new URL('./sumworker.js?v=101', import.meta.url), { type: 'module' });
     anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
     anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
   } catch { anW = null; }
@@ -2471,7 +2471,7 @@ const SUM_V = 5, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.s
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
   if (sumBusy || !games.some(needSum)) return;
-  try { sumW ||= new Worker(new URL('./sumworker.js?v=100', import.meta.url), { type: 'module' }); } catch { return; }
+  try { sumW ||= new Worker(new URL('./sumworker.js?v=101', import.meta.url), { type: 'module' }); } catch { return; }
   sumBusy = true; let done = 0;
   const next = () => {
     const g = store.get('games', []).find(needSum);
@@ -2589,7 +2589,9 @@ function learnAcc() {
 function refreshCal() { const c = eloCal(); if (c && c.acc !== learnAcc()) store.set('eloCal', { ...c, acc: learnAcc() }); }
 function eloTrend(games) {
   const chron = [...games].reverse(), pts = [];
-  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 9), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
+  // Each point uses the same last 15 games as the Projected Elo number, so the line ends exactly on it (it used 10, so
+  // the chart could end at 755 while the number said 665).
+  chron.forEach((g, i) => { if (i < 2) return; const e = projectElo(chron.slice(Math.max(0, i - 14), i + 1).reverse()); if (e != null) pts.push({ v: e, date: g.date }); });
   return pts;
 }
 const nearBot = elo => elo == null ? S.bot : BOTS.reduce((b, x, i) => x.elo && Math.abs(x.elo - elo) < Math.abs((BOTS[b].elo || 9999) - elo) ? i : b, S.bot);
@@ -5265,7 +5267,7 @@ const newsItem = n => `<div class="news"><div class="nwhead"><b>${esc(n.title)}<
 function newsSheet(list, title, sub = '') {
   const sh = openSheet(`<h2>${title}</h2>${sub ? `<p class="sub nwsub">${sub}</p>` : ''}<div class="newslist">${list.map(newsItem).join('')}</div>
     <div class="stack">${list.length < NEWS.length ? '<button class="btn" id="nwAll">All updates</button>' : ''}<button class="btn primary big" id="nwOk">Got it</button></div>
-    ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`);
+    ${sw('nwShow', "Show what's new after updates", 'You can also change this in Theme › More.', S.whatsNew !== false)}`, 'nwsheet');
   sh.querySelector('#nwShow').onchange = e => { S.whatsNew = e.target.checked; save(); toast(e.target.checked ? "What's new notes are on" : "What's new notes are off"); };
   sh.querySelectorAll('[data-ngo]').forEach(b => b.onclick = () => { closeSheet(); NEWS[+b.dataset.ngo].go(); });
   sh.querySelector('#nwOk').onclick = closeSheet;
