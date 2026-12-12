@@ -8,9 +8,9 @@
 <style>body{font:14px system-ui;background:#111;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style></head>
 <body><h3>Kairos rating study</h3><pre id="log"></pre>
 <script type="module">
-import { Chess } from '../js/vendor/chess.js?v=100';
-import { evaluate } from './js/engine.js?v=100';
-import { analyzeGame, sideAcc } from './js/coach.js?v=100';
+import { Chess } from '../js/vendor/chess.js?v=101';
+import { evaluate } from './js/engine.js?v=101';
+import { analyzeGame, sideAcc } from './js/coach.js?v=101';
 const q = new URLSearchParams(location.search), PART = +(q.get('part') || 0), PARTS = +(q.get('parts') || 1);
 const PER_BIN = +(q.get('per') || 14), BIN = 200, LO = 400, HI = 2800;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
