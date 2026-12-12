@@ -97,14 +97,24 @@ function toast(msg, act) {
   if (act) { t.classList.add('act'); const b = document.createElement('button'); b.className = 'lnk'; b.textContent = act[0]; b.onclick = () => { t.remove(); act[1](); }; t.append(' ', b); }
   document.body.append(t); setTimeout(() => t.remove(), act ? 7000 : 3500);
 }
+// Sheets work from the keyboard: focus moves into the sheet (so Tab starts there), Escape closes it like a tap outside
+// does, and focus goes back to the button that opened it.
+let sheetRet = null;
 function openSheet(inner, cls = '') {
   closeSheet();
   const d = document.createElement('div'); d.className = 'scrim';
-  d.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${inner}</div>`;
+  d.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true" tabindex="-1">${inner}</div>`;
   d.addEventListener('click', e => { if (e.target === d) closeSheet(); });
-  document.body.append(d); return d.querySelector('.sheet');
+  sheetRet = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  document.body.append(d); const sh = d.querySelector('.sheet');
+  requestAnimationFrame(() => { if (sh.isConnected && !sh.contains(document.activeElement)) sh.focus({ preventScroll: true }); });
+  return sh;
 }
-function closeSheet() { $('.scrim')?.remove(); }
+function closeSheet() { const s = $('.scrim'); if (!s) return; s.remove(); if (sheetRet?.isConnected) sheetRet.focus?.({ preventScroll: true }); sheetRet = null; }
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !$('.scrim') || $('#tour') || $('#onb')) return;
+  e.preventDefault(); const dd = $('.dd-list') && $('.open > .dd-btn'); if (dd) { dd.click(); dd.focus(); } else closeSheet();   // an open dropdown closes first
+});
 function confetti() {
   const box = document.createElement('div'); box.className = 'confetti';
   const cols = ['#efc75e', '#ffffff', '#8fd9b0', '#f0a0a8', '#8fc3f0'];
