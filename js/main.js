@@ -2541,8 +2541,11 @@ function glicko(r, rd, oR, oRD, s, w = 1) {
   return [r + (GQ / den) * g * (s - E) * w, Math.max(Math.sqrt(1 / den), 45)];
 }
 const eloCal = () => store.get('eloCal', null);   // { site, name, tc, r, rd, date, games, acc }
+// You can leave your Chess.com rating out of Projected Elo (Progress card). Then neither the rating nor the accuracy
+// correction learned from your Chess.com games counts; imported games still count by accuracy, like any game.
+const ccOn = () => store.get('ccMix', true) !== false;
 function projectElo(list, withInfo) {
-  const a = eloCal()?.r ? eloCal() : null;
+  const a = ccOn() && eloCal()?.r ? eloCal() : null;
   const games = list.filter(g => g.mode === 'bot' && botAt(g) && g.result && g.rated !== false).slice().reverse();   // oldest first
   // Owner's rule: Projected Elo = the average of (1) your Chess.com rating and (2) the Kairos estimate, rounded to 1.
   // The Kairos estimate uses only games played in Kairos (bot results and accuracy), starting from scratch.
@@ -2569,7 +2572,7 @@ function projectElo(list, withInfo) {
   return withInfo ? { elo, n: a ? Math.max(n, ELO_STEADY) : n, rd: Math.round(rd), anchored: !!a, kairos: k == null ? null : Math.round(k), cc: a ? a.r : null } : elo;
 }
 // Game rating from accuracy, corrected by what we learned from your Chess.com games (your real rating vs. your accuracy).
-const accRating = acc => { const v = ratingFromAcc(acc); return v == null ? null : Math.round(clamp(v + (eloCal()?.acc || 0), 100, 3000) / 50) * 50; };
+const accRating = acc => { const v = ratingFromAcc(acc); return v == null ? null : Math.round(clamp(v + (ccOn() ? eloCal()?.acc || 0 : 0), 100, 3000) / 50) * 50; };
 // Your real Chess.com rating, read from your public stats. Rapid first (closest to untimed bot games), else the one
 // you've played most. Also learns how your accuracy here compares to your real rating, from your imported games.
 async function chesscomRating(name, quiet = true) {
@@ -2580,7 +2583,7 @@ async function chesscomRating(name, quiet = true) {
   if (!best) return null;
   const cal = { site: 'chesscom', name, tc: N[best.k], r: best.v.last.rating, rd: best.v.last.rd || 80, date: (best.v.last.date || 0) * 1000 || Date.now(), games: best.n, at: Date.now(), acc: learnAcc() };
   const old = eloCal(); store.set('eloCal', cal);
-  if (!quiet && (!old || old.r !== cal.r)) toast(`Projected Elo now averages your Chess.com ${cal.tc.toLowerCase()} rating (${cal.r}) with your Kairos games.`);
+  if (!quiet && ccOn() && (!old || old.r !== cal.r)) toast(`Projected Elo now averages your Chess.com ${cal.tc.toLowerCase()} rating (${cal.r}) with your Kairos games.`);
   return cal;
 }
 function learnAcc() {
@@ -2903,6 +2906,7 @@ function showProgress() {
     $('#pp').onclick = showBots; addStreak(); return;
   }
   const recent = ownGames(games).slice(0, 15), info = projectElo(recent, true), est = info.elo, prov = info.n < ELO_STEADY, trend = eloTrend(ownGames(games).slice(0, 40));
+  const ccLink = eloCal()?.r && est != null ? ` <button class="linkbtn" id="ccMix">${ccOn() ? 'Leave Chess.com out' : 'Count my Chess.com rating'}</button>` : '';
   const prev = trend.length > 5 ? trend[trend.length - 6].v : null, delta = est != null && prev != null ? est - prev : null;
   const sums = games.map(g => g.sum).filter(Boolean), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const accAvg = avg(sums.slice(0, 15).map(s => s.acc)), wins = games.filter(g => outcome(g) === 'win').length;
@@ -2914,7 +2918,7 @@ function showProgress() {
     <div class="ltabs ptabs">${seg('ptab', [['overview', 'Overview'], ['improve', 'Improve'], ['openings', 'Openings']], ptab)}</div>
     <section data-pt="overview"${hid('overview')}><div class="pgrid">
       <div class="card elo"><div class="sub">Projected Elo${prov && est != null ? ' <span class="chip">Provisional</span>' : ''}</div><div class="elo-n">${est ?? '–'}${prov && est != null ? '<span class="q">?</span>' : ''}</div>
-        <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? (info.kairos == null ? `Your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) for now. Play Kairos bots and it becomes the average of that and your Kairos games.` : `The average of your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and your Kairos games (${info.kairos}).`) + `${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}. <button class="linkbtn" id="eloCC">Import from Chess.com</button> to mix in your real rating.` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}</div>
+        <div class="sub">${est == null ? 'Play a few games to get a number.' : info.anchored ? (info.kairos == null ? `Your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) for now. Play Kairos bots and it becomes the average of that and your Kairos games.` : `The average of your Chess.com ${esc(eloCal().tc.toLowerCase())} rating (${eloCal().r}) and your Kairos games (${info.kairos}).`) + `${delta ? ` <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately.` : ''}` : prov ? `Play ${ELO_STEADY - info.n} more game${ELO_STEADY - info.n > 1 ? 's' : ''} against bots for a steadier number. New players start near ${ELO_START}.${eloCal()?.r ? '' : ' <button class="linkbtn" id="eloCC">Import from Chess.com</button> to mix in your real rating.'}` : `Based on your last ${recent.length} game${recent.length > 1 ? 's' : ''}${delta ? ` · <b class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</b> lately` : ''}`}${ccLink}</div>
         ${lineChart(trend)}</div>
       <div class="pside">
         <div class="stats s4"><div><b>${games.length}</b><span>Games</span></div><div><b>${Math.round(wins / games.length * 100)}%</b><span>Wins</span></div><div><b>${accAvg != null ? Math.round(accAvg) + '%' : '–'}</b><span>Accuracy</span></div><div><b>${sums.length ? Math.round(Math.max(...sums.map(s => s.acc))) + '%' : '–'}</b><span>Best</span></div></div>
@@ -2934,6 +2938,7 @@ function showProgress() {
   $$('[data-area]').forEach(b => b.onclick = () => { const a = areas.find(x => x.k === b.dataset.area); (a.A || AREAS[a.k]).acts[+b.dataset.i][1](); });
   $$('.bar[data-game]').forEach(b => b.onclick = () => openReview(+b.dataset.game));
   $('#eloCC')?.addEventListener('click', importSheet);
+  $('#ccMix')?.addEventListener('click', () => { store.set('ccMix', !ccOn()); toast(ccOn() ? 'Projected Elo counts your Chess.com rating again.' : 'Projected Elo now comes from your Kairos games only.'); showProgress(); });
   autoCheck();
 }
 // Games are checked automatically in the background, one at a time, whenever you're on a screen that doesn't use the
@@ -5208,6 +5213,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.82', title: 'Leave Chess.com out of your rating', go: () => showProgress(), where: 'Progress › Projected Elo',
+    what: 'If your Chess.com rating does not match how you really play, you can now leave it out. Projected Elo then comes from your Kairos games only. You can count it again any time.',
+    how: 'With a Chess.com account linked, open Progress and tap "Leave Chess.com out" under Projected Elo.' },
   { v: '0.81', title: 'Fairer ratings', go: () => showBots(), where: 'Play, and Progress › Projected Elo',
     what: 'The three easiest bots now show ratings that match how they really play: Io about 150, Echo about 250 and Iris about 400. Moves made after a game is already lost no longer count toward your rating either. Your Projected Elo is worked out again with these numbers, so it may go down a little. It is now closer to your real level.',
     how: 'Nothing to do. Open Progress to see your updated Projected Elo.' },
