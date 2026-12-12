@@ -1639,6 +1639,17 @@ function finish(result, reason, quiet) {
   if (outcome(G) === 'win' || (G.mode === 'local' && result !== '1/2-1/2')) setTimeout(confetti, 300);
   if (!quiet || view === 'game') setTimeout(resultSheet, 700);
 }
+// One thing to work on next, from this game's own coach marks (games with the coach on). Mistakes made in under 3
+// seconds point to slowing down; otherwise the kind of mistake that happened most. null when nothing stands out.
+function nextFocus() {
+  const bs = Object.entries(G.badges || {}).map(([p, b]) => ({ p: +p, ...b })).filter(b => ['mistake', 'blunder', 'miss', 'missedWin'].includes(b.cls));
+  if (!bs.length) return null;
+  const fast = bs.filter(b => G.mt?.[b.p] > 0 && G.mt[b.p] < 3000).length;
+  if (bs.length >= 2 && fast / bs.length >= .5) return { k: 'rush', stat: `${fast === bs.length ? (fast === 2 ? 'Both' : `All ${fast}`) + ' of your mistakes' : `${fast} of your ${bs.length} mistakes`} came after less than 3 seconds of thought.` };
+  const cnt = {}; for (const b of bs) if (AREAS[b.k]) cnt[b.k] = (cnt[b.k] || 0) + 1;
+  const k = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  return k ? { k, stat: cnt[k] > 1 ? `It happened ${cnt[k]} times this game.` : AREAS[k].why } : null;
+}
 function resultSheet() {
   if (view !== 'game' || !G?.result) return;
   const o = outcome(G);
@@ -1664,15 +1675,17 @@ function resultSheet() {
     let i = me != null && botRating(b) - me >= 300 ? nearBot(me) : lost >= 2 ? Math.max(0, G.bot - 2) : null;
     if (i != null && i < G.bot) easy = { i, why: me != null && botRating(b) - me >= 300 ? `Closer to your level (${me}), so games are more even.` : `${b.name} won ${lost} of your last 3. A slightly easier bot is a good way to build up.` };
   }
+  const nf = mine && !G.place ? nextFocus() : null;
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div>${streak ? `<div><span class="opl">Win streak</span><b>${streak}</b></div>` : (G.mode === 'bot' ? (gs => `<div><span class="opl">vs ${esc(botAt(G)?.name || 'bot')}</span><b>${gs.filter(g => outcome(g) === 'win').length}–${gs.filter(g => outcome(g) === 'loss').length}</b><small>wins–losses</small></div>`)(store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot)) : `<div><span class="opl">Win streak</span><b>0</b></div>`)}</div>` : ''}
-    ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${say}</p></div>
+    ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${nf ? `<b>To work on: ${esc(AREAS[nf.k].title)}.</b> ${esc(nf.stat)}<button class="btn sm rnext" id="rnext">${esc(AREAS[nf.k].acts[0][0])} ${I('next')}</button>` : say}</p></div>
     ${easy ? `<button class="tile easier" id="easier">${avatar(BOTS[easy.i])}<span class="grow"><b>Try ${BOTS[easy.i].name} (${eloText(BOTS[easy.i])})</b><small>${easy.why}</small></span>${I('next')}</button>` : ''}
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
     <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.bot === RIV ? 'Rival' : G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.bot === RIV && G.mode === 'bot' ? (G.place && G.place < 3 ? 'Next game' : 'Play again') : G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
+  sh.querySelector('#rnext')?.addEventListener('click', () => { closeSheet(); AREAS[nf.k].acts[0][1](); });
   sh.querySelector('#easier')?.addEventListener('click', () => { closeSheet(); S.bot = easy.i; save(); startGame({ mode: 'bot', bot: easy.i, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() }); });
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); if (G.bot === RIV) return playRival(); rematch(); };
@@ -1863,7 +1876,7 @@ async function coachCheck(mv, fenBefore) {
     }
     if (!G.coach && !G.place) { drawStrips(); drawControls(); maybeBot(); return; }   // rival game with the coach off: remember only
     if (G.place) {   // placement game: only the mark. No reasons and no way back; the review explains it after the game.
-      (G.accs ||= []).push(accOf(loss, cls)); (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
+      (G.accs ||= []).push(accOf(loss, cls)); (G.badges ||= {})[ply] = { sq: mv.to, cls, k: bad.kind || undefined }; board?.setBadge(gameBadge());
       (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; if (!G.result) saveCurrent();
       if (!stale && !G.result) showCoach({ tone: cls === 'blunder' ? 'warn' : BAD.includes(cls) ? 'info' : 'good', title: `<span class="tag t-${cls}">${SYM[cls]} ${LABEL[cls]}</span> ${esc(mv.san)}`, text: 'Placement game: the review explains every move after the game.', auto: 5000 });
       drawStrips(); drawControls(); maybeBot(); return;
@@ -1873,7 +1886,7 @@ async function coachCheck(mv, fenBefore) {
     const bestLine = playLine(fenBefore, evB.pv || [], 5).sans;
     const lineP = s => s.length > 1 ? `<p class="line">The idea: ${esc(lineText(fenBefore, s))}</p>` : '';
     const better = bm && !isBest ? `<span class="better">${['good', 'excellent'].includes(cls) ? 'Even better' : 'Better'}: <b>${esc(bm.san)}</b>${cls === 'excellent' || cls === 'good' ? ` (about ${pawnsTxt(Math.max(0, (evB.cp - evA.cp) * (mv.color === 'w' ? 1 : -1)))} pawns stronger)` : ''}. Why:</span>${li(whyGood(fenBefore, bm, evB, ply, 3))}${lineP(bestLine)}` : '';
-    (G.badges ||= {})[ply] = { sq: mv.to, cls }; board?.setBadge(gameBadge());
+    (G.badges ||= {})[ply] = { sq: mv.to, cls, k: bad.kind || undefined }; board?.setBadge(gameBadge());
     if (cls === 'brilliant') feat('brilliant');
     if (!stale && G.mode === 'bot' && !G.result) { if ((cls === 'brilliant' || cls === 'great') && !rep) say(botLine('wow')); else if (cls === 'blunder' && !rep && Math.random() < .6) say(botLine('oops')); }
     if (stale) { (G.grades ||= {})[cls] = (G.grades[cls] || 0) + 1; return; }
@@ -5145,6 +5158,9 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // ---------- What's new: after an update, a short note about each new feature (what it is, how to use it, where it is).
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
+  { v: '0.78', title: 'One thing to work on', where: 'The card at the end of a game',
+    what: 'After a game with the coach on, the coach names the one habit that cost you most, like moving too fast or leaving pieces unprotected, with a button straight to the lesson or drill for it.',
+    how: 'Finish a game with the coach on and look at what the coach says on the result card.' },
   { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Progress › Badges › Line collection',
     what: 'Every personality now has about 300 lines, and each has its own nickname, a first-meeting line, a finisher and a big moment when you take its queen. Rare and epic lines turn up by chance. Legendary ones you earn, like beating a Very hard bot. Everything a bot says to you is saved.',
     how: 'Play bots with different personalities, then open Line collection under Badges on the Progress page to see what you have found and what is still locked.' },
