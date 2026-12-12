@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Research tool (not part of the app): how strong do the bots really play? Each bot plays itself with the same move
+     picking as the app (copied from botMove in js/main.js, without styles or clocks), then every move is checked with the
+     same review as the rating study (tools/elo-study.html). Its accuracy and mistakes per 100 moves can then be compared
+     with real Chess.com players at each rating. Open with ?bots=0,1,2&games=6 (bot numbers as in js/bots.js); several
+     tabs with different bots run in parallel. Results are kept in this browser (localStorage, botcheck:*). -->
+<html><head><meta charset="utf-8"><base href="../"><title>Kairos bot check</title>
+<style>body{font:14px system-ui;background:#111;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style></head>
+<body><h3>Kairos bot check</h3><pre id="log"></pre>
+<script type="module">
+import { Chess } from './js/vendor/chess.js?v=102';
+import { evaluate, botEngine } from './js/engine.js?v=102';
+import { analyzeGame, rateAcc } from './js/coach.js?v=102';
+import { BOTS } from './js/bots.js?v=102';
+import { BOOK_LINES } from './js/learn.js?v=102';
+const q = new URLSearchParams(location.search), IDS = (q.get('bots') || '0').split(',').map(Number), GAMES = +(q.get('games') || 6);
+const log = s => { const el = document.getElementById('log'); el.textContent = s + '\n' + el.textContent.slice(0, 4000); };
+const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('botcheck:' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('botcheck:' + k, JSON.stringify(v)) };
+window.STATUS = { phase: 'start' };
+const cp = s => s.type === 'cp' ? s.v : s.v > 0 ? 10000 - s.v * 10 : -10000 - s.v * 10;
+function bookMove(b, c, sans) {   // same as main.js bookMove
+  if (sans.length >= 24) return null;
+  if (b.t && Math.random() < Math.min(.7, b.t / 400)) return null;
+  const n = sans.length, next = [];
+  for (const line of BOOK_LINES) if (line.length > n && sans.every((s, i) => line[i] === s)) next.push(line[n]);
+  if (!next.length) return null;
+  try { const m = new Chess(c.fen()).move(next[Math.floor(Math.random() * next.length)]); return { from: m.from, to: m.to, promotion: m.promotion }; } catch { return null; }
+}
+async function botMove(b, c, sans) {   // same as main.js botMove (no style, no clock)
+  const legal = c.moves({ verbose: true }), rand = () => { const m = legal[Math.floor(Math.random() * legal.length)]; return { from: m.from, to: m.to, promotion: m.promotion }; };
+  const bk = bookMove(b, c, sans); if (bk) return bk;
+  if (b.t) {
+    const wide = b.t >= 100, r = await botEngine.search(c.fen(), wide ? 'depth 6 movetime 600' : 'depth 9 movetime 700', { MultiPV: Math.min(wide ? 40 : 12, legal.length), UCI_LimitStrength: 'false', 'Skill Level': 20 });
+    const ls = (r?.all || []).filter(x => x.pv?.length);
+    if (!ls.length) return rand();
+    const top = Math.max(...ls.map(cp)), sc = ls.map(cp).sort((x, y) => y - x), med = sc[sc.length >> 1];
+    const seen = b.see && ls.length > 4 && top - med >= 200 && Math.random() < b.see;
+    const w = ls.map(x => seen && top - cp(x) > 60 ? 0 : Math.exp(-Math.min(600, Math.max(0, top - cp(x))) / b.t));
+    let k = Math.random() * w.reduce((a, x) => a + x, 0), i = 0;
+    while (i < w.length - 1 && (k -= w[i]) > 0) i++;
+    while (i > 0 && !w[i]) i--;
+    const u = ls[i].pv[0]; return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+  }
+  const r = await botEngine.search(c.fen(), b.go, b.opts);
+  const u = r?.best; if (!u || u === '(none)') return rand();
+  return { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+}
+async function playAndCheck(b) {
+  const c = new Chess(), sans = [], fens = [c.fen()], moves = [], legal = [];
+  while (!c.isGameOver() && sans.length < 160) {
+    const m = await botMove(b, c, sans); legal.push(c.moves().length);
+    const mv = c.move(m); sans.push(mv.san); moves.push(mv); fens.push(c.fen());
+  }
+  const ev = [];
+  for (const f of fens) {
+    const x = new Chess(f);
+    if (x.isCheckmate()) ev.push({ cp: x.turn() === 'w' ? -10000 : 10000, mate: 0, best: null, pv: [] });
+    else if (x.isGameOver()) ev.push({ cp: 0, mate: null, best: null, pv: [] });
+    else ev.push(await evaluate(f, 'depth 12 movetime 500', null, 2));
+  }
+  const det = analyzeGame(fens, moves, legal, ev, 'Opponent');
+  const side = col => { const r = rateAcc(det, new Set([col])), o = {}; for (const d of det) if (d.mover === col) o[d.cls] = (o[d.cls] || 0) + 1; return { racc: r.acc, rn: r.n, n: det.filter(d => d.mover === col).length, cls: o }; };
+  return { plies: sans.length, res: c.isCheckmate() ? (c.turn() === 'w' ? 0 : 1) : .5, w: side('w'), b: side('b') };
+}
+for (const id of IDS) {
+  const b = BOTS[id];
+  for (let i = 0; i < GAMES; i++) {
+    if (LS.get(id + ':' + i, null)) continue;
+    window.STATUS = { phase: 'playing', bot: b.name, game: i + 1, of: GAMES };
+    try { LS.set(id + ':' + i, await playAndCheck(b)); log(`${b.name} game ${i + 1} done`); } catch (e) { log(`${b.name} game ${i + 1} failed: ${e?.message}`); }
+  }
+}
+window.STATUS = { phase: 'finished' };
+log('finished');
+</script></body></html>
