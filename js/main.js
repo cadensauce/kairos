@@ -1092,6 +1092,8 @@ function rpSchedule() {
     clearInterval(r.iv); r.ply++; moveSound(r.moves[r.ply - 1], new Chess(r.fens[r.ply])); rpDraw(true); rpSchedule();
   }, need);
 }
+// A player's picture in a saved game: the bot's own avatar, a king for pass-and-play, else the first letter.
+const playerAv = (g, c, name) => g.mode === 'bot' && c !== g.user && botAt(g) ? avatar(botAt(g)) : g.mode === 'local' ? `<span class="av plain">${pieceSvg('k', c, '')}</span>` : `<span class="av ${c === g.user ? 'me' : 'friend'}">${esc((name || '?')[0].toUpperCase())}</span>`;
 function rpDraw(animate) {
   if (view !== 'replay' || !RP) return;
   const r = RP, c = r.ex ? r.ex.c : new Chess(r.fens[r.ply]);
@@ -1099,7 +1101,7 @@ function rpDraw(animate) {
   board.set(c.fen(), { animate, last: lm ? { from: lm.from, to: lm.to } : null, check: checkOf(c) });
   rpSay();
   board.setBadge(!r.ex && r.ply > 0 && r.badges[r.ply - 1] ? { sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] } : null);
-  const top = board.flip ? 'w' : 'b', strip = col => `<span class="av friend">${esc(r.names[col][0].toUpperCase())}</span><div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${r.clocked && !r.ex ? `<div class="clock" data-rpc="${col}"></div>` : ''}`;
+  const top = board.flip ? 'w' : 'b', strip = col => `${playerAv(r.g, col, r.names[col])}<div class="grow"><div class="pname">${esc(r.names[col])}</div><div class="caps">${capsHtml(c.fen(), col)}</div></div>${r.clocked && !r.ex ? `<div class="clock" data-rpc="${col}"></div>` : ''}`;
   $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w'); rpClocks(0);
   $('#rpPlay').innerHTML = r.playing ? `${I('pause')} Pause` : `${I('play')} Play`;
   $('#rpbar').innerHTML = r.ex ? `<div class="why"><b>Trying your own moves</b><p>The replay is paused at move ${Math.ceil(r.ply / 2) || 1}.</p><div class="cact"><button class="btn sm primary" id="rpBack">Back to the game</button><button class="btn sm" id="rpUndo">${I('undo')} Undo</button></div></div>` : (r.playing ? '<p class="tiny" id="rpthink"></p>' : '');
@@ -2196,7 +2198,7 @@ function drawPly(animate = true) {
 function drawReviewStrips(fen) {
   const g = R.g, top = board.flip ? 'w' : 'b', acc = R.det ? sideAcc(R.det) : null;
   const strip = c => {
-    const name = nameOf(g, c), av = g.mode === 'bot' && c !== g.user ? avatar(botAt(g)) : g.mode === 'local' ? `<span class="av plain">${pieceSvg('k', c, '')}</span>` : c === g.user ? `<span class="av me">${esc(name[0].toUpperCase())}</span>` : `<span class="av friend">${esc(name[0].toUpperCase())}</span>`;
+    const name = nameOf(g, c), av = playerAv(g, c, name);
     return `${av}<div class="grow"><div class="pname">${esc(name)}</div><div class="caps">${capsHtml(fen, c)}</div></div>${acc && acc[c] != null ? `<span class="chip">${Math.round(acc[c])}% accuracy</span>` : ''}`;
   };
   $('#sTop').innerHTML = strip(top); $('#sBot').innerHTML = strip(top === 'w' ? 'b' : 'w');
