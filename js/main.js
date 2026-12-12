@@ -1675,17 +1675,25 @@ function resultSheet() {
     let i = me != null && botRating(b) - me >= 300 ? nearBot(me) : lost >= 2 ? Math.max(0, G.bot - 2) : null;
     if (i != null && i < G.bot) easy = { i, why: me != null && botRating(b) - me >= 300 ? `Closer to your level (${me}), so games are more even.` : `${b.name} won ${lost} of your last 3. A slightly easier bot is a good way to build up.` };
   }
+  // After a win, offer the next bot up: the first win against this bot, or 2 of the last 3 against it. Never a Very hard one.
+  let up = null;
+  if (G.mode === 'bot' && o === 'win' && G.bot !== RIV && !G.cb && !G.goal && !G.ladder && !G.c960 && BOTS[G.bot + 1] && BOTS[G.bot + 1].lvl < 5) {
+    const vs = store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot), w = vs.filter(g => outcome(g) === 'win').length, w3 = vs.slice(0, 3).filter(g => outcome(g) === 'win').length;
+    if (w === 1 || w3 >= 2) up = { i: G.bot + 1, why: w === 1 ? `First win against ${BOTS[G.bot].name}! ${BOTS[G.bot + 1].name} plays a little stronger.` : `You won ${w3} of your last 3 against ${BOTS[G.bot].name}. Time to step up.` };
+  }
   const nf = mine && !G.place ? nextFocus() : null;
   const sh = openSheet(`<div class="rcard"><button class="ib rclose" id="rx" aria-label="Close">${I('x')}</button>
     <h2>${title}</h2><p class="sub">${esc(why[0].toUpperCase() + why.slice(1))} · ${n} move${n === 1 ? '' : 's'}</p>
     ${mine ? `<div class="rstats"><div><span class="opl">Projected Elo</span><b>${eAfter?.elo ?? '–'}${eAfter && eAfter.n < ELO_STEADY ? '?' : ''}</b>${delta ? `<small class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : ''}${delta}</small>` : ''}</div>${streak ? `<div><span class="opl">Win streak</span><b>${streak}</b></div>` : (G.mode === 'bot' ? (gs => `<div><span class="opl">vs ${esc(botAt(G)?.name || 'bot')}</span><b>${gs.filter(g => outcome(g) === 'win').length}–${gs.filter(g => outcome(g) === 'loss').length}</b><small>wins–losses</small></div>`)(store.get('games', []).filter(g => g.mode === 'bot' && g.bot === G.bot)) : `<div><span class="opl">Win streak</span><b>0</b></div>`)}</div>` : ''}
     ${lad}${G.rivMsg ? `<p class="ladmsg">${G.rivMsg}</p>` : ''}<div class="rsay"><span class="cav">${KN()}</span><p class="rbub">${nf ? `<b>To work on: ${esc(AREAS[nf.k].title)}.</b> ${esc(nf.stat)}<button class="btn sm rnext" id="rnext">${esc(AREAS[nf.k].acts[0][0])} ${I('next')}</button>` : say}</p></div>
+    ${up ? `<button class="tile easier" id="harder">${avatar(BOTS[up.i])}<span class="grow"><b>Ready for ${BOTS[up.i].name}? (${eloText(BOTS[up.i])})</b><small>${up.why}</small></span>${I('next')}</button>` : ''}
     ${easy ? `<button class="tile easier" id="easier">${avatar(BOTS[easy.i])}<span class="grow"><b>Try ${BOTS[easy.i].name} (${eloText(BOTS[easy.i])})</b><small>${easy.why}</small></span>${I('next')}</button>` : ''}
     ${shown.length ? `<div class="rgrades">${shown.map(k => `<div><span class="gi t-${k}">${SYM[k]}</span><b>${gr[k]}</b><small>${LABEL[k]}</small></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="rv">${I('chart')} Review this game</button>
     <div class="row3"><button class="btn" id="rp">${I('play')} Replay</button><button class="btn" id="nw">${G.bot === RIV ? 'Rival' : G.cb ? 'New position' : G.ladder ? 'Ladder' : 'New game'}</button><button class="btn" id="ag">${G.bot === RIV && G.mode === 'bot' ? (G.place && G.place < 3 ? 'Next game' : 'Play again') : G.mode === 'online' ? 'Rematch' : G.cb ? 'Try again' : G.ladder ? (G.climbed && !ladder().done ? 'Next rung' : 'Try again') : 'Play again'}</button></div></div>`);
   sh.querySelector('#rp').onclick = () => showReplay(G.id);
   sh.querySelector('#rnext')?.addEventListener('click', () => { closeSheet(); AREAS[nf.k].acts[0][1](); });
+  sh.querySelector('#harder')?.addEventListener('click', () => { closeSheet(); S.bot = up.i; save(); startGame({ mode: 'bot', bot: up.i, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() }); });
   sh.querySelector('#easier')?.addEventListener('click', () => { closeSheet(); S.bot = easy.i; save(); startGame({ mode: 'bot', bot: easy.i, user: S.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.color, time: botTime(), ...c960Cfg() }); });
   sh.querySelector('#rv').onclick = () => openReview(G.id);
   sh.querySelector('#ag').onclick = () => { closeSheet(); if (G.ladder) return playLadder(); if (G.bot === RIV) return playRival(); rematch(); };
