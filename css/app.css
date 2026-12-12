@@ -1627,3 +1627,4 @@ input[type=range]:focus-visible { outline: none; } input[type=range]:focus-visib
 input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; }
 textarea { resize: none; }
 .tip { position: fixed; z-index: 1100; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; pointer-events: none; animation: ddIn .12s var(--ease); }
+@media (max-width: 420px) { html[data-ts="large"] .botstage, html[data-ts="xl"] .botstage { flex-wrap: wrap; } html[data-ts="large"] .botstage > .grow, html[data-ts="xl"] .botstage > .grow { flex-basis: 100%; min-width: 0; } html[data-ts="large"] .botstage > .av.xl, html[data-ts="xl"] .botstage > .av.xl { width: 52px; height: 52px; } }
