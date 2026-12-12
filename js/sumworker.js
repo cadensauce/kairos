@@ -3,11 +3,11 @@
 import { Chess } from './vendor/chess.js?v=104';
 import { analyzeGame, sideAcc } from './coach.js?v=104';
 
-onmessage = ({ data: { id, sans, start, ev, opp, book, elo } }) => {
+onmessage = ({ data: { id, sans, start, ev, opp, book } }) => {
   try {
     const c = new Chess(start || undefined), fens = [c.fen()], moves = [], legal = [];
     for (const s of sans) { legal.push(c.moves().length); moves.push(c.move(s)); fens.push(c.fen()); }
-    const det = analyzeGame(fens, moves, legal, ev, opp, 0, book, elo);
+    const det = analyzeGame(fens, moves, legal, ev, opp, 0, book);
     postMessage({ id, det: JSON.parse(JSON.stringify(det)), acc: sideAcc(det) });
   } catch (e) { postMessage({ id, err: String(e) }); }
 };

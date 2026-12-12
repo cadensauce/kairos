@@ -1172,7 +1172,7 @@ async function rpLabels(r) {
   const book = (() => { try { return bookPly(r.g); } catch { return 0; } })();
   const fill = ev => {
     const k = ev.length; if (k < 2) return;
-    let det; try { det = analyzeGame(rp.fens.slice(0, k), rp.moves.slice(0, k - 1), rp.legal.slice(0, k - 1), ev, opp, 0, book, eloFor(r.g)); } catch { return; }
+    let det; try { det = analyzeGame(rp.fens.slice(0, k), rp.moves.slice(0, k - 1), rp.legal.slice(0, k - 1), ev, opp, 0, book); } catch { return; }
     det.forEach((d, i) => { if (d?.cls) r.badges[i] = d.cls; });
     if (RP === r && !r.ex && r.ply > 0 && r.badges[r.ply - 1] && view === 'replay') board?.setBadge({ sq: r.moves[r.ply - 1].to, cls: r.badges[r.ply - 1] });
   };
@@ -1646,7 +1646,6 @@ function finish(result, reason, quiet) {
   if (G.talk?.length) { rec.talk = G.talk; rec.pers = persOf(G); }
   if (G.cb) { rec.cb = G.cb.kind; cbRecord(G.cb.kind, outcome(G)); }
   if (G.c960) rec.c960 = 1;
-  if (G.mode !== 'import') try { rec.me = playerElo(); } catch {}   // your rating then: this game's move labels are judged on it
   if (G.daily) { rec.daily = 1; dailyMark('game', outcome(G)); }
   if (G.bot === RIV) { rec.relo = G.relo; if (G.rmin != null) { rec.rmin = G.rmin; rec.rmax = G.rmax; } if (G.place) rec.place = G.place; G.rivMsg = rivalAfter(rec, G.accs); rivalRemember(rec, G.rblun, [...(G.rgood || []), ...(outcome(G) === 'win' && G.reason === 'Checkmate' ? ['g:mate'] : [])]); }
   if (G.ladder) { rec.ladder = 1; G.climbed = G.mode === 'bot' && outcome(G) === 'win' && ladderWin(G.bot); }
@@ -1899,13 +1898,13 @@ async function coachCheck(mv, fenBefore) {
     const evA = { cp: evP.cp, mate: evP.mate, best: evP.pv?.[1] || null, pv: (evP.pv || []).slice(1) };
     if (evA.mate != null && evA.mate === 0) evA.mate = null;
     const ply = ply0, opp = botAt(G).name, legal = new Chess(fenBefore).moves().length;
-    const myR = playerElo(), loss = lossFor(evB, evA, mv.color, myR);
+    const loss = lossFor(evB, evA, mv.color);
     // The bot's last move: how much it lowered its own chances (the score after your previous move is the one before it).
-    const oppErr = lastEvA?.id === G.id && lastEvA.ply === ply - 2 ? lossFor(lastEvA.ev, evB, mv.color === 'w' ? 'b' : 'w', botRating(botAt(G))) : 0;
+    const oppErr = lastEvA?.id === G.id && lastEvA.ply === ply - 2 ? lossFor(lastEvA.ev, evB, mv.color === 'w' ? 'b' : 'w') : 0;
     lastEvA = { id: G.id, ply, ev: evA };
     const bad = uci === evB.best ? { text: '', kind: null } : whyBad({ fen: fenBefore, fenAfter, move: mv, best: evB.best, reply: evA.best, evB, evA, loss, ply, opp });
     const prev = (() => { try { return G.fens.length > 2 ? new Chess(G.fens[G.fens.length - 3]).move(G.sans[G.sans.length - 2]) : null; } catch { return null; } })();
-    const cls = moveLabel({ fen: fenBefore, fenAfter, m: mv, evB, evA, legal, loss, kind: bad.kind, elo: myR, oppErr, recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
+    const cls = moveLabel({ fen: fenBefore, fenAfter, m: mv, evB, evA, legal, loss, kind: bad.kind, oppErr, recapture: !!(mv.captured && prev?.captured && prev.to === mv.to), inCheck: new Chess(fenBefore).inCheck() });
     let rep = false;
     if (G.bot === RIV) { const u = (evB.mate != null ? (evB.mate > 0 ? 1500 : -1500) : evB.cp) * (G.user === 'w' ? 1 : -1); G.rmin = Math.min(G.rmin ?? 0, u); G.rmax = Math.max(G.rmax ?? 0, Math.abs(u)); }
     if (G.bot === RIV && ['blunder', 'mistake', 'miss', 'missedWin'].includes(cls) && bad.kind) {
@@ -2027,11 +2026,11 @@ function openReview(id, given = null) {
   const g = given || store.get('games', []).find(x => x.id === id); if (!g) return toast('Game not found');
   R = { g, ...replay(g.sans, g.start), ply: 0, det: null, explore: null, retry: null, tok: 0, evc: {} };
   R.first = g.start ? ((+g.start.split(' ')[5] || 1) - 1) * 2 + (g.start.split(' ')[1] === 'b' ? 1 : 0) : 0;
-  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g), eloFor(g));
+  if (g.review?.v === 3) R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g));
   S.flip = false; showReview();
   if (!R.det) runAnalysis(R);
   // Book labels need the full opening list; once it has loaded, label the opening moves.
-  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g), eloFor(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
+  else if (!ECO_DB && !g.start) { const r = R; loadEco().then(d => { if (d && R === r && view === 'review') { const ply = R.ply; R.det = analyzeGame(R.fens, R.moves, R.legal, g.review.ev, oppNameOf(g), R.first, bookPly(g)); showReview(); if (ply) { R.ply = ply; drawPly(false); } } }); }
 }
 function showReview() {
   screen('review', `${topbar('Review', `<button class="ib" id="rvShare" aria-label="Share this game">${I("share")}</button><button class="btn sm tb" id="rvAna" aria-label="Analyze">${I("target")}<span class="bl"> Analyze</span></button><button class="btn sm tb" id="toReplay" aria-label="Replay">${I('play')}<span class="bl"> Replay</span></button><button class="ib" id="flipb" aria-label="Flip board">${I('flip')}</button>`)}
@@ -2072,7 +2071,7 @@ async function runAnalysis(r) {
     if (R === r) { const pt = $('#ptxt'), rg = $('#pring'), pct = Math.round((i + 1) / n * 100); if (pt) pt.textContent = `Looking at move ${Math.min(i + 1, n - 1)} of ${n - 1}…`; if (rg) { rg.style.setProperty('--v', pct); const lb = rg.closest('.ring')?.querySelector('b'); if (lb) lb.textContent = pct + '%'; } }
   }
   if (!ECO_DB && !r.g.start) await loadEco();
-  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g), eloFor(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
+  r.g.review = { v: 3, ev }; r.det = analyzeGame(r.fens, r.moves, r.legal, ev, oppNameOf(r.g), r.first, bookPly(r.g)); r.g.acc = sideAcc(r.det); r.g.sum = summarize(r.g, r.det);
   if (r.g.mode !== 'import' && r.det.some(d => d?.cls === 'brilliant' && mine(r.g).has(d.mover))) feat('brilliant');
   const games = store.get('games', []), k = games.findIndex(x => x.id === r.g.id);
   if (k >= 0) { games[k].review = r.g.review; games[k].acc = r.g.acc; games[k].sum = r.g.sum; store.set('games', games); }
@@ -2463,18 +2462,18 @@ function summarize(g, det) {
 // Move-by-move details of a whole game, worked out in a background worker so the page never freezes (a long game takes
 // half a second on a fast computer and several seconds on a Chromebook). Falls back to the page if workers aren't there.
 let anW = null, anN = 0; const anP = new Map();
-function analyzeOff(sans, start, ev, opp, book, elo = null) {
+function analyzeOff(sans, start, ev, opp, book) {
   if (!anW) try {
     anW = new Worker(new URL('./sumworker.js?v=104', import.meta.url), { type: 'module' });
     anW.onmessage = ({ data: r }) => { const p = anP.get(r.id); anP.delete(r.id); if (p) r.err ? p.rej(new Error(r.err)) : p.res(r); };
     anW.onerror = e => { e.preventDefault?.(); for (const p of anP.values()) p.rej(new Error('worker')); anP.clear(); anW = null; };
   } catch { anW = null; }
-  if (!anW) { const rp = replay(sans, start), det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, opp, 0, book, elo); return Promise.resolve({ det, acc: sideAcc(det) }); }
+  if (!anW) { const rp = replay(sans, start), det = analyzeGame(rp.fens, rp.moves, rp.legal, ev, opp, 0, book); return Promise.resolve({ det, acc: sideAcc(det) }); }
   const id = 'a' + (++anN);
-  return new Promise((res, rej) => { anP.set(id, { res, rej }); anW.postMessage({ id, sans, start, ev, opp, book, elo }); });
+  return new Promise((res, rej) => { anP.set(id, { res, rej }); anW.postMessage({ id, sans, start, ev, opp, book }); });
 }
 const DET = new Map();   // game id → details, for the "your mistakes" drill
-const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g), eloFor(g))).det); return DET.get(k); };
+const detOf = async g => { const k = g.id + ':' + g.review.ev.length; if (!DET.has(k)) DET.set(k, (await analyzeOff(g.sans, g.start, g.review.ev, oppNameOf(g), bookPly(g))).det); return DET.get(k); };
 const SUM_V = 7, needSum = g => g.review?.v === 3 && !(g.sum?.v >= SUM_V) && g.sumFail !== SUM_V;
 let sumW = null, sumBusy = false;
 function ensureSummaries(games) {
@@ -2490,24 +2489,12 @@ function ensureSummaries(games) {
       setTimeout(next, 30);
     };
     sumW.onerror = () => { sumBusy = false; sumW = null; };
-    sumW.postMessage({ id: g.id, sans: g.sans, start: g.start, ev: g.review.ev, opp: oppNameOf(g), book: bookPly(g), elo: eloFor(g) });
+    sumW.postMessage({ id: g.id, sans: g.sans, start: g.start, ev: g.review.ev, opp: oppNameOf(g), book: bookPly(g) });
   };
   next();
 }
 // Games from other sites aren't replayed here: your Chess.com rating already includes them (see chesscomRating).
 const ownGames = gs => gs.filter(g => g.mode !== 'import');
-// Each side's rating, for move labels (like Chess.com, moves are judged on the player's own rating scale): yours is
-// your Projected Elo (or your rating on the site an imported game came from); the opponent's is the bot's or theirs.
-let eloMemo = null;
-function playerElo() { const gs = store.get('games', []); if (eloMemo?.n !== gs.length) eloMemo = { n: gs.length, r: projectElo(ownGames(gs).slice(0, 15)) || ELO_START }; return eloMemo.r; }
-function eloFor(g) {
-  if (!g) return null;
-  if (g.watch) return { w: g.wr || 1500, b: g.br || 1500 };
-  const me = (g.mode === 'import' && g.myRating) || g.me || playerElo();
-  const opp = g.mode === 'bot' && botAt(g) ? botRating(botAt(g)) : g.mode === 'import' ? g.oppRating : null;
-  const u = g.user === 'b' ? 'b' : 'w';
-  return { [u]: me, [u === 'w' ? 'b' : 'w']: opp || me };
-}
 // Projected Elo, worked out the way Chess.com does it: Glicko. You have a rating and a "rating deviation" (RD),
 // how sure we are about it. Each game moves the rating by how surprising the result was and by how unsure we
 // still are; RD shrinks as you play and grows back slowly when you don't. Games against bots count as rated games
@@ -5234,7 +5221,7 @@ setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 // On by default; Theme › More has the switch and the full list. Newest first; v = the version it arrived in.
 const NEWS = [
   { v: '0.83', title: 'Move labels like Chess.com', go: () => showGames(), where: 'Game review, and the coach during games',
-    what: 'Brilliant, Great, Miss and the rest now follow the rules Chess.com publishes. Brilliant means a good sacrifice: a piece (for newer players, even a pawn) that your opponent can't safely take. Great means a key move that changed the game. Miss means you didn\'t punish your opponent\'s mistake. Moves are judged on your own rating, as they are there. Your old games are relabeled too.',
+    what: 'Brilliant, Great, Miss and the rest now follow the rules Chess.com publishes. Brilliant means a good sacrifice: a piece, or even a pawn, that your opponent can\'t safely take. Great means a key move that changed the game. Miss means you didn\'t punish your opponent\'s mistake. The same move gets the same label at every rating. Your old games are relabeled too.',
     how: 'Open any game in Games and step through the review, or watch the labels as you play a bot.' },
   { v: '0.83', title: 'Fair time-outs', go: () => showBots(), where: 'Any timed game',
     what: 'If your clock runs out but your opponent only has a king (or a king and one bishop or knight), the game is now a draw, as in the official rules.',
