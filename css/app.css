@@ -1528,8 +1528,10 @@ ul.why, .coach ul.why, .coach .why { border: 0; border-radius: 0; background: no
 /* Wide screens, Home: the main card stretches to the height of the cards beside it, and the board grows into the space. */
 @media (min-width: 1000px) {
   .home2 { align-items: stretch; }
-  .home2 .hero2 { grid-template-columns: 1fr minmax(260px, 440px); }
+  .home2 .hero2 { grid-template-columns: minmax(200px, 1fr) minmax(0, 440px); }
+  .home2 .hero2 .cta2 { grid-template-columns: 1fr; }   /* the text column is narrow next to the board: stack the two small buttons */
   .home2 .hero2 .hb { max-width: 440px; }
+@media (min-width: 1200px) { .home2 .hero2 { grid-template-columns: minmax(230px, 1fr) minmax(240px, 440px); } }
 }
 /* Scrollbars: slim, rounded and quiet everywhere, with no arrow buttons (Windows showed the plain grey system bar). */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
