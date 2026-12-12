@@ -246,6 +246,8 @@ function appSheet() {
 
 const TIMES = { none: null, '1+0': { base: 60000, inc: 0 }, '2+1': { base: 120000, inc: 1000 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
 const TIME_LABEL = { none: 'No clock', '1+0': '1 min', '2+1': '2 | 1', '3+2': '3 | 2', '5+0': '5 min', '10+0': '10 min' };
+// Label for any clock, including custom ones that aren't in the list above (5.5 min, 7 | 3).
+const tcLabel = t => { const k = Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === t.base && TIMES[k].inc === t.inc); if (k) return TIME_LABEL[k]; const m = +(t.base / 60000).toFixed(2), s = (t.inc || 0) / 1000; return s ? `${m} | ${s}` : `${m} min`; };
 const BCLOCK = [['none', 'Off'], ['1+0', '1 min'], ['2+1', '2 | 1'], ['3+2', '3 | 2'], ['10+0', '10 min'], ['custom', 'Custom']];
 // The clock for a bot game: a preset, or your own minutes + seconds added per move.
 const botTime = () => S.btime === 'custom' ? { base: Math.round(S.bcm * 60000), inc: Math.round(S.bci * 1000) } : TIMES[S.btime] || null;
@@ -1330,7 +1332,7 @@ function showGame() {
     <div class="play">
       <div class="stage"><div class="pstrip" id="sTop"></div><div class="boardbox edge"><div id="board"></div><i class="bsz" title="Drag to make the board bigger or smaller (double-click to reset)"></i></div><div class="pstrip" id="sBot"></div></div>
       <aside class="side">
-        <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? botAt(G).blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + TIME_LABEL[Object.keys(TIMES).find(k => TIMES[k] && TIMES[k].base === G.time.base && TIMES[k].inc === G.time.inc)] : ''}<span id="wcount"></span></span></div>
+        <div class="sidehead pc-only"><b>${title}${G.mode === 'bot' && G.help === false ? ' <span class="chip">Real game</span>' : ''}</b><span class="sub">${G.mode === 'bot' ? botAt(G).blurb : G.mode === 'local' ? 'Pass and play' : 'Live online game'}${G.time ? ' · ' + tcLabel(G.time) : ''}<span id="wcount"></span></span></div>
         <div id="sayBox" aria-live="polite"></div>${G.goal ? goalCard() : G.cb ? cbCard() : ''}<div id="openBox"></div><div id="coachBox"></div><div id="tipBox"></div><div id="whyBox"></div><div class="movelist" id="moves"></div><div class="nav gnav" id="gnav"><button class="btn" data-gv="first" aria-label="First move">${I('first')}</button><button class="btn" data-gv="prev" aria-label="Previous move">${I('back')}</button><button class="btn" data-gv="next" aria-label="Next move">${I('next')}</button><button class="btn" data-gv="last" aria-label="Back to the game">${I('last')}</button></div><div class="controls" id="ctl"></div>
         <p class="tiny pc-only">Right-click and drag to draw arrows. Move during their turn to premove, as many moves ahead as you like (click an empty square to cancel). ← → to look back through moves. F for full screen.</p>
       </aside>
