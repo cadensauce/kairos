@@ -409,6 +409,7 @@ function showHome() {
         ${(n => `<button class="card hsum" id="toDaily"><span class="ti">${I('bulb')}</span><span class="grow"><b>Daily</b><small>Puzzle, opening and game · ${n === 3 ? 'all done today' : `${n} of 3 done`}${streakInfo().n > 1 ? ` · ${streakInfo().n}-day streak` : ''}</small></span>${n < 3 ? '<span class="chip">New</span>' : ''}${I('next')}</button>`)(dailyCount())}
         ${!store.get('fbAsk', false) && allDays().length >= 3 ? `<div class="card fbask"><span class="cav">${KN()}</span><span class="grow"><b>Enjoying Kairos?</b><small>Tell us one thing to make it better. It takes a minute.</small><span class="dlbtns"><button class="btn sm primary" id="fbaGo">Tell us</button><button class="btn sm" id="fbaNo">Not now</button></span></span></div>` : ''}
         ${games.length ? `<button class="card hsum" id="toProg"><span class="ti">${I('trend')}</span><span class="grow"><b>${games.length} game${games.length > 1 ? 's' : ''} · ${wins} win${wins === 1 ? '' : 's'}</b><small>Projected Elo ${elo?.elo == null ? '–' : elo.elo + (elo.n < ELO_STEADY ? '?' : '')}</small></span>${I('next')}</button>` : ''}
+        ${(w => w ? `<button class="card hsum" id="toFocus"><span class="ti">${I('target')}</span><span class="grow"><b>Focus: ${esc((w.A || AREAS[w.k]).title)}</b><small>${esc(w.stat)}</small></span>${I('next')}</button>` : '')(homeFocus(games))}
         <div class="card hnav">
           <button data-nav2="puzzles"><span class="ti">${I('target')}</span><span class="grow"><b>Puzzles</b><small>Daily puzzle and more at your level</small></span>${I('next')}</button>
           <button data-nav2="learn"><span class="ti">${I('book')}</span><span class="grow"><b>Learn</b><small>Openings, drills and endgames</small></span>${I('next')}</button>
@@ -2680,6 +2681,9 @@ const AREAS = {
   allowedMate: { title: 'King safety', why: 'Your king gets trapped and mated.', tip: 'Castle early and keep a few pawns in front of your king.',
     acts: [['Play a king-safety position', () => practiceFen(SITUATIONS.find(s => s.id === 'king').fen, 'King safety practice')], ['King safety tips', () => showSituation('king')]] },
 };
+// Home's focus card: the Improve tab's top area, once at least 3 of your recent games have been checked.
+const homeFocus = games => { const own = ownGames(games).slice(0, 12); return own.filter(g => g.sum).length >= 3 ? weakAreas(own)[0] || null : null; };
+document.addEventListener('click', e => { if (!e.target.closest?.('#toFocus')) return; const w = homeFocus(store.get('games', [])); if (w) (w.A || AREAS[w.k]).acts[0][1](); });
 function weakAreas(list) {
   const ss = list.map(g => g.sum).filter(Boolean); if (!ss.length) return [];
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, overall = avg(ss.map(s => s.acc)), out = [];
@@ -5183,6 +5187,9 @@ const NEWS = [
   { v: '0.78', title: 'New line alert', go: () => showLines(), where: 'Progress › Line collection',
     what: 'When a bot says a rare, epic or legendary line you have not heard before, a small dot appears on Progress, and the Line collection card shows how many are new.',
     how: 'Play bots and keep an eye on the Progress tab. Open Line collection to see the new lines.' },
+  { v: '0.78', title: 'Focus on Home', where: 'Home',
+    what: 'Once a few of your games have been checked, Home shows the one thing costing you the most, with a tap straight to the drill for it.',
+    how: 'Play and finish a few games, then look for the Focus card on Home.' },
   { v: '0.72', title: 'Line collection', go: () => showLines(), where: 'Progress › Badges › Line collection',
     what: 'Every personality now has about 300 lines, and each has its own nickname, a first-meeting line, a finisher and a big moment when you take its queen. Rare and epic lines turn up by chance. Legendary ones you earn, like beating a Very hard bot. Everything a bot says to you is saved.',
     how: 'Play bots with different personalities, then open Line collection under Badges on the Progress page to see what you have found and what is still locked.' },
